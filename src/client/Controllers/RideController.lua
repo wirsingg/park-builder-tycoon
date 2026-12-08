@@ -1,0 +1,101 @@
+--[[
+	Fahrgeschäfte auf dem Client:
+	- Kamera-Umschalter während der Fahrt (Third Person / Ego-Perspektive)
+	- "Einsteigen"-Knöpfe in der eigenen Sprache und mit Ticketpreis
+	- Countdown auf den Baustellen-Schildern
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ProximityPromptService = game:GetService("ProximityPromptService")
+local CollectionService = game:GetService("CollectionService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Catalog = require(Shared.Catalog)
+local Localization = require(Shared.Localization)
+local Remotes = require(Shared.Remotes)
+
+local State = require(script.Parent.State)
+
+local RideController = {}
+
+local player = Players.LocalPlayer
+local Controllers
+local firstPerson = false
+local riding = false
+
+local function applyCamera()
+	if riding and firstPerson then
+		player.CameraMode = Enum.CameraMode.LockFirstPerson
+	else
+		player.CameraMode = Enum.CameraMode.Classic
+	end
+end
+
+function RideController.ToggleCamera()
+	firstPerson = not firstPerson
+	applyCamera()
+end
+
+local function localizePrompt(prompt)
+	if prompt.Name ~= "RidePrompt" then
+		return
+	end
+	local itemId = prompt:GetAttribute("ItemId")
+	local def = itemId and Catalog.Get(itemId)
+	if not def then
+		return
+	end
+	local ticket = prompt:GetAttribute("Ticket") or def.ticket
+	local owner = prompt:GetAttribute("Owner")
+	if owner == player.UserId or ticket <= 0 then
+		prompt.ActionText = State.T("ride_prompt")
+	else
+		prompt.ActionText = State.T("ride_prompt_paid", ticket)
+	end
+	prompt.ObjectText = def.icon .. " " .. Catalog.Name(itemId, State.Lang())
+end
+
+local function updateSigns()
+	local now = workspace:GetServerTimeNow()
+	for _, sign in ipairs(CollectionService:GetTagged("ConstructionSign")) do
+		local finishAt = sign:GetAttribute("FinishAt")
+		local frame = sign:FindFirstChildOfClass("Frame")
+		local textLabel = frame and frame:FindFirstChild("Label")
+		local model = sign.Parent and sign.Parent.Parent
+		local itemId = model and model:GetAttribute("ItemId")
+		local def = itemId and Catalog.Get(itemId)
+		if finishAt and textLabel and def then
+			textLabel.Text = "🚧 " .. def.icon .. " " .. Localization.Duration(finishAt - now)
+		end
+	end
+end
+
+function RideController.Init(controllers)
+	Controllers = controllers
+
+	Remotes.Get("RideState").OnClientEvent:Connect(function(isRiding)
+		riding = isRiding
+		if not isRiding then
+			firstPerson = false
+		end
+		applyCamera()
+		Controllers.UI.SetRiding(isRiding)
+		if isRiding and Controllers.BuildController.IsBuilding() then
+			Controllers.BuildController.Exit()
+		end
+	end)
+
+	ProximityPromptService.PromptShown:Connect(function(prompt)
+		localizePrompt(prompt)
+	end)
+
+	task.spawn(function()
+		while true do
+			updateSigns()
+			task.wait(0.5)
+		end
+	end)
+end
+
+return RideController

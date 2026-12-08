@@ -1,0 +1,237 @@
+--[[
+	Park-Coins, Ruf, Offline-Einkommen und Gutschriften für abwesende Besitzer.
+	Schickt den Spielerzustand gebündelt an den Client.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
+local Catalog = require(Shared.Catalog)
+local Remotes = require(Shared.Remotes)
+
+local EconomyService = {}
+
+local Services
+local dirty = {} -- [player] = true
+local pendingCredits = {} -- [userId] = Coins, die noch in den Pending-Store müssen
+
+function EconomyService.BuildState(player)
+	local data = Services.DataService.Get(player)
+	if not data then
+		return nil
+	end
+	local plot = Services.PlotService.GetPlotOfPlayer(player)
+	return {
+		coins = data.coins,
+		reputation = data.reputation,
+		lang = data.lang,
+		plotIndex = plot and plot.index or 0,
+		specials = data.specials,
+		specialPlacements = data.specialPlacements,
+		favorites = data.favorites,
+		rating = plot and plot.rating or 0,
+		guests = plot and plot.model:GetAttribute("GuestCount") or 0,
+		hasVault = Services.MonetizationService.HasVault(player),
+		savingEnabled = Services.DataService.Enabled,
+	}
+end
+
+function EconomyService.MarkDirty(player)
+	dirty[player] = true
+end
+
+function EconomyService.Notify(player, key, ...)
+	Remotes.Get("Notify"):FireClient(player, key, ...)
+end
+
+function EconomyService.AddCoins(player, amount)
+	local data = Services.DataService.Get(player)
+	if not data then
+		return false
+	end
+	data.coins = math.max(0, math.floor(data.coins + amount))
+	if amount > 0 then
+		data.stats.earned = (data.stats.earned or 0) + amount
+	end
+	EconomyService.MarkDirty(player)
+	return true
+end
+
+function EconomyService.TrySpend(player, amount)
+	local data = Services.DataService.Get(player)
+	if not data or data.coins < amount then
+		return false
+	end
+	data.coins = data.coins - amount
+	EconomyService.MarkDirty(player)
+	return true
+end
+
+function EconomyService.AddReputation(player, amount)
+	local data = Services.DataService.Get(player)
+	if not data then
+		return
+	end
+	data.reputation = math.max(0, data.reputation + amount)
+	EconomyService.MarkDirty(player)
+end
+
+-- Einnahmen eines Parks: lebender Besitzer bekommt sie direkt, sonst später über den Pending-Store
+function EconomyService.CreditOwner(plot, amount, fromVisitor)
+	if amount <= 0 or plot.ownerUserId == 0 then
+		return
+	end
+	if plot.ownerPlayer and plot.ownerPlayer.Parent then
+		EconomyService.AddCoins(plot.ownerPlayer, amount)
+		if fromVisitor then
+			EconomyService.Notify(plot.ownerPlayer, "msg_visitor_paid", amount)
+		end
+		return
+	end
+	-- Besitzer nicht in diesem Server (Besuchskopie): nur Besucher-Tickets werden gutgeschrieben
+	if fromVisitor then
+		local owner = Players:GetPlayerByUserId(plot.ownerUserId)
+		if owner then
+			EconomyService.AddCoins(owner, amount)
+			EconomyService.Notify(owner, "msg_visitor_paid", amount)
+		else
+			pendingCredits[plot.ownerUserId] = (pendingCredits[plot.ownerUserId] or 0) + amount
+		end
+	end
+end
+
+-- Geschätztes Online-Einkommen pro Minute für eine Item-Liste (nur fertige Attraktionen)
+local function incomePerMinute(items, rating, atTime)
+	local total = 0
+	for _, item in ipairs(items) do
+		if (item.finishAt or 0) <= atTime then
+			local def = Catalog.Get(item.id)
+			if def and def.category == "ride" then
+				total = total + def.ticket * def.capacity * 0.15
+			elseif def and def.category == "stall" then
+				total = total + def.price * 0.8
+			end
+		end
+	end
+	return total * (0.5 + rating / 200)
+end
+EconomyService.IncomePerMinute = incomePerMinute
+
+-- Beim Login: Offline-Einkommen berechnen und gutschreiben
+function EconomyService.ApplyOffline(player, data, plot)
+	local now = os.time()
+	local last = data.lastOnline or 0
+	if last <= 0 then
+		return nil
+	end
+	local away = now - last
+	if away < Config.OFFLINE_MIN_SECONDS then
+		return nil
+	end
+	local hasVault = Services.MonetizationService.HasVault(player)
+	local capHours = hasVault and Config.OFFLINE_CAP_HOURS_VAULT or Config.OFFLINE_CAP_HOURS
+	local capSeconds = capHours * 3600
+	local counted = math.min(away, capSeconds)
+	local rating = plot and plot.rating or 0
+
+	-- Attraktionen, die erst während der Abwesenheit fertig wurden, zählen nur anteilig
+	local coins = 0
+	local windowStart = last
+	local windowEnd = last + counted
+	for _, item in ipairs(data.items) do
+		local def = Catalog.Get(item.id)
+		if def and (def.category == "ride" or def.category == "stall") then
+			local activeFrom = math.max(windowStart, item.finishAt or 0)
+			local activeSeconds = math.max(0, windowEnd - activeFrom)
+			if activeSeconds > 0 then
+				local perMinute = incomePerMinute({ { id = item.id, finishAt = 0 } }, rating, now)
+				coins = coins + perMinute * (activeSeconds / 60)
+			end
+		end
+	end
+	coins = math.floor(coins * Config.OFFLINE_RATE)
+	local rep = 0
+	if coins > 0 then
+		rep = math.floor(counted / 600)
+	end
+	if coins > 0 then
+		data.coins = data.coins + coins
+		data.stats.earned = (data.stats.earned or 0) + coins
+	end
+	data.reputation = data.reputation + rep
+	return {
+		seconds = away,
+		countedSeconds = counted,
+		coins = coins,
+		rep = rep,
+		capHours = capHours,
+		hasVault = hasVault,
+	}
+end
+
+-- Besucher-Tickets aus anderen Servern abholen
+function EconomyService.ClaimPendingFor(player)
+	local amount = Services.DataService.ClaimPending(player.UserId)
+	if amount > 0 then
+		EconomyService.AddCoins(player, amount)
+		EconomyService.Notify(player, "msg_pending", amount)
+	end
+end
+
+function EconomyService.Init(services)
+	Services = services
+end
+
+function EconomyService.Start()
+	Remotes.Get("GetState").OnServerInvoke = function(player)
+		return EconomyService.BuildState(player)
+	end
+
+	-- Zustand gebündelt senden
+	task.spawn(function()
+		while true do
+			task.wait(0.25)
+			for player in pairs(dirty) do
+				dirty[player] = nil
+				if player.Parent then
+					local state = EconomyService.BuildState(player)
+					if state then
+						Remotes.Get("State"):FireClient(player, state)
+					end
+				end
+			end
+		end
+	end)
+
+	-- Gutschriften für abwesende Besitzer wegschreiben, eigene abholen
+	task.spawn(function()
+		while true do
+			task.wait(Config.PENDING_FLUSH_SECONDS)
+			local batch = pendingCredits
+			pendingCredits = {}
+			for userId, amount in pairs(batch) do
+				Services.DataService.AddPending(userId, amount)
+			end
+			for _, player in ipairs(Players:GetPlayers()) do
+				if Services.DataService.Get(player) then
+					EconomyService.ClaimPendingFor(player)
+				end
+			end
+		end
+	end)
+
+	game:BindToClose(function()
+		for userId, amount in pairs(pendingCredits) do
+			Services.DataService.AddPending(userId, amount)
+		end
+		pendingCredits = {}
+	end)
+
+	Players.PlayerRemoving:Connect(function(player)
+		dirty[player] = nil
+	end)
+end
+
+return EconomyService

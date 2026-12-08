@@ -1,0 +1,122 @@
+# 🎡 Park Builder Tycoon
+
+Ein Roblox-Freizeitpark-Tycoon: Jeder Spieler baut auf einem eigenen 40 × 40-Grundstück einen Park, NPC-Gäste fahren mit, essen und zahlen Park-Coins, und man kann die Parks anderer Spieler besuchen.
+
+Dieses Repo enthält den kompletten Luau-Code im **Rojo**-Format. Alle Modelle sind vorerst Platzhalter aus einfachen Roblox-Parts (bunter Spielzeug-Look) und können später durch echte Modelle ersetzt werden.
+
+---
+
+## Was im MVP drin ist
+
+| Bereich | Inhalt |
+|---|---|
+| Welt | Zentraler Platz mit Brunnen, 6 Grundstücke pro Server (2 Reihen à 3), Eingang jeweils zum Platz hin |
+| Wege | Pflasterweg, Kiesweg, Holzbohlen (gedrückt halten und ziehen zum Malen) |
+| Deko | Eiche, Kiefer, Palme, Kirschblütenbaum, Hecke, Blumenbeet, Sitzbank, Mülleimer, Laterne, Springbrunnen |
+| Stände | Limonadenstand, Pommesbude, Eisstand |
+| Fahrgeschäfte | Kinderkarussell, Teetassenfahrt, Riesenrad, Autoscooter-Arena, Holzachterbahn, **Inferno Drop** (Robux-Special) |
+| Fahren | Echte Sitze, Einsteigen per Knopf („E“ oder antippen), Kamera-Umschalter. Autoscooter selbst steuerbar (Physik), alle anderen als Animation |
+| NPC-Gäste | Kommen durch den Eingang, laufen nur über Wege, fahren mit, kaufen Essen, zahlen Coins, bringen Ruf |
+| Wirtschaft | 5.000 Start-Coins, Bauzeiten laufen auch offline weiter, Offline-Einkommen beim Login (50 %, max. 8 Std.) |
+| Ruf | Schaltet neue Baupläne frei (z. B. Riesenrad ab 40 Ruf) |
+| Besuchen | Parks auf dem Server, Favoriten, „Zufälliger Park“. Ist der Besitzer offline, wird eine Besuchskopie geladen; Ticket-Coins von Besuchern bekommt der Besitzer trotzdem |
+| Ticketpreise | Besitzer stellt den Preis pro Fahrgeschäft für echte Besucher ein (0 = gratis, bis 3× Standard) |
+| Robux | Inferno Drop (399 R$), Sofort-Fertigstellung (Preis nach Restzeit), Offline-Tresor (24 Std.) |
+| Sprache | Deutsch / Englisch umschaltbar (🌐-Knopf) |
+
+Rennen, gemeinsame Gruppenfahrten und Grundstückserweiterungen sind für Version 2 geplant.
+
+---
+
+## In Roblox Studio testen
+
+### Weg A: Mit Rojo (empfohlen, für laufende Änderungen)
+
+1. **Rojo-Plugin installieren:** In Roblox Studio oben auf *Toolbox → Plugins* (oder im Creator Store) nach **„Rojo“** suchen und das Plugin von *rojo-rbx* installieren.
+2. **Rojo auf dem PC installieren:** Download unter <https://github.com/rojo-rbx/rojo/releases> (Datei für Windows: `rojo-…-windows-x86_64.zip`, entpacken). Alternativ in VS Code die Erweiterung **„Rojo – Roblox Studio Sync“** installieren, die bringt Rojo mit.
+3. **Repo herunterladen:** Auf GitHub *Code → Download ZIP* und entpacken (oder `git clone`).
+4. **Server starten:** Im entpackten Ordner eine Eingabeaufforderung öffnen und ausführen:
+   ```
+   rojo serve
+   ```
+   (In VS Code: Befehlspalette → *Rojo: Open menu* → *default.project.json* starten.)
+5. **Studio verbinden:** In Roblox Studio eine neue **Baseplate** öffnen → Reiter *Plugins* → **Rojo** → **Connect**. Der Code erscheint jetzt in `ReplicatedStorage/Shared`, `ServerScriptService/Server` und `StarterPlayer/StarterPlayerScripts/Client`.
+6. **Speichern erlauben:** *Home → Game Settings → Security →* **„Enable Studio Access to API Services“** einschalten. (Dafür muss der Place einmal auf Roblox gespeichert/veröffentlicht sein: *File → Publish to Roblox*.) Ohne das läuft alles, es wird nur nichts gespeichert.
+7. **Testen:** Auf **Play** (F5) drücken.
+
+Ändert sich der Code im Repo (z. B. nach einem neuen Update von Claude), lädst du ihn neu herunter bzw. machst `git pull`; solange `rojo serve` läuft und Studio verbunden ist, wird alles automatisch übernommen.
+
+### Weg B: Ohne Rojo (schnell ausprobieren)
+
+Im Repo-Ordner ausführen (Python 3 nötig):
+```
+python tools/build_rbxlx.py
+```
+Das erzeugt `ParkBuilderTycoon.rbxlx`. Diese Datei per Doppelklick in Roblox Studio öffnen und auf **Play** drücken. (Alternativ mit Rojo: `rojo build -o ParkBuilderTycoon.rbxlx`.)
+
+---
+
+## So spielt man (Test-Checkliste)
+
+1. Nach dem Start stehst du vor deinem Grundstück. Oben siehst du 🪙 Coins, ⭐ Ruf, 🙂 Gäste, 🏆 Bewertung.
+2. **🔨 Bauen → Fahrgeschäfte → Kinderkarussell** wählen, auf dem Grundstück platzieren (PC: Klick, R = drehen, Q = beenden · Handy: antippen, dann ✔).
+3. **Wege** vom Eingang (die Startwege sind schon da) bis direkt an das Karussell legen. Ohne Weg kommen keine Gäste hin.
+4. Nach 45 Sekunden ist das Karussell fertig, kurz danach kommen die ersten NPC-Gäste und zahlen Coins.
+5. Am gelben Schild des Fahrgeschäfts **„Einsteigen“** drücken und mitfahren. 📷 wechselt die Kamera.
+6. Eigenes Bauteil anklicken → Fenster mit Status, **Ticketpreis** (nur für echte Besucher), **Sofort fertig** (Robux) und **Abreißen** (50 % zurück).
+7. In Studio sind alle Robux-Käufe **kostenlos**, solange in `Config.lua` keine Produkt-IDs eingetragen sind – so kannst du z. B. den Inferno Drop sofort testen.
+8. Mehrspieler testen: *Test → Clients and Servers → 2 Players → Start*. Dann über **🧭 Besuchen** den anderen Park besuchen.
+
+---
+
+## Robux-Produkte einrichten (vor der Veröffentlichung)
+
+1. Spiel veröffentlichen (*File → Publish to Roblox*).
+2. Im **Creator Dashboard** → dein Spiel → *Monetization*:
+   - **Developer Products** anlegen: `Inferno Drop` (399), `Sofort fertig S` (9), `M` (25), `L` (49), `XL` (99)
+   - **Pass** anlegen: `Offline-Tresor` (z. B. 149)
+3. Die IDs in `src/shared/Config.lua` bei `Config.Products` und `Config.GamePasses` eintragen.
+
+Die Robux-Preise der Sofort-Fertigstellung stehen zusätzlich in `Config.InstantFinishTiers` (nur für die Anzeige – der echte Preis kommt aus dem Dashboard, also beide gleich halten).
+
+---
+
+## Projektstruktur
+
+```
+default.project.json        Rojo-Projekt
+src/shared/                 → ReplicatedStorage.Shared (Server + Client)
+  Config.lua                Alle Zahlen: Startgeld, Offline-Rate, Robux-IDs …
+  Catalog.lua               Baukatalog: Preise, Bauzeiten, Ruf, Tickets, Kapazität
+  Localization.lua          Alle Texte Deutsch/Englisch
+  ModelFactory.lua          Platzhalter-Modelle aus Parts
+  CoasterTrack.lua          Streckenverlauf der Holzachterbahn
+  GridUtil.lua              Raster-Mathematik
+  Remotes.lua               Client-Server-Kommunikation
+src/server/                 → ServerScriptService.Server
+  Main.server.lua           Start, Spieler betreten/verlassen
+  Services/DataService      Speichern (DataStore, Sitzungssperre, Autosave)
+  Services/PlotService      Welt, Grundstücke, Wegenetz
+  Services/BuildService     Bauen, Abreißen, Bau-Timer, Ticketpreise
+  Services/RideService      Fahrgeschäfte: Einsteigen, Fahrtzyklus, Animationen
+  Services/GuestService     NPC-Gäste
+  Services/EconomyService   Coins, Ruf, Offline-Einkommen
+  Services/VisitService     Besuchen, Favoriten, Teleports
+  Services/MonetizationService  Robux-Käufe
+src/client/                 → StarterPlayerScripts.Client
+  Main.client.lua
+  Controllers/UIController  Komplette Oberfläche
+  Controllers/BuildController  Bau-Vorschau, Platzieren, Abreißen
+  Controllers/RideController   Kamera, Einsteigen-Knöpfe, Baustellen-Countdown
+```
+
+## Balancing anpassen
+
+Alle Preise, Bauzeiten und Ruf-Grenzen stehen in `src/shared/Catalog.lua`, globale Werte (Startgeld, Offline-Anteil, Obergrenze, max. Gäste) in `src/shared/Config.lua`. Das sind erste Vorschläge aus dem Baukatalog.
+
+## Hinweise / bekannte Grenzen des MVP
+
+- Modelle sind Platzhalter. Neue Modelle können eingebaut werden, solange die Namen der beweglichen Teile (`Rotor`, `Horse1…`, `Wheel`, `Gondola1…`, `Car…`, `EntrancePost`) gleich bleiben.
+- NPC-Gäste zahlen immer den Standard-Ticketpreis; der einstellbare Preis gilt für echte Besucher.
+- Besuchsserver und Teleports funktionieren nur im veröffentlichten Spiel, nicht in Studio.
+- Eine Besuchskopie zeigt den letzten gespeicherten Stand des Parks.

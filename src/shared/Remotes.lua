@@ -1,0 +1,66 @@
+--[[
+	Zentrale Liste aller RemoteEvents/RemoteFunctions.
+	Server: Remotes.Init() legt sie an. Client: Remotes.Get(name) wartet auf sie.
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Remotes = {}
+
+Remotes.Functions = {
+	"Place", -- (itemId, x, z, rot) -> ok, messageKey
+	"Remove", -- (uid) -> ok, messageKey
+	"SetTicket", -- (uid, price) -> ok
+	"InstantFinish", -- (uid) -> ok
+	"BuySpecial", -- (itemId) -> ok
+	"BuyVault", -- () -> ok
+	"Visit", -- (userId) -> ok, message
+	"VisitRandom", -- () -> ok, message
+	"ToggleFavorite", -- (userId) -> isFavorite
+	"GetFavorites", -- () -> { {userId, name} }
+	"GoHome", -- ()
+	"SetLanguage", -- (lang)
+	"GetState", -- () -> state
+}
+
+Remotes.Events = {
+	"State", -- Server -> Client: Spielerzustand
+	"Notify", -- Server -> Client: (key, ...)
+	"OfflineReport", -- Server -> Client: Bericht
+	"RideState", -- Server -> Client: (riding:boolean)
+}
+
+local FOLDER_NAME = "Remotes"
+
+function Remotes.Init()
+	assert(RunService:IsServer(), "Remotes.Init nur auf dem Server")
+	local folder = ReplicatedStorage:FindFirstChild(FOLDER_NAME)
+	if not folder then
+		folder = Instance.new("Folder")
+		folder.Name = FOLDER_NAME
+		folder.Parent = ReplicatedStorage
+	end
+	for _, name in ipairs(Remotes.Functions) do
+		if not folder:FindFirstChild(name) then
+			local rf = Instance.new("RemoteFunction")
+			rf.Name = name
+			rf.Parent = folder
+		end
+	end
+	for _, name in ipairs(Remotes.Events) do
+		if not folder:FindFirstChild(name) then
+			local re = Instance.new("RemoteEvent")
+			re.Name = name
+			re.Parent = folder
+		end
+	end
+	return folder
+end
+
+function Remotes.Get(name)
+	local folder = ReplicatedStorage:WaitForChild(FOLDER_NAME)
+	return folder:WaitForChild(name)
+end
+
+return Remotes

@@ -1,0 +1,513 @@
+--[[
+	NPC-Gäste: kommen durch den Eingang, laufen über Wege zu Fahrgeschäften und Ständen,
+	bezahlen (Park-Coins an den Besitzer), fahren mit und gehen irgendwann wieder.
+	Zufriedene Gäste bringen beim Gehen +1 Ruf.
+]]
+
+local Players = game:GetService("Players")
+local PhysicsService = game:GetService("PhysicsService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
+local Catalog = require(Shared.Catalog)
+local GridUtil = require(Shared.GridUtil)
+
+local GuestService = {}
+
+local Services
+local template = nil
+local templateIsR15 = false
+
+local SKIN = {
+	Color3.fromRGB(255, 220, 185), Color3.fromRGB(234, 184, 146), Color3.fromRGB(198, 134, 94),
+	Color3.fromRGB(141, 85, 54), Color3.fromRGB(255, 205, 160),
+}
+local CLOTHES = {
+	Color3.fromRGB(239, 71, 76), Color3.fromRGB(66, 150, 245), Color3.fromRGB(255, 214, 72),
+	Color3.fromRGB(150, 220, 90), Color3.fromRGB(160, 100, 230), Color3.fromRGB(255, 130, 190),
+	Color3.fromRGB(56, 200, 190), Color3.fromRGB(255, 150, 60), Color3.fromRGB(250, 250, 250),
+}
+local PANTS = {
+	Color3.fromRGB(50, 70, 140), Color3.fromRGB(40, 40, 50), Color3.fromRGB(120, 90, 60),
+	Color3.fromRGB(90, 90, 100), Color3.fromRGB(60, 110, 70),
+}
+
+local ANIM_WALK = "rbxassetid://507777826"
+local ANIM_IDLE = "rbxassetid://507766388"
+local ANIM_SIT = "rbxassetid://2506281703"
+
+local function pick(list)
+	return list[math.random(1, #list)]
+end
+
+---------------------------------------------------------------------------
+-- NPC-Modell
+---------------------------------------------------------------------------
+local function buildFallbackTemplate()
+	-- Einfache Figur, falls kein R15-Avatar erzeugt werden kann
+	local model = Instance.new("Model")
+	model.Name = "Guest"
+	local root = Instance.new("Part")
+	root.Name = "HumanoidRootPart"
+	root.Size = Vector3.new(2, 2, 1)
+	root.Transparency = 0
+	root.Parent = model
+	local head = Instance.new("Part")
+	head.Name = "Head"
+	head.Shape = Enum.PartType.Ball
+	head.Size = Vector3.new(1.6, 1.6, 1.6)
+	head.CFrame = root.CFrame * CFrame.new(0, 1.8, 0)
+	head.Parent = model
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = root
+	weld.Part1 = head
+	weld.Parent = root
+	local humanoid = Instance.new("Humanoid")
+	humanoid.HipHeight = 2
+	humanoid.Parent = model
+	model.PrimaryPart = root
+	return model
+end
+
+local function getTemplate()
+	if template then
+		return template
+	end
+	local ok, model = pcall(function()
+		local description = Instance.new("HumanoidDescription")
+		return Players:CreateHumanoidModelFromDescription(description, Enum.HumanoidRigType.R15)
+	end)
+	if ok and model then
+		template = model
+		templateIsR15 = true
+	else
+		warn("[GuestService] R15-Gast konnte nicht erzeugt werden, nutze einfache Figur:", model)
+		template = buildFallbackTemplate()
+		templateIsR15 = false
+	end
+	template.Name = "Guest"
+	return template
+end
+
+local function createGuestModel()
+	local model = getTemplate():Clone()
+	local skin, shirt, pants = pick(SKIN), pick(CLOTHES), pick(PANTS)
+	for _, child in ipairs(model:GetChildren()) do
+		if child:IsA("BodyColors") or child:IsA("Shirt") or child:IsA("Pants") then
+			child:Destroy()
+		end
+	end
+	for _, p in ipairs(model:GetDescendants()) do
+		if p:IsA("BasePart") then
+			p.CollisionGroup = "Guests"
+			local n = p.Name
+			if n == "Head" or string.find(n, "Hand") then
+				p.Color = skin
+			elseif string.find(n, "Torso") or string.find(n, "Arm") or n == "HumanoidRootPart" then
+				p.Color = shirt
+			elseif string.find(n, "Leg") or string.find(n, "Foot") then
+				p.Color = pants
+			end
+			if n == "HumanoidRootPart" and templateIsR15 then
+				p.Transparency = 1
+			end
+		end
+	end
+	-- Kappe
+	local head = model:FindFirstChild("Head")
+	if head and math.random() < 0.5 then
+		local cap = Instance.new("Part")
+		cap.Name = "Cap"
+		cap.Size = Vector3.new(1.3, 0.4, 1.4)
+		cap.Color = pick(CLOTHES)
+		cap.Material = Enum.Material.SmoothPlastic
+		cap.CanCollide = false
+		cap.Massless = true
+		cap.CollisionGroup = "Guests"
+		cap.CFrame = head.CFrame * CFrame.new(0, 0.6, 0)
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = head
+		weld.Part1 = cap
+		weld.Parent = cap
+		cap.Parent = model
+	end
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	humanoid.WalkSpeed = Config.GUEST_WALKSPEED + math.random() * 3
+	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	humanoid.BreakJointsOnDeath = false
+	return model, humanoid
+end
+
+local function setupAnimations(humanoid)
+	if not templateIsR15 then
+		return nil
+	end
+	local animator = humanoid:FindFirstChildOfClass("Animator")
+	if not animator then
+		animator = Instance.new("Animator")
+		animator.Parent = humanoid
+	end
+	local tracks = {}
+	local ok = pcall(function()
+		for name, id in pairs({ walk = ANIM_WALK, idle = ANIM_IDLE, sit = ANIM_SIT }) do
+			local anim = Instance.new("Animation")
+			anim.AnimationId = id
+			tracks[name] = animator:LoadAnimation(anim)
+		end
+	end)
+	if not ok then
+		return nil
+	end
+	tracks.idle.Looped = true
+	tracks.walk.Looped = true
+	tracks.idle:Play()
+	humanoid.Running:Connect(function(speed)
+		if speed > 0.5 then
+			if not tracks.walk.IsPlaying then
+				tracks.walk:Play(0.2)
+			end
+		elseif tracks.walk.IsPlaying then
+			tracks.walk:Stop(0.2)
+		end
+	end)
+	humanoid.Seated:Connect(function(active)
+		if active then
+			tracks.walk:Stop(0.1)
+			tracks.sit:Play(0.1)
+		else
+			tracks.sit:Stop(0.1)
+		end
+	end)
+	return tracks
+end
+
+local function bubble(model, text)
+	local head = model:FindFirstChild("Head")
+	if not head then
+		return
+	end
+	local bb = Instance.new("BillboardGui")
+	bb.Size = UDim2.new(2.2, 0, 2.2, 0)
+	bb.StudsOffset = Vector3.new(0, 2.4, 0)
+	bb.MaxDistance = 80
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.new(1, 0, 1, 0)
+	label.TextScaled = true
+	label.Text = text
+	label.Parent = bb
+	bb.Parent = head
+	task.delay(2.2, function()
+		bb:Destroy()
+	end)
+end
+
+---------------------------------------------------------------------------
+-- Verhalten
+---------------------------------------------------------------------------
+local function cellPosition(plot, key)
+	local x, z = GridUtil.KeyToCell(key)
+	local jitter = Vector3.new((math.random() - 0.5) * 1.6, 0, (math.random() - 0.5) * 1.6)
+	return GridUtil.CellWorld(plot.cframe, x, z) + jitter + Vector3.new(0, 1, 0)
+end
+
+local function moveTo(guest, position, timeout)
+	local humanoid = guest.humanoid
+	local root = guest.model.PrimaryPart
+	if not root then
+		return false
+	end
+	humanoid:MoveTo(position)
+	local start = os.clock()
+	while os.clock() - start < timeout do
+		if not guest.alive then
+			return false
+		end
+		local flat = Vector3.new(root.Position.X - position.X, 0, root.Position.Z - position.Z)
+		if flat.Magnitude < 1.6 then
+			return true
+		end
+		task.wait(0.15)
+	end
+	-- Hängt fest: ein Stück teleportieren
+	guest.model:PivotTo(CFrame.new(position + Vector3.new(0, 2, 0)))
+	return true
+end
+
+local function walkPath(plot, guest, path, decay)
+	for i = 2, #path do
+		if not guest.alive then
+			return false
+		end
+		moveTo(guest, cellPosition(plot, path[i]), 4)
+		guest.cell = path[i]
+		guest.happiness = guest.happiness - decay
+		guest.hunger = guest.hunger + 1.5
+	end
+	return true
+end
+
+local function countComfort(plot)
+	local benches, bins, green = 0, 0, 0
+	for _, entry in pairs(plot.items) do
+		if entry.complete then
+			local def = Catalog.Get(entry.data.id)
+			if def.tags then
+				if def.tags.bench then
+					benches = benches + 1
+				end
+				if def.tags.bin then
+					bins = bins + 1
+				end
+				if def.tags.green then
+					green = green + 1
+				end
+			end
+		end
+	end
+	return benches, bins, green
+end
+
+local function chooseAttraction(plot, guest)
+	local total = 0
+	local options = {}
+	for uid, att in pairs(plot.attractions) do
+		if #att.access > 0 and not guest.unreachable[uid] then
+			local weight
+			if att.def.category == "ride" then
+				weight = 3
+			else
+				weight = (guest.hunger > 35) and 5 or 0.7
+			end
+			if guest.lastUid == uid then
+				weight = weight * 0.15
+			end
+			total = total + weight
+			table.insert(options, { att = att, weight = weight })
+		end
+	end
+	if total <= 0 then
+		return nil
+	end
+	local roll = math.random() * total
+	for _, option in ipairs(options) do
+		roll = roll - option.weight
+		if roll <= 0 then
+			return option.att
+		end
+	end
+	return options[#options].att
+end
+
+local function pay(plot, amount)
+	if plot.isCopy then
+		return -- Besuchskopien: NPC-Einnahmen zählen nicht (Besitzer erhält Offline-Einkommen)
+	end
+	Services.EconomyService.CreditOwner(plot, amount, false)
+end
+
+local function visitRide(plot, guest, att)
+	local ride = att.entry.ride
+	if not ride then
+		return false
+	end
+	local waited = 0
+	while waited < 25 and guest.alive do
+		local ok = Services.RideService.TryBoard(ride, guest.humanoid, nil)
+		if ok then
+			pay(plot, att.def.ticket)
+			bubble(guest.model, "🎟️")
+			local rideTime = 0
+			while guest.alive and Services.RideService.IsRiding(ride, guest.humanoid) and rideTime < 150 do
+				task.wait(0.5)
+				rideTime = rideTime + 0.5
+			end
+			if not guest.alive then
+				return true
+			end
+			guest.humanoid.Sit = false
+			task.wait(0.2)
+			guest.model:PivotTo(CFrame.new(cellPosition(plot, guest.cell) + Vector3.new(0, 2, 0)))
+			guest.happiness = guest.happiness + 12
+			bubble(guest.model, (guest.happiness > Config.HAPPY_THRESHOLD) and "😄" or "🙂")
+			return true
+		end
+		task.wait(1)
+		waited = waited + 1
+	end
+	guest.happiness = guest.happiness - 5
+	return false
+end
+
+local function visitStall(plot, guest, att)
+	task.wait(1.5 + math.random())
+	if not guest.alive or not plot.attractions[att.uid] then
+		return false
+	end
+	pay(plot, att.def.price)
+	bubble(guest.model, att.def.icon)
+	guest.hunger = 0
+	guest.happiness = guest.happiness + 8
+	task.wait(1)
+	return true
+end
+
+local function runGuest(plot, guest)
+	local benches, bins, green = countComfort(plot)
+	local decay = 0.35 * (1 - math.min(0.6, benches * 0.06)) * (1 - math.min(0.3, bins * 0.05))
+	guest.happiness = 50 + math.min(15, green * 0.5) + plot.rating * 0.15
+	local entryKeys = Services.PlotService.EntryKeys()
+	guest.cell = pick(entryKeys)
+	moveTo(guest, cellPosition(plot, guest.cell), 6)
+
+	local activities = math.random(3, 6)
+	while activities > 0 and guest.alive do
+		local att = chooseAttraction(plot, guest)
+		if not att then
+			break
+		end
+		local path = Services.PlotService.FindPath(plot, guest.cell, att.access)
+		if not path then
+			guest.unreachable[att.uid] = true
+		else
+			walkPath(plot, guest, path, decay)
+			if guest.alive and plot.attractions[att.uid] then
+				if att.def.category == "ride" then
+					visitRide(plot, guest, att)
+				else
+					visitStall(plot, guest, att)
+				end
+				guest.lastUid = att.uid
+			end
+			activities = activities - 1
+			if guest.hunger > 60 then
+				guest.happiness = guest.happiness - 4
+			end
+			task.wait(0.5 + math.random() * 1.5)
+		end
+	end
+
+	-- Zurück zum Ausgang
+	if guest.alive then
+		local path = Services.PlotService.FindPath(plot, guest.cell, entryKeys)
+		if path then
+			walkPath(plot, guest, path, 0)
+		end
+		local exitPos = plot.spawnCFrame.Position
+		moveTo(guest, exitPos, 6)
+	end
+	if guest.alive and guest.happiness >= Config.HAPPY_THRESHOLD and plot.ownerPlayer and not plot.isCopy then
+		Services.EconomyService.AddReputation(plot.ownerPlayer, 1)
+		local data = Services.DataService.Get(plot.ownerPlayer)
+		if data then
+			data.stats.guests = (data.stats.guests or 0) + 1
+		end
+	end
+end
+
+local function guestCount(plot)
+	local n = 0
+	for _ in pairs(plot.guests or {}) do
+		n = n + 1
+	end
+	return n
+end
+
+local function updateGuestCount(plot)
+	plot.model:SetAttribute("GuestCount", guestCount(plot))
+	if plot.ownerPlayer then
+		Services.EconomyService.MarkDirty(plot.ownerPlayer)
+	end
+end
+
+local function spawnGuest(plot)
+	local model, humanoid = createGuestModel()
+	model:PivotTo(plot.spawnCFrame * CFrame.new((math.random() - 0.5) * 6, 0, 0))
+	model.Parent = plot.guestsFolder
+	if model.PrimaryPart then
+		pcall(function()
+			model.PrimaryPart:SetNetworkOwner(nil)
+		end)
+	end
+	setupAnimations(humanoid)
+	local guest = {
+		model = model,
+		humanoid = humanoid,
+		alive = true,
+		hunger = math.random(0, 40),
+		happiness = 60,
+		unreachable = {},
+		token = plot.guestToken,
+	}
+	plot.guests[guest] = true
+	updateGuestCount(plot)
+	task.spawn(function()
+		local ok, err = pcall(runGuest, plot, guest)
+		if not ok then
+			warn("[GuestService] Gast-Fehler:", err)
+		end
+		guest.alive = false
+		if plot.guests then
+			plot.guests[guest] = nil
+		end
+		model:Destroy()
+		updateGuestCount(plot)
+	end)
+end
+
+local function targetGuests(plot)
+	local rides, stalls = 0, 0
+	for _, att in pairs(plot.attractions) do
+		if #att.access > 0 then
+			if att.def.category == "ride" then
+				rides = rides + 1
+			else
+				stalls = stalls + 1
+			end
+		end
+	end
+	if rides + stalls == 0 then
+		return 0
+	end
+	local base = 2 + rides * 3 + stalls
+	return math.min(Config.MAX_GUESTS_PER_PARK, math.floor(base * (0.6 + plot.rating / 250)))
+end
+
+function GuestService.StartPlot(plot)
+	local token = {}
+	plot.guestToken = token
+	plot.guests = {}
+	task.spawn(function()
+		while plot.guestToken == token do
+			if guestCount(plot) < targetGuests(plot) then
+				spawnGuest(plot)
+			end
+			task.wait(math.random(Config.GUEST_SPAWN_MIN, Config.GUEST_SPAWN_MAX))
+		end
+	end)
+end
+
+function GuestService.StopPlot(plot)
+	plot.guestToken = nil
+	if plot.guests then
+		for guest in pairs(plot.guests) do
+			guest.alive = false
+		end
+	end
+	plot.guests = {}
+	plot.guestsFolder:ClearAllChildren()
+end
+
+function GuestService.Init(services)
+	Services = services
+	pcall(function()
+		PhysicsService:RegisterCollisionGroup("Guests")
+	end)
+	PhysicsService:CollisionGroupSetCollidable("Guests", "Guests", false)
+	task.spawn(getTemplate)
+end
+
+function GuestService.Start() end
+
+return GuestService

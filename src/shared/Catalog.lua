@@ -1,0 +1,153 @@
+--[[
+	Baukatalog für das MVP.
+	size = { Breite (X), Tiefe (Z) } in Baufeldern
+	cost = Park-Coins, buildTime = Sekunden, rep = benötigter Park-Ruf
+	Fahrgeschäfte: ticket = Standard-Ticketpreis, capacity = Sitze, duration = Fahrtdauer (Sek.)
+	Stände: price = Preis pro Verkauf an Gäste
+]]
+
+local Catalog = {}
+
+Catalog.Categories = { "path", "deco", "stall", "ride" }
+
+Catalog.Items = {
+	-- Wege
+	PathPaved = {
+		category = "path", name = { de = "Pflasterweg", en = "Paved Path" },
+		size = { 1, 1 }, cost = 5, buildTime = 2, rep = 0, icon = "🟫",
+	},
+	PathGravel = {
+		category = "path", name = { de = "Kiesweg", en = "Gravel Path" },
+		size = { 1, 1 }, cost = 3, buildTime = 2, rep = 0, icon = "⬜",
+	},
+	PathWood = {
+		category = "path", name = { de = "Holzbohlen", en = "Boardwalk" },
+		size = { 1, 1 }, cost = 8, buildTime = 3, rep = 10, icon = "🪵",
+	},
+
+	-- Deko & Komfort
+	TreeOak = {
+		category = "deco", name = { de = "Eiche", en = "Oak Tree" },
+		size = { 1, 1 }, cost = 60, buildTime = 4, rep = 0, icon = "🌳", tags = { green = true },
+	},
+	TreePine = {
+		category = "deco", name = { de = "Kiefer", en = "Pine Tree" },
+		size = { 1, 1 }, cost = 60, buildTime = 4, rep = 0, icon = "🌲", tags = { green = true },
+	},
+	TreePalm = {
+		category = "deco", name = { de = "Palme", en = "Palm Tree" },
+		size = { 1, 1 }, cost = 90, buildTime = 4, rep = 15, icon = "🌴", tags = { green = true },
+	},
+	TreeCherry = {
+		category = "deco", name = { de = "Kirschblütenbaum", en = "Cherry Blossom" },
+		size = { 1, 1 }, cost = 120, buildTime = 5, rep = 30, icon = "🌸", tags = { green = true },
+	},
+	Hedge = {
+		category = "deco", name = { de = "Hecke", en = "Hedge" },
+		size = { 1, 1 }, cost = 20, buildTime = 2, rep = 0, icon = "🟩", tags = { green = true },
+	},
+	FlowerBed = {
+		category = "deco", name = { de = "Blumenbeet", en = "Flower Bed" },
+		size = { 1, 1 }, cost = 35, buildTime = 3, rep = 0, icon = "🌷", tags = { green = true },
+	},
+	Bench = {
+		category = "deco", name = { de = "Sitzbank", en = "Bench" },
+		size = { 1, 1 }, cost = 40, buildTime = 3, rep = 0, icon = "🪑", tags = { bench = true },
+	},
+	Bin = {
+		category = "deco", name = { de = "Mülleimer", en = "Trash Can" },
+		size = { 1, 1 }, cost = 25, buildTime = 2, rep = 0, icon = "🗑️", tags = { bin = true },
+	},
+	Lamp = {
+		category = "deco", name = { de = "Laterne", en = "Lamp Post" },
+		size = { 1, 1 }, cost = 35, buildTime = 3, rep = 5, icon = "🏮", tags = { light = true },
+	},
+	Fountain = {
+		category = "deco", name = { de = "Springbrunnen", en = "Fountain" },
+		size = { 2, 2 }, cost = 350, buildTime = 5, rep = 10, icon = "⛲", tags = { green = true, water = true },
+	},
+
+	-- Stände
+	SnackStall = {
+		category = "stall", name = { de = "Pommesbude", en = "Fries Stand" },
+		size = { 2, 2 }, cost = 500, buildTime = 20, rep = 0, icon = "🍟", price = 8, need = "food",
+	},
+	IceCream = {
+		category = "stall", name = { de = "Eisstand", en = "Ice Cream Stand" },
+		size = { 2, 2 }, cost = 650, buildTime = 30, rep = 5, icon = "🍦", price = 10, need = "food",
+	},
+	Lemonade = {
+		category = "stall", name = { de = "Limonadenstand", en = "Lemonade Stand" },
+		size = { 2, 2 }, cost = 400, buildTime = 20, rep = 0, icon = "🍋", price = 6, need = "drink",
+	},
+
+	-- Fahrgeschäfte
+	Carousel = {
+		category = "ride", name = { de = "Kinderkarussell", en = "Kiddie Carousel" },
+		size = { 4, 4 }, cost = 1200, buildTime = 45, rep = 0, icon = "🎠",
+		ticket = 12, capacity = 8, duration = 20, rideType = "Carousel",
+	},
+	Teacups = {
+		category = "ride", name = { de = "Teetassenfahrt", en = "Teacup Ride" },
+		size = { 5, 5 }, cost = 2500, buildTime = 180, rep = 15, icon = "☕",
+		ticket = 15, capacity = 12, duration = 25, rideType = "Teacups",
+	},
+	FerrisWheel = {
+		category = "ride", name = { de = "Riesenrad", en = "Ferris Wheel" },
+		size = { 6, 4 }, cost = 6000, buildTime = 900, rep = 40, icon = "🎡",
+		ticket = 25, capacity = 16, duration = 40, rideType = "FerrisWheel",
+	},
+	BumperCars = {
+		category = "ride", name = { de = "Autoscooter-Arena", en = "Bumper Car Arena" },
+		size = { 8, 6 }, cost = 8000, buildTime = 1200, rep = 80, icon = "🚗",
+		ticket = 20, capacity = 6, duration = 45, rideType = "BumperCars",
+	},
+	WoodenCoaster = {
+		category = "ride", name = { de = "Holzachterbahn", en = "Wooden Coaster" },
+		size = { 14, 10 }, cost = 25000, buildTime = 7200, rep = 200, icon = "🎢",
+		ticket = 45, capacity = 8, duration = 60, rideType = "WoodenCoaster",
+	},
+	InfernoDrop = {
+		category = "ride", name = { de = "Inferno Drop", en = "Inferno Drop" },
+		size = { 4, 4 }, cost = 15000, buildTime = 14400, rep = 0, icon = "🌋",
+		ticket = 60, capacity = 8, duration = 22, rideType = "InfernoDrop",
+		special = true, robux = 399, product = "InfernoDrop",
+		description = {
+			de = "Freifall durch einen beleuchteten Vulkanschacht",
+			en = "Free fall through a glowing volcano shaft",
+		},
+	},
+}
+
+-- Reihenfolge für das Baumenü
+Catalog.Order = {
+	path = { "PathPaved", "PathGravel", "PathWood" },
+	deco = { "TreeOak", "TreePine", "Hedge", "FlowerBed", "Bench", "Bin", "Lamp", "Fountain", "TreePalm", "TreeCherry" },
+	stall = { "Lemonade", "SnackStall", "IceCream" },
+	ride = { "Carousel", "Teacups", "FerrisWheel", "BumperCars", "WoodenCoaster", "InfernoDrop" },
+}
+
+-- Eingangsportal (wird automatisch platziert, nicht kaufbar)
+Catalog.Items.Entrance = {
+	category = "system", name = { de = "Eingang", en = "Entrance" },
+	size = { 4, 2 }, cost = 0, buildTime = 0, rep = 0, icon = "🚪",
+}
+
+function Catalog.Get(id)
+	return Catalog.Items[id]
+end
+
+function Catalog.Name(id, lang)
+	local item = Catalog.Items[id]
+	if not item then
+		return id
+	end
+	return item.name[lang] or item.name.de
+end
+
+function Catalog.IsAttraction(id)
+	local item = Catalog.Items[id]
+	return item ~= nil and (item.category == "ride" or item.category == "stall")
+end
+
+return Catalog
