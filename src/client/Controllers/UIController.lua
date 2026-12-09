@@ -1105,8 +1105,8 @@ local function updateBanner()
 	local parkName = found:GetAttribute("ParkName")
 	banner.label.Size = UDim2.new(1, -195, 1, -10)
 	if ownerId == player.UserId then
-		local named = parkName and parkName ~= ""
-		banner.label.Text = "🎪 " .. (named and parkName or State.T("your_park"))
+		local named = found:GetAttribute("CustomName") == true
+		banner.label.Text = "🎪 " .. ((parkName and parkName ~= "") and parkName or State.T("your_park"))
 		-- Ist der Park benannt, verschwindet der Knopf oben: Umbenennen nur noch am Eingangstor.
 		banner.fav.Visible = not named
 		banner.fav.Text = State.T("rename")
