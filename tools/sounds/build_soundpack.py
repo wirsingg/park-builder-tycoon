@@ -7,7 +7,7 @@ Quellen:
     Vögel, Wasser, Fahrgeschäft-Geräusche, Parkmusik ...)
 
 Ausgabe (tools/sounds/out/):
-  Sfx.ogg, Loops.ogg, Music.ogg  -> diese drei Dateien werden als Audio bei Roblox hochgeladen
+  Sfx.ogg, Loops.ogg, Music.ogg, Ambient.ogg -> diese Dateien werden als Audio bei Roblox hochgeladen
   preview/*.ogg                   -> jeder Sound einzeln zum Anhören
   ../../src/shared/SoundSheet.lua -> wo jeder Sound im Paket liegt (wird automatisch geschrieben)
 
@@ -784,9 +784,79 @@ def music_ferris():
 
 
 # ---------------------------------------------------------------------------
+# Ruhige Hintergrundmusik (eigene Komposition: weiches Klavier + Flächen, langsam, viel Raum)
+# ---------------------------------------------------------------------------
+def soft_piano(freq, dur):
+    n = int(max(dur, 3.5) * SR)
+    t = np.arange(n) / SR
+    out = np.zeros(n)
+    for k, (a, dec) in enumerate([(1.0, 2.6), (0.45, 1.6), (0.22, 1.0), (0.10, 0.7), (0.05, 0.45)]):
+        detune = 1 + (0.0007 * (k % 2))
+        out += np.sin(2 * np.pi * freq * (k + 1) * detune * t) * a * np.exp(-t / dec)
+    att = np.minimum(1.0, t / 0.012)
+    return lp(out * att, 2600) * 0.6
+
+
+def soft_pad(freqs, dur):
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    out = np.zeros(n)
+    for f in freqs:
+        for det in (-0.6, 0.6):
+            out += np.sin(2 * np.pi * (f + det) * t) * 0.5 + np.sin(2 * np.pi * (f * 2 + det) * t) * 0.08
+    env = env_adsr(n, min(2.5, dur / 3), 0.5, 0.9, min(2.5, dur / 3))
+    return lp(out * env, 1200) / max(1, len(freqs))
+
+
+def music_calm():
+    """~100 s, 66 BPM, Dur-Pentatonik, sparsame Melodie über weichen Akkorden (originale Komposition)."""
+    r = random.Random(77)
+    bpm = 66
+    beat = 60.0 / bpm
+    bar = 4 * beat
+    # Akkorde als MIDI-Grundtöne + Intervalle (Cmaj7, Am7, Fmaj7, G6, Em7, Fmaj7, Dm7, Gsus)
+    prog = [(48, [0, 4, 7, 11]), (45, [0, 3, 7, 10]), (41, [0, 4, 7, 11]), (43, [0, 4, 7, 9]),
+            (40, [0, 3, 7, 10]), (41, [0, 4, 7, 11]), (38, [0, 3, 7, 10]), (43, [0, 5, 7, 10])]
+    bars = 28
+    total = bars * bar
+    out = np.zeros(int((total + 6) * SR))
+    penta = [0, 2, 4, 7, 9]
+    prev = 72
+    for b in range(bars):
+        root, ivs = prog[b % len(prog)]
+        at = b * bar
+        # Fläche über den ganzen Takt
+        mix(out, soft_pad([hz(root + 12 + iv) for iv in ivs[:3]], bar * 1.15), at, 0.22)
+        # Bass sanft auf 1
+        mix(out, soft_piano(hz(root), bar), at, 0.35)
+        # gebrochener Akkord, leise
+        if b % 2 == 0 or r.random() < 0.5:
+            for i, iv in enumerate(ivs):
+                mix(out, soft_piano(hz(root + 12 + iv), beat * 2), at + beat * (0.5 + i * 0.75), 0.16)
+        # Melodie: wenige Töne, viel Pause (Abschnitte mit und ohne Melodie wechseln sich ab)
+        section = (b // 4) % 3
+        if section == 2:
+            continue
+        steps = [0, 1.5, 2, 3] if section == 0 else [0, 2, 2.5]
+        for st in steps:
+            if r.random() < 0.35:
+                continue
+            chord_pc = [(root + iv) % 12 for iv in ivs]
+            cand = [60 + o * 12 + p for o in (1, 2) for p in penta]
+            target = min(cand, key=lambda m: abs(m - prev) * 0.6 + (0 if m % 12 in chord_pc else 2.5) + r.random() * 2)
+            target = max(67, min(86, target))
+            prev = target
+            mix(out, soft_piano(hz(target), beat * 2), at + st * beat, 0.30)
+    loop = out[: int(total * SR)].copy()
+    tail = out[int(total * SR):]
+    loop[: len(tail)] += tail  # Ausklang in den Anfang falten -> nahtlos
+    return norm(reverb(loop, 2.5, 0.35, 1.4), 0.7)
+
+
+# ---------------------------------------------------------------------------
 # Paket zusammenstellen
 # ---------------------------------------------------------------------------
-def build():
+def build(only=None):
     sfx = [
         ("ui_click", lambda: load("click_001") * 0.8),
         ("ui_open", lambda: load("maximize_003")),
@@ -848,9 +918,17 @@ def build():
         ("music_teacups", music_teacups),
         ("music_ferris", music_ferris),
     ]
+    ambient = [
+        ("music_calm", music_calm),
+    ]
     os.makedirs(os.path.join(OUT, "preview"), exist_ok=True)
     sheet_entries = []
-    for sheet_name, items, gap, looped in (("Sfx", sfx, 0.3, False), ("Loops", loops, 0.5, True), ("Music", music, 0.5, True)):
+    sheets = (("Sfx", sfx, 0.3, False), ("Loops", loops, 0.5, True), ("Music", music, 0.5, True), ("Ambient", ambient, 0.5, True))
+    if only:
+        # nur ein Paket neu bauen, die Einträge der anderen bleiben wie sie sind
+        sheet_entries = [e for e in read_lua() if e[1] != only]
+        sheets = tuple(x for x in sheets if x[0] == only)
+    for sheet_name, items, gap, looped in sheets:
         parts = []
         pos = 0.25
         parts.append(silence(0.25))
@@ -873,11 +951,25 @@ def build():
     write_lua(sheet_entries)
 
 
+def read_lua():
+    import re
+    entries = []
+    if not os.path.exists(SHEET_LUA):
+        return entries
+    pat = re.compile(r'\t(\w+) = \{ sheet = "(\w+)", start = ([\d.]+), length = ([\d.]+), loop = (true|false) \},')
+    with open(SHEET_LUA, encoding="utf-8") as f:
+        for line in f:
+            m = pat.match(line)
+            if m:
+                entries.append((m.group(1), m.group(2), float(m.group(3)), float(m.group(4)), m.group(5) == "true"))
+    return entries
+
+
 def write_lua(entries):
     lines = [
         "--[[",
         "\tAUTOMATISCH ERZEUGT von tools/sounds/build_soundpack.py - nicht von Hand ändern.",
-        "\tWo jeder Sound in den drei Sound-Paketen (Sfx, Loops, Music) liegt: Startzeit und Länge in Sekunden.",
+        "\tWo jeder Sound in den Sound-Paketen (Sfx, Loops, Music, Ambient) liegt: Startzeit und Länge in Sekunden.",
         "\tDie Asset-IDs der Pakete stehen in AssetIds.lua, Lautstärken usw. in SoundConfig.lua.",
         "]]",
         "",
@@ -892,4 +984,7 @@ def write_lua(entries):
 
 
 if __name__ == "__main__":
-    build()
+    import sys
+    # python build_soundpack.py            -> alle Pakete
+    # python build_soundpack.py Ambient    -> nur die ruhige Hintergrundmusik
+    build(sys.argv[1] if len(sys.argv) > 1 else None)

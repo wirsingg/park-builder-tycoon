@@ -30,6 +30,7 @@ function EconomyService.BuildState(player)
 		smileysBad = data.smileysBad,
 		reputation = data.reputation,
 		levelProgress = data.levelProgress or 0,
+		settings = data.settings,
 		lang = data.lang,
 		plotIndex = plot and plot.index or 0,
 		specials = data.specials,
@@ -37,6 +38,8 @@ function EconomyService.BuildState(player)
 		favorites = data.favorites,
 		rating = plot and plot.rating or 0,
 		guests = plot and plot.model:GetAttribute("GuestCount") or 0,
+		wellbeing = plot and plot.model:GetAttribute("Wellbeing") or 100,
+		litter = plot and plot.model:GetAttribute("Litter") or 0,
 		hasVault = Services.MonetizationService.HasVault(player),
 		passes = Services.MonetizationService.Passes(player),
 		boostUntil = data.boostUntil or 0,
@@ -263,6 +266,21 @@ end
 function EconomyService.Start()
 	Remotes.Get("GetState").OnServerInvoke = function(player)
 		return EconomyService.BuildState(player)
+	end
+	-- Ton-Einstellungen speichern
+	Remotes.Get("SaveSettings").OnServerInvoke = function(player, settings)
+		local data = Services.DataService.Get(player)
+		if not data or type(settings) ~= "table" then
+			return false
+		end
+		data.settings = data.settings or {}
+		for _, key in ipairs({ "music", "rides", "effects" }) do
+			local v = settings[key]
+			if type(v) == "number" and v == v then
+				data.settings[key] = math.clamp(math.floor(v + 0.5), 0, 100)
+			end
+		end
+		return true
 	end
 
 	-- Zustand gebündelt senden

@@ -166,11 +166,12 @@ local banner = {}
 local toastHolder
 local offlinePanel
 local rideHud
+local rideGoButton
 
 local function updateScale()
 	local camera = workspace.CurrentCamera
 	local size = camera and camera.ViewportSize or Vector2.new(1280, 720)
-	scale.Scale = math.clamp(math.min(size.X / 1150, size.Y / 650), 0.6, 1.25)
+	scale.Scale = math.clamp(math.min(size.X / 1190, size.Y / 650), 0.6, 1.25)
 end
 
 local function buildHud_()
@@ -211,9 +212,9 @@ local function buildHud_()
 		})
 		return value, frame
 	end
-	bar.Size = UDim2.new(0, 1135, 0, 58)
+	bar.Size = UDim2.new(0, 1180, 0, 58)
 	local coinsFrame
-	hud.coins, coinsFrame = pill(1, "🪙", "cap_coins", COLORS.yellow, 200)
+	hud.coins, coinsFrame = pill(1, "🪙", "cap_coins", COLORS.yellow, 185)
 	hud.coins.Size = UDim2.new(1, -92, 0, 28)
 	button({
 		Parent = coinsFrame, Text = "➕", Size = UDim2.new(0, 40, 0, 40), Position = UDim2.new(1, -6, 0.5, 0),
@@ -240,7 +241,7 @@ local function buildHud_()
 		end
 	end)
 	local specialFrame
-	hud.special, specialFrame = pill(2, "💎", "cap_special", COLORS.blue, 175)
+	hud.special, specialFrame = pill(2, "💎", "cap_special", COLORS.blue, 165)
 	hud.special.Size = UDim2.new(1, -92, 0, 28)
 	button({
 		Parent = specialFrame, Text = "➕", Size = UDim2.new(0, 40, 0, 40), Position = UDim2.new(1, -6, 0.5, 0),
@@ -248,20 +249,24 @@ local function buildHud_()
 	}, function()
 		UI.OpenShop("special")
 	end)
-	hud.rep = pill(3, "🏅", "cap_rep", COLORS.orange, 130)
-	hud.guests = pill(4, "👥", "cap_guests", COLORS.green, 130)
-	hud.rating = pill(5, "🏆", "cap_rating", COLORS.pink, 140)
-	hud.smileys = pill(6, "😊", "cap_smileys", COLORS.purple, 200)
-	button({ Parent = bar, Text = "ℹ️", Size = UDim2.new(0, 52, 0, 52), Color = COLORS.purple, Radius = 26, LayoutOrder = 7, MaxTextSize = 26 }, function()
+	hud.rep = pill(3, "🏅", "cap_rep", COLORS.orange, 120)
+	hud.guests = pill(4, "👥", "cap_guests", COLORS.green, 110)
+	hud.rating = pill(5, "🏆", "cap_rating", COLORS.pink, 115)
+	local wellFrame
+	hud.wellbeing, wellFrame = pill(6, "💚", "cap_wellbeing", COLORS.green, 130)
+	hud.wellbeingFrame = wellFrame
+	local wellTap = create("TextButton", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Text = "", Parent = wellFrame })
+	wellTap.Activated:Connect(function()
+		UI.Toast(State.T("help_wellbeing"), COLORS.green)
+	end)
+	hud.smileys = pill(7, "😊", "cap_smileys", COLORS.purple, 180)
+	button({ Parent = bar, Text = "ℹ️", Size = UDim2.new(0, 52, 0, 52), Color = COLORS.purple, Radius = 26, LayoutOrder = 9, MaxTextSize = 26 }, function()
 		UI.OpenHelp()
 	end)
 	-- Ton: alles an -> Musik aus -> alles aus
 	local soundButton
-	soundButton = button({ Parent = bar, Text = "🔊", Size = UDim2.new(0, 52, 0, 52), Color = COLORS.blue, Radius = 26, LayoutOrder = 8, MaxTextSize = 26 }, function()
-		local sound = Controllers and Controllers.Sound
-		if sound then
-			soundButton.Text = sound.CycleMode()
-		end
+	soundButton = button({ Parent = bar, Text = "🔊", Size = UDim2.new(0, 52, 0, 52), Color = COLORS.blue, Radius = 26, LayoutOrder = 10, MaxTextSize = 26 }, function()
+		UI.OpenSound()
 	end)
 
 	-- Hauptknöpfe rechts (frei von Joystick und Sprungtaste)
@@ -330,6 +335,14 @@ local function updateHud()
 	hud.rep.Text = State.Num(State.data.reputation)
 	hud.guests.Text = tostring(State.data.guests or 0)
 	hud.rating.Text = tostring(State.data.rating or 0) .. " %"
+	local well = State.data.wellbeing or 100
+	hud.wellbeing.Text = tostring(well) .. " %"
+	local wellColor = (well >= 70) and COLORS.green or (well >= 40) and COLORS.orange or COLORS.red
+	hud.wellbeing.TextColor3 = wellColor
+	local wellStroke = hud.wellbeingFrame:FindFirstChildOfClass("UIStroke")
+	if wellStroke then
+		wellStroke.Color = wellColor
+	end
 	hud.smileys.Text = "😊 " .. (State.data.smileysGood or 0) .. "/100   😞 " .. (State.data.smileysBad or 0) .. "/100"
 end
 
@@ -1140,14 +1153,31 @@ end
 local function buildRideHud()
 	rideHud = create("Frame", {
 		Name = "RideHud",
-		Size = UDim2.new(0, 170, 0, 54),
+		Size = UDim2.new(0, 190, 0, 3 * 74),
 		Position = UDim2.new(1, -10, 0.45, 0),
 		AnchorPoint = Vector2.new(1, 0.5),
 		BackgroundTransparency = 1,
 		Visible = false,
 		Parent = gui,
+	}, {
+		create("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
-	local cam = button({ Parent = rideHud, Size = UDim2.new(1, 0, 1, 0), Color = COLORS.purple }, function()
+	-- Großer Aussteigen-Knopf (Handy) – am PC geht auch E
+	local leave = button({ Parent = rideHud, Size = UDim2.new(1, 0, 0, 64), Color = COLORS.red, LayoutOrder = 1, MaxTextSize = 26 }, function()
+		Controllers.RideController.Leave()
+	end)
+	bindText(leave, function()
+		local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+		return "🚪 " .. State.T("ride_leave") .. (touch and "" or "  [E]")
+	end)
+	rideGoButton = button({ Parent = rideHud, Size = UDim2.new(1, 0, 0, 64), Color = COLORS.green, LayoutOrder = 2, MaxTextSize = 28 }, function()
+		Controllers.RideController.SlideGo()
+		rideGoButton.Visible = false
+	end)
+	bindText(rideGoButton, function()
+		return "🚀 " .. State.T("slide_go")
+	end)
+	local cam = button({ Parent = rideHud, Size = UDim2.new(1, 0, 0, 54), Color = COLORS.purple, LayoutOrder = 3 }, function()
 		Controllers.RideController.ToggleCamera()
 	end)
 	bindText(cam, function()
@@ -1155,8 +1185,9 @@ local function buildRideHud()
 	end)
 end
 
-function UI.SetRiding(riding)
+function UI.SetRiding(riding, party)
 	rideHud.Visible = riding
+	rideGoButton.Visible = riding and party == true
 	hud.column.Visible = not riding and not buildHud.frame.Visible
 end
 
@@ -1352,7 +1383,7 @@ function UI.OpenShop(tab)
 		CanvasSize = UDim2.new(), Parent = shopPanel,
 	}, {
 		create("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }),
-		create("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingLeft = UDim.new(0, 4) }),
+		create("UIPadding", { PaddingTop = UDim.new(0, 14), PaddingLeft = UDim.new(0, 4) }),
 	})
 	label({
 		Text = State.T("shop_robux_note"), Size = UDim2.new(1, -32, 0, 30), Position = UDim2.new(0, 16, 1, -44),
@@ -1361,11 +1392,21 @@ function UI.OpenShop(tab)
 
 	if shopTab == "coins" then
 		info.Text = State.T("shop_coins_info")
-		local icons = { "🪙", "🪙🪙", "💰", "💰💰" }
 		for i, pack in ipairs(Config.CoinPacks) do
-			shopCard(row, i, COLORS.yellow, icons[i] or "💰", State.Num(pack.amount), State.T("cap_coins"), pack.robux .. " R$", false, function()
+			local desc = State.T("cap_coins")
+			if (pack.bonus or 0) > 0 then
+				desc = desc .. "\n" .. State.T("pack_bonus", pack.bonus)
+			end
+			local card = shopCard(row, i, pack.best and COLORS.pink or COLORS.yellow, pack.icon or "💰", State.Num(pack.amount), desc, State.Num(pack.robux) .. " R$", false, function()
 				Remotes.Get("BuyCoins"):InvokeServer(i)
 			end)
+			if pack.best or pack.popular then
+				local tag = create("Frame", {
+					Size = UDim2.new(1, -20, 0, 22), Position = UDim2.new(0, 10, 0, -10),
+					BackgroundColor3 = pack.best and COLORS.pink or COLORS.orange, Parent = card,
+				}, { corner(11) })
+				label({ Text = State.T(pack.best and "pack_best" or "pack_popular"), Size = UDim2.new(1, -8, 1, -2), Position = UDim2.new(0, 4, 0, 1), TextColor3 = Color3.fromRGB(255, 255, 255), MaxTextSize = 14, Parent = tag })
+			end
 		end
 	elseif shopTab == "special" then
 		info.Text = State.T("help_special")
@@ -1386,6 +1427,82 @@ function UI.OpenShop(tab)
 				Remotes.Get("BuyPass"):InvokeServer(p.key)
 			end)
 		end
+	end
+end
+
+---------------------------------------------------------------------------
+-- Ton-Menü: drei Regler mit großen −/+ Knöpfen (gut am Handy bedienbar)
+---------------------------------------------------------------------------
+local soundPanel
+function UI.OpenSound()
+	UI.CloseAll()
+	local sound = Controllers and Controllers.Sound
+	if not sound then
+		return
+	end
+	if soundPanel then
+		soundPanel:Destroy()
+	end
+	soundPanel = panel({ Name = "SoundMenu", Size = UDim2.new(0, 520, 0, 340), Parent = gui, StrokeColor = COLORS.blue })
+	label({ Text = "🔊 " .. State.T("sound_title"), Size = UDim2.new(1, -70, 0, 40), Position = UDim2.new(0, 16, 0, 12), TextXAlignment = Enum.TextXAlignment.Left, MaxTextSize = 28, Parent = soundPanel })
+	button({ Parent = soundPanel, Text = "✖", Size = UDim2.new(0, 44, 0, 44), Position = UDim2.new(1, -10, 0, 10), AnchorPoint = Vector2.new(1, 0), Color = COLORS.red }, function()
+		soundPanel:Destroy()
+		soundPanel = nil
+	end)
+	local rows = { { "music", "sound_music", COLORS.purple }, { "rides", "sound_rides", COLORS.pink }, { "effects", "sound_effects", COLORS.orange } }
+	for i, row in ipairs(rows) do
+		local kind, key, color = row[1], row[2], row[3]
+		local y = 64 + (i - 1) * 88
+		label({ Text = State.T(key), Size = UDim2.new(1, -32, 0, 26), Position = UDim2.new(0, 16, 0, y), TextXAlignment = Enum.TextXAlignment.Left, MaxTextSize = 20, Parent = soundPanel })
+		local track = create("TextButton", {
+			Size = UDim2.new(1, -220, 0, 22), Position = UDim2.new(0, 80, 0, y + 42), BackgroundColor3 = Color3.fromRGB(230, 225, 240),
+			AutoButtonColor = false, Text = "", Parent = soundPanel,
+		}, { corner(11) })
+		local fill = create("Frame", { Size = UDim2.new(0, 0, 1, 0), BackgroundColor3 = color, Parent = track }, { corner(11) })
+		local value = label({ Size = UDim2.new(0, 70, 0, 44), Position = UDim2.new(1, -16, 0, y + 31), AnchorPoint = Vector2.new(1, 0), MaxTextSize = 22, Parent = soundPanel })
+		local function refresh()
+			local v = sound.GetVolume(kind)
+			fill.Size = UDim2.new(v / 100, 0, 1, 0)
+			value.Text = (v == 0) and "🔇" or (v .. " %")
+		end
+		local function set(v)
+			sound.SetVolume(kind, v)
+			refresh()
+		end
+		button({ Parent = soundPanel, Text = "−", Size = UDim2.new(0, 52, 0, 44), Position = UDim2.new(0, 16, 0, y + 31), Color = color, MaxTextSize = 30 }, function()
+			set(sound.GetVolume(kind) - 10)
+		end)
+		button({ Parent = soundPanel, Text = "+", Size = UDim2.new(0, 52, 0, 44), Position = UDim2.new(1, -92, 0, y + 31), AnchorPoint = Vector2.new(1, 0), Color = color, MaxTextSize = 30 }, function()
+			set(sound.GetVolume(kind) + 10)
+		end)
+		-- Antippen/Ziehen auf dem Balken setzt den Wert direkt
+		local dragging = false
+		local function fromInput(input)
+			local rel = (input.Position.X - track.AbsolutePosition.X) / math.max(1, track.AbsoluteSize.X)
+			set(math.floor(math.clamp(rel, 0, 1) * 20 + 0.5) * 5)
+		end
+		track.InputBegan:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				dragging = true
+				fromInput(input)
+			end
+		end)
+		track.InputEnded:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				dragging = false
+			end
+		end)
+		local moveConn
+		moveConn = UserInputService.InputChanged:Connect(function(input)
+			if not track.Parent then
+				moveConn:Disconnect()
+				return
+			end
+			if dragging and soundPanel and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+				fromInput(input)
+			end
+		end)
+		refresh()
 	end
 end
 
@@ -1576,6 +1693,10 @@ end
 
 ---------------------------------------------------------------------------
 function UI.CloseAll()
+	if soundPanel then
+		soundPanel:Destroy()
+		soundPanel = nil
+	end
 	if shopPanel then
 		shopPanel:Destroy()
 		shopPanel = nil

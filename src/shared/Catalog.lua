@@ -92,7 +92,7 @@ Catalog.Items = {
 	},
 	Lamp = {
 		category = "deco", name = { de = "Laterne", en = "Lamp Post" },
-		size = { 1, 1 }, cost = 35, buildTime = 3, rep = 5, icon = "🏮", tags = { light = true },
+		size = { 1, 1 }, cost = 35, buildTime = 3, rep = 5, icon = "🏮", tags = { light = true }, overPath = true,
 	},
 	Fountain = {
 		category = "deco", name = { de = "Springbrunnen", en = "Fountain" },
@@ -141,6 +141,10 @@ Catalog.Items = {
 		size = { 2, 2 }, cost = 300, buildTime = 10, rep = 0, icon = "🚻", price = 0, need = "toilet",
 		noVendor = true,
 	},
+	JanitorHut = {
+		category = "deco", name = { de = "Hausmeister-Häuschen", en = "Janitor Hut" },
+		size = { 2, 2 }, cost = 900, buildTime = 15, rep = 3, icon = "🧹", tags = { janitor = true },
+	},
 	ViewTower = {
 		category = "stall", name = { de = "Aussichtsturm", en = "Observation Tower" },
 		size = { 3, 3 }, cost = 6000, buildTime = 600, rep = 20, icon = "🗼", price = 5, need = "view",
@@ -185,10 +189,15 @@ Catalog.Items = {
 		size = { 6, 4 }, cost = 12000, buildTime = 1200, rep = 20, icon = "🎡",
 		ticket = 35, capacity = 16, duration = 40, rideType = "FerrisWheel",
 	},
+	GiantSlide = {
+		category = "ride", name = { de = "Riesenrutsche", en = "Giant Slide" },
+		size = { 5, 12 }, cost = 18000, buildTime = 1500, rep = 25, icon = "🛝",
+		ticket = 30, capacity = 5, duration = 8, rideType = "GiantSlide", lanes = true,
+	},
 	BumperCars = {
 		category = "ride", name = { de = "Autoscooter-Arena", en = "Bumper Car Arena" },
 		size = { 8, 6 }, cost = 25000, buildTime = 2700, rep = 35, icon = "🚗",
-		ticket = 40, capacity = 6, duration = 45, rideType = "BumperCars",
+		ticket = 40, capacity = 6, duration = 60, rideType = "BumperCars", continuous = true,
 	},
 	WoodenCoaster = {
 		category = "ride", name = { de = "Holzachterbahn", en = "Wooden Coaster" },
@@ -213,7 +222,7 @@ Catalog.Order = {
 	deco = { "TreeOak", "TreePine", "Hedge", "FlowerBed", "Bench", "Bin", "Lamp", "Fountain", "TreePalm", "TreeGiant", "TreeCherry" },
 	water = { "Water", "PondSmall", "PondLarge", "BridgeWood", "BridgeStone" },
 	stall = { "Lemonade", "SnackStall", "IceCream", "Popcorn", "Currywurst", "Burger", "Milkshake", "Donut", "Pizza", "Toilet", "Bin" },
-	ride = { "Carousel", "Teacups", "ViewTower", "FerrisWheel", "BumperCars", "WoodenCoaster", "InfernoDrop" },
+	ride = { "Carousel", "Teacups", "ViewTower", "FerrisWheel", "GiantSlide", "BumperCars", "WoodenCoaster", "InfernoDrop" },
 }
 
 -- Aufbau des Baumenüs: Hauptkategorie -> Unterkategorie -> Bauteile
@@ -237,11 +246,11 @@ Catalog.Menu = {
 	{ id = "service", icon = "🍟", subs = {
 		{ id = "food", icon = "🍔", items = { "SnackStall", "Popcorn", "Currywurst", "Burger", "Donut", "Pizza", "IceCream" } },
 		{ id = "drinks", icon = "🥤", items = { "Lemonade", "Milkshake" } },
-		{ id = "facilities", icon = "🚻", items = { "Toilet", "Bin", "Bench" } },
+		{ id = "facilities", icon = "🚻", items = { "Toilet", "Bin", "JanitorHut", "Bench" } },
 	} },
 	{ id = "rides", icon = "🎢", subs = {
 		{ id = "rides_small", icon = "🎠", items = { "Carousel", "Teacups" } },
-		{ id = "rides_medium", icon = "🎡", items = { "FerrisWheel", "BumperCars" } },
+		{ id = "rides_medium", icon = "🎡", items = { "FerrisWheel", "GiantSlide", "BumperCars" } },
 		{ id = "rides_large", icon = "🎢", items = { "WoodenCoaster" } },
 		{ id = "attractions", icon = "🗼", items = { "ViewTower" } },
 		{ id = "specials", icon = "🌋", items = { "InfernoDrop" } },

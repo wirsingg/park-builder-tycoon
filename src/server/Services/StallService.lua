@@ -277,6 +277,9 @@ function StallService.Eat(player, slot)
 		end
 		inv[slot] = nil
 		Services.EconomyService.Notify(player, "msg_yum")
+		task.delay(1.5, function()
+			Services.LitterService.PlayerFinished(player)
+		end)
 	else
 		task.delay(0.6, function()
 			item.busy = false

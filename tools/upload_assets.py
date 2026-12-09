@@ -40,7 +40,7 @@ SOUND_DIR = os.path.join(ROOT, "tools", "sounds", "out")
 ASSET_LUA = os.path.join(ROOT, "src", "shared", "AssetIds.lua")
 STATE_FILE = os.path.join(ROOT, "tools", "uploaded_assets.json")
 API = "https://apis.roblox.com/assets/v1"
-SOUND_SHEETS = ["Sfx", "Loops", "Music"]
+SOUND_SHEETS = ["Sfx", "Loops", "Music", "Ambient"]
 
 
 def multipart(fields, file_field, file_path, content_type):

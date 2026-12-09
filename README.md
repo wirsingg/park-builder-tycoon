@@ -14,7 +14,13 @@ Dieses Repo enthält den kompletten Luau-Code im **Rojo**-Format, dazu 44 detail
 | Wege & Böden | Pflasterweg, Kiesweg, Kopfsteinpflaster, Ziegelmuster, Schachbrett, Holzbohlen, Regenbogenstreifen, Sternfliese, Marmor mit Rosette, Bonbon-Fliesen (PC: gedrückt halten und ziehen zum Malen) |
 | Deko | Eiche, Kiefer, Palme, Kirschblütenbaum, Riesen-Eiche (2×2), Hecke, Blumenbeet, Sitzbank, Mülleimer, Laterne, Springbrunnen |
 | Namen | Park umbenennen (Eingangsbogen anklicken oder ✏️ im Banner oben), jedes Fahrgeschäft und jeden Stand umbenennen (anklicken → ✏️ Umbenennen). Namen laufen durch den Roblox-Textfilter und werden gespeichert |
-| Service | Toilettenhäuschen (Gäste und Spieler gehen hinein, sind 3 Sek. verschwunden, Tür wird rot, dann kommen sie wieder raus), Mülleimer, Aussichtsturm mit Aufzug. Sitzbänke und Mülleimer lassen sich auch direkt auf Wege und Böden stellen, Gäste laufen trotzdem weiter |
+| Sauberkeit | Gäste werfen Müll in Mülleimer in der Nähe (3 Felder), sonst auf den Weg. Müll stört Gäste (🤢, mehr 😞) und senkt Bewertung und die 💚-Wohlfühl-Anzeige oben (auch fehlende Toiletten/Mülleimer ziehen ab). Müll antippen = aufheben (+2 🪙). Hausmeister-Häuschen räumt automatisch auf |
+| Autoscooter | Jederzeit einsteigen, jedes Ticket = 60 Sek. Fahrzeit |
+| Riesenrutsche | 5 Bahnen nebeneinander. „Allein rutschen“ startet nach 1,5 Sek.; „Gruppe rutschen 🎉“ sammelt bis zu 5 Leute (Anzeige 🎉 x/5 mit Countdown, max. 10 Sek., „🚀 Los!“ startet sofort). NPCs rutschen auch, gern in Gruppen. Platzhalter-Modell (noch kein Blender-Mesh) |
+| Fahrgeschäfte allgemein | Fahrt startet spätestens 2 Sek. nach dem Einsteigen. Aussteigen jederzeit mit E oder dem großen 🚪-Knopf (Handy), man landet immer sicher vor dem Eingang |
+| Ton-Menü | 🔊 oben: Hintergrundmusik, Fahrgeschäfte und Effekte getrennt regeln (−/+ oder auf den Balken tippen/ziehen), wird gespeichert |
+| Musik | Ruhige, entspannte Hintergrundmusik (Paket „Ambient“, einmal hochladen: `python tools/upload_assets.py --only sounds`) |
+| Service | Toilettenhäuschen (Gäste und Spieler gehen hinein, sind 3 Sek. verschwunden, Tür wird rot, dann kommen sie wieder raus), Mülleimer, Aussichtsturm mit Aufzug. Sitzbänke, Mülleimer und Laternen lassen sich auch direkt auf Wege und Böden stellen, Gäste laufen trotzdem weiter |
 | Wasser | Wasser-Pinsel (runde Felder, die beim Malen zu runden Teichen und geschwungenen Bächen verschmelzen), Runder Teich 3×3, Seerosenteich 5×5, Holzbrücke und Steinbogenbrücke (auch über Wasser) |
 | Stände | Pommesbude, Popcornwagen, Wurstbude (Currywurst), Burgerladen, Donut-Bäckerei, Pizzastand, Eisstand, Limonadenstand, Milchshake-Bar, jeweils mit Verkäufer hinter der Theke. Spieler kaufen an der Theke („Kaufen“) Essen, halten bis zu 2 Sachen gleichzeitig (rechte + linke Hand). Eigene Hotbar unten zeigt beide Hände mit Icon und Bissen-Anzeige; antippen oder Taste 1/2 = abbeißen (3 Bissen pro Sache). Besucher zahlen an den Parkbesitzer |
 | Fahrgeschäfte | Kinderkarussell, Teetassenfahrt, Riesenrad, Autoscooter-Arena, Holzachterbahn, **Inferno Drop** (Robux-Special) |
@@ -27,7 +33,7 @@ Dieses Repo enthält den kompletten Luau-Code im **Rojo**-Format, dazu 44 detail
 | Baumenü | Übersicht mit großen Kacheln (Wege & Böden, Wasser, Natur & Deko, Essen & Service, Fahrgeschäfte, Abreißen) → Unterkategorien (z. B. Wege · Fliesen & Muster · Brücken) mit „◀ Zurück“ und Pfad-Anzeige |
 | Besuchen | Parks auf dem Server, Favoriten, „Zufälliger Park“. Ist der Besitzer offline, wird eine Besuchskopie geladen; Ticket-Coins von Besuchern bekommt der Besitzer trotzdem |
 | Preise | Jedes Fahrgeschäft und jeder Stand hat einen Standardpreis; der Besitzer ändert ihn im Antipp-Fenster (− / +, 0 = gratis, bis 3× Standard). Gilt für NPC-Gäste und echte Besucher. Ab 1,5× Standard lassen manche Gäste es aus (💸), günstige Preise machen sie glücklicher. Je 250 eingenommene Coins = +1 Park-Level |
-| Robux / Shop | 🛒 Shop mit 3 Reitern: **Park-Coins** (2.500/10.000/30.000/100.000 für 25/79/199/499 R$), **Special Coins** (10/30/80), **Boosts & Pässe**: 2× Einnahmen 30 Min. (59 R$, stapelbar), Gamepasses Doppelte Coins (299), Schnellbau (199, Bauzeiten halbiert), VIP (249, +25 % Einnahmen, +1 💎/Tag), Offline-Tresor (149). Auf jeder Baukarte: fehlen Coins → „🪙 +X für Y R$“, Level zu niedrig → „🔓 Freischalten“ (49 R$ bis Level 30, sonst 149 R$). Inferno Drop (399 R$). Jeder Kauf läuft über den offiziellen Roblox-Kaufdialog mit Preis und Bestätigung |
+| Robux / Shop | 🛒 Shop mit 3 Reitern: **Park-Coins** (500 / 2.500 / 8.000 / 20.000 / 50.000 für 99 / 449 / 1.299 / 2.899 / 6.499 R$, ≈ 1 / 5 / 15 / 35 / 79 € – größere Pakete mit Bonus), **Special Coins** (10/30/80), **Boosts & Pässe**: 2× Einnahmen 30 Min. (59 R$, stapelbar), Gamepasses Doppelte Coins (299), Schnellbau (199, Bauzeiten halbiert), VIP (249, +25 % Einnahmen, +1 💎/Tag), Offline-Tresor (149). Auf jeder Baukarte: fehlen Coins → „🪙 +X für Y R$“, Level zu niedrig → „🔓 Freischalten“ (49 R$ bis Level 30, sonst 149 R$). Inferno Drop (399 R$). Jeder Kauf läuft über den offiziellen Roblox-Kaufdialog mit Preis und Bestätigung |
 | Sprache | Deutsch / Englisch umschaltbar (🌐-Knopf) |
 
 Rennen, gemeinsame Gruppenfahrten und Grundstückserweiterungen sind für Version 2 geplant.
@@ -79,7 +85,7 @@ Das erzeugt `ParkBuilderTycoon.rbxlx`. Diese Datei per Doppelklick in Roblox Stu
 
 1. Spiel veröffentlichen (*File → Publish to Roblox*).
 2. Im **Creator Dashboard** → dein Spiel → *Monetization*:
-   - **Developer Products** anlegen: `Inferno Drop` (399), `10 Special Coins` (49), `30 Special Coins` (129), `80 Special Coins` (299), `2.500 Coins` (25), `10.000 Coins` (79), `30.000 Coins` (199), `100.000 Coins` (499), `2× Boost 30 Min.` (59), `Freischalten klein` (49), `Freischalten groß` (149)
+   - **Developer Products** anlegen: `Inferno Drop` (399), `10 Special Coins` (49), `30 Special Coins` (129), `80 Special Coins` (299), `500 Coins` (99), `2.500 Coins` (449), `8.000 Coins` (1299), `20.000 Coins` (2899), `50.000 Coins` (6499), `2× Boost 30 Min.` (59), `Freischalten klein` (49), `Freischalten groß` (149)
    - **Passes** anlegen: `Offline-Tresor` (149), `Doppelte Coins` (299), `Schnellbau` (199), `VIP` (249)
 3. Die IDs in `src/shared/Config.lua` bei `Config.Products` und `Config.GamePasses` eintragen.
 

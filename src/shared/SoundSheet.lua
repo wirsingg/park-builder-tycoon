@@ -1,6 +1,6 @@
 --[[
 	AUTOMATISCH ERZEUGT von tools/sounds/build_soundpack.py - nicht von Hand ändern.
-	Wo jeder Sound in den drei Sound-Paketen (Sfx, Loops, Music) liegt: Startzeit und Länge in Sekunden.
+	Wo jeder Sound in den Sound-Paketen (Sfx, Loops, Music, Ambient) liegt: Startzeit und Länge in Sekunden.
 	Die Asset-IDs der Pakete stehen in AssetIds.lua, Lautstärken usw. in SoundConfig.lua.
 ]]
 
@@ -60,4 +60,5 @@ return {
 	music_carousel = { sheet = "Music", start = 33.8534, length = 17.1429, loop = true },
 	music_teacups = { sheet = "Music", start = 51.4963, length = 19.2, loop = true },
 	music_ferris = { sheet = "Music", start = 71.1963, length = 45.7143, loop = true },
+	music_calm = { sheet = "Ambient", start = 0.25, length = 101.8182, loop = true },
 }

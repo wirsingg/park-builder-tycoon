@@ -21,6 +21,9 @@ Remotes.Functions = {
 	"BuyBoost", -- () -> ok
 	"BuyUnlock", -- (itemId) -> ok
 	"BuyPass", -- (passKey) -> ok
+	"LeaveRide", -- () -> ok  (jederzeit aussteigen)
+	"SlideGo", -- () -> ok  (Rutsch-Gruppe sofort starten)
+	"SaveSettings", -- ({music, rides, effects}) -> ok
 	"Visit", -- (userId) -> ok, message
 	"VisitRandom", -- () -> ok, message
 	"ToggleFavorite", -- (userId) -> isFavorite
