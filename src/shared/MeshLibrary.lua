@@ -160,7 +160,11 @@ local function prepare(itemId)
 			})
 		end
 	end
+	if not (origin and axisX and axisZ) then
+		warn(("[MeshLibrary] %s: Marker fehlen, Lage geschätzt"):format(itemId))
+	end
 	if #entries == 0 then
+		warn(("[MeshLibrary] %s: keine Mesh-Teile im Modell gefunden (%d Kinder)"):format(itemId, #template:GetChildren()))
 		prepared[itemId] = false
 		return false
 	end
@@ -289,7 +293,12 @@ function MeshLibrary.LoadAll(maxWait)
 				end)
 				if ok and result then
 					-- LoadAsset liefert ein Modell, in dem das eigentliche Modell steckt
-					local inner = result:FindFirstChildWhichIsA("Model") or result
+					-- (nur wenn es das einzige Kind ist; sonst das ganze Paket nehmen)
+					local kids = result:GetChildren()
+					local inner = result
+					if #kids == 1 and kids[1]:IsA("Model") then
+						inner = kids[1]
+					end
 					inner.Name = itemId
 					inner.Parent = target
 					if inner ~= result then
@@ -307,8 +316,18 @@ function MeshLibrary.LoadAll(maxWait)
 		task.wait(0.1)
 	end
 	local count = #target:GetChildren()
+	local withId = 0
+	for _, assetId in pairs(AssetIds.Models) do
+		if type(assetId) == "number" and assetId > 0 then
+			withId = withId + 1
+		end
+	end
 	if count > 0 then
-		print(("[MeshLibrary] %d detaillierte Modelle bereit"):format(count))
+		print(("[MeshLibrary] %d detaillierte Modelle bereit (%d IDs eingetragen)"):format(count, withId))
+	elseif withId == 0 then
+		warn("[MeshLibrary] Keine Modell-IDs eingetragen: Platzhalter-Optik. SPIEL-AKTUALISIEREN.bat ausführen und die NEUE .rbxlx veröffentlichen.")
+	else
+		warn(("[MeshLibrary] %d IDs eingetragen, aber kein Modell geladen (siehe Fehler oben)."):format(withId))
 	end
 	return count
 end
