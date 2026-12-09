@@ -368,6 +368,7 @@ def arc_points(cx, cz, r, a0, a1, width):
 # Parkplätze
 # ---------------------------------------------------------------------------
 CAR_W, CAR_L = 8, 15  # Stellplatz
+ACCESS_STRIP = 16  # freier Streifen an der Zufahrtsseite eines Parkplatzes
 
 
 def lot_spots(lot, rng):
@@ -391,9 +392,12 @@ def lot_spots(lot, rng):
             pos = pos + CAR_L + 24 + CAR_L
             if pos + CAR_L + 24 + CAR_L > x2 - 4:
                 break
+        # An der Zufahrt bleibt ein breiter Streifen frei (Wenden/Abbiegen zur Ausfahrt)
+        za = z1 + (ACCESS_STRIP if acc == "N" else 6)
+        zb = z2 - (ACCESS_STRIP if acc == "S" else 6)
         for (rx, facing) in rows:
-            z = z1 + 6
-            while z + CAR_W <= z2 - 6:
+            z = za
+            while z + CAR_W <= zb:
                 cx = rx + CAR_L / 2
                 cz = z + CAR_W / 2
                 yaw = 1 if facing > 0 else 3  # Front zur Gasse
@@ -410,9 +414,11 @@ def lot_spots(lot, rng):
             rows.append((pos, 1))
             rows.append((pos + CAR_L + 24, -1))
             pos = pos + CAR_L + 24 + CAR_L
+        xa = x1 + (ACCESS_STRIP if acc == "W" else 6)
+        xb = x2 - (ACCESS_STRIP if acc == "E" else 6)
         for (rz, facing) in rows:
-            x = x1 + 6
-            while x + CAR_W <= x2 - 6:
+            x = xa
+            while x + CAR_W <= xb:
                 cx = x + CAR_W / 2
                 cz = rz + CAR_L / 2
                 yaw = 0 if facing > 0 else 2
@@ -562,9 +568,40 @@ def build_mountains(rng):
     return mountains, tunnels
 
 
-def lamps_along(straights, junctions, arcs, plots, grid):
+def lot_drive(lot, straights):
+    """Zufahrt vom Parkplatz zur Fahrbahn: Punkt an der Parkplatzkante (Mitte der ersten Fahrgasse)
+    und Punkt an der Fahrbahnkante. Dazwischen liegt ein abgesenkter Bordstein (Rampe über den Gehweg)."""
+    x1, z1, x2, z2 = lot["rect"]
+    acc = lot["access"]
+    aisle = 4 + CAR_L + 12  # Mitte der ersten Fahrgasse ab der niedrigen Kante (siehe lot_spots)
+    if acc in ("N", "S"):
+        ex = x1 + aisle
+        ez = z1 if acc == "N" else z2
+        dirx, dirz = 0, (-1 if acc == "N" else 1)
+    else:
+        ez = z1 + aisle
+        ex = x2 if acc == "E" else x1
+        dirx, dirz = (1 if acc == "E" else -1), 0
+    best = None
+    for (sx1, sz1, sx2, sz2, kind) in straights:
+        if dirz != 0 and sz1 == sz2 and min(sx1, sx2) <= ex <= max(sx1, sx2):
+            d = (sz1 - ez) * dirz
+        elif dirx != 0 and sx1 == sx2 and min(sz1, sz2) <= ez <= max(sz1, sz2):
+            d = (sx1 - ex) * dirx
+        else:
+            continue
+        if d > 0 and (best is None or d < best):
+            best = d
+    assert best is not None, "Parkplatz %s: keine Straße in Zufahrtsrichtung" % (lot["rect"],)
+    edge = best - ASPHALT_W / 2  # Abstand Parkplatzkante -> Fahrbahnkante
+    assert 0 < edge <= 16, "Parkplatz %s: Zufahrt zu lang (%.1f)" % (lot["rect"], edge)
+    return (ex, ez, ex + dirx * edge, ez + dirz * edge)
+
+
+def lamps_along(straights, junctions, arcs, plots, grid, drives=()):
     lamps = []
     gates = [plot_gate(p) for p in plots]
+    gates += [((d[0] + d[2]) / 2, (d[1] + d[3]) / 2) for d in drives]
     for (x1, z1, x2, z2, kind) in straights:
         horizontal = z1 == z2
         length = abs(x2 - x1) + abs(z2 - z1)
@@ -669,6 +706,7 @@ def write_lua(plots, lots_out, lakes, straights, junctions, arcs, tour, stops, t
         w("\t{")
         w("\t\trect = %s," % lua_list([float(v) for v in lot["rect"]]))
         w('\t\taccess = "%s",' % lot["access"])
+        w("\t\tdrive = %s, -- Zufahrt: Punkt an der Parkplatzkante, Punkt an der Fahrbahnkante" % lua_list([float(v) for v in lot["drive"]]))
         w("\t\tlines = {")
         for ln in lot["lines"]:
             w("\t\t\t%s," % lua_list([float(v) for v in ln]))
@@ -836,7 +874,11 @@ def main():
         if clashes:
             errors.append("Parkplatz %s überlappt %s" % (lot["rect"], clashes))
         spots, lines, cars = lot_spots(lot, rng)
-        lot = dict(lot, lines=lines, cars=cars, spots=len(spots))
+        drive = lot_drive(lot, straights)
+        lot = dict(lot, lines=lines, cars=cars, spots=len(spots), drive=drive)
+        # Zufahrt freihalten (keine Bäume/Laternen)
+        dx1, dz1, dx2, dz2 = drive
+        grid.mark_rect((min(dx1, dx2) - 8, min(dz1, dz2) - 8, max(dx1, dx2) + 8, max(dz1, dz2) + 8), "drive", check=False)
         lots_out.append(lot)
     for (x, z, r) in lakes:
         clashes = grid.mark_rect((x - r - 4, z - r - 4, x + r + 4, z + r + 4), "lake")
@@ -852,7 +894,7 @@ def main():
     }
     # Freiraum für die Haltestelle (keine Bäume)
     grid.mark_rect((20, -176, 48, -140), "busstop", check=False)
-    lamps = lamps_along(straights, junctions, arcs, plots, grid)
+    lamps = lamps_along(straights, junctions, arcs, plots, grid, [l["drive"] for l in lots_out])
     trees, rocks = build_nature(grid, rng, plots, lots, lakes)
     mountains, tunnels = build_mountains(rng)
     tour = build_tour()
@@ -861,7 +903,7 @@ def main():
         if dist > 30:
             errors.append("Tour-Halt für Grundstück %d zu weit weg (%.0f Studs)" % (pi, dist))
     # Tour-Route muss auf der Fahrbahn bleiben
-    off_road = [pt for pt in tour if grid.cells.get(grid.idx(*pt)) not in ("road",) and abs(pt[1]) > PLAZA + 2]
+    off_road = [pt for pt in tour if grid.cells.get(grid.idx(*pt)) not in ("road", "drive") and abs(pt[1]) > PLAZA + 2]
     if off_road:
         errors.append("Tour verlässt die Straße an %d Punkten, z. B. %s" % (len(off_road), off_road[:3]))
     tier_count = {}

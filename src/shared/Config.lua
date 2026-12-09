@@ -19,6 +19,7 @@ Config.PlotTiers = {
 	XL = { coins = 75000, robux = 899, product = "PlotHuge", icon = "🟥" }, -- Riesig, ~3,3x Fläche
 }
 Config.RELOCATE_COOLDOWN = 20 -- Sekunden zwischen zwei Umzügen
+Config.MAX_SAVED_PARKS = 3 -- so viele alte Parks kann man wegspeichern (Umzug ohne Mitnehmen)
 
 -- Eingang (feste Felder am Rand zum Platz hin, lokale Rasterkoordinaten)
 Config.ENTRANCE = { x = 18, z = 38, w = 4, d = 2 }
