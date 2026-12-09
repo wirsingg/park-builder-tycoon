@@ -1078,6 +1078,133 @@ function UI.SetRiding(riding)
 end
 
 ---------------------------------------------------------------------------
+-- Hotbar: gekaufte Sachen in rechter und linker Hand
+---------------------------------------------------------------------------
+local hotbar = {}
+local inventoryData = {}
+
+local function renderHotbar()
+	if not hotbar.frame then
+		return
+	end
+	for slot = 1, 2 do
+		local widgets = hotbar.slots[slot]
+		local item = inventoryData[slot]
+		if item then
+			local def = Catalog.Get(item.id)
+			widgets.icon.Text = def and def.icon or "❓"
+			widgets.icon.TextTransparency = 0
+			widgets.name.Text = def and Catalog.Name(item.id, State.Lang()) or ""
+			local dots = ""
+			for i = 1, item.maxBites or 3 do
+				dots = dots .. ((i <= item.bites) and "●" or "○")
+			end
+			widgets.bites.Text = dots
+			widgets.frame.BackgroundColor3 = COLORS.bg
+			widgets.stroke.Color = COLORS.pink
+		else
+			widgets.icon.Text = "✋"
+			widgets.icon.TextTransparency = 0.6
+			widgets.name.Text = State.T("hand_empty")
+			widgets.bites.Text = ""
+			widgets.frame.BackgroundColor3 = Color3.fromRGB(245, 240, 250)
+			widgets.stroke.Color = COLORS.grey
+		end
+		widgets.hand.Text = (slot == 1 and State.T("hand_right") or State.T("hand_left")) .. "  [" .. slot .. "]"
+	end
+	local any = inventoryData[1] ~= nil or inventoryData[2] ~= nil
+	hotbar.frame.BackgroundTransparency = any and 0.15 or 0.5
+end
+
+local function eatSlot(slot)
+	if inventoryData[slot] then
+		task.spawn(function()
+			Remotes.Get("Eat"):InvokeServer(slot)
+		end)
+	end
+end
+
+local function buildHotbar()
+	hotbar.frame = create("Frame", {
+		Name = "Hotbar",
+		Size = UDim2.new(0, 250, 0, 120),
+		Position = UDim2.new(0.5, 0, 1, -10),
+		AnchorPoint = Vector2.new(0.5, 1),
+		BackgroundColor3 = COLORS.purple,
+		BackgroundTransparency = 0.5,
+		Parent = gui,
+	}, {
+		corner(22),
+		create("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+			Padding = UDim.new(0, 10),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+	})
+	hotbar.slots = {}
+	for slot = 1, 2 do
+		local frame = create("TextButton", {
+			Size = UDim2.new(0, 110, 0, 104),
+			BackgroundColor3 = COLORS.bg,
+			AutoButtonColor = true,
+			Text = "",
+			LayoutOrder = 3 - slot, -- linke Hand links, rechte Hand rechts
+			Parent = hotbar.frame,
+		}, { corner(18) })
+		local strokeObj = stroke(COLORS.pink, 3)
+		strokeObj.Parent = frame
+		local widgets = {
+			frame = frame,
+			stroke = strokeObj,
+			hand = label({ Size = UDim2.new(1, -8, 0, 16), Position = UDim2.new(0, 4, 0, 4), TextColor3 = COLORS.muted, MaxTextSize = 13, Parent = frame }),
+			icon = label({ Size = UDim2.new(1, 0, 0, 44), Position = UDim2.new(0, 0, 0, 20), MaxTextSize = 40, Parent = frame }),
+			name = label({ Size = UDim2.new(1, -8, 0, 18), Position = UDim2.new(0, 4, 0, 64), MaxTextSize = 14, Parent = frame }),
+			bites = label({ Size = UDim2.new(1, -8, 0, 16), Position = UDim2.new(0, 4, 0, 84), TextColor3 = COLORS.pink, MaxTextSize = 15, Parent = frame }),
+		}
+		frame.Activated:Connect(function()
+			eatSlot(slot)
+		end)
+		hotbar.slots[slot] = widgets
+	end
+	renderHotbar()
+	Remotes.Get("Inventory").OnClientEvent:Connect(function(list)
+		inventoryData = list or {}
+		renderHotbar()
+	end)
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if processed then
+			return
+		end
+		if input.KeyCode == Enum.KeyCode.One then
+			eatSlot(1)
+		elseif input.KeyCode == Enum.KeyCode.Two then
+			eatSlot(2)
+		end
+	end)
+	-- Standard-Rucksack von Roblox ausblenden (wir haben eine eigene Hotbar)
+	task.spawn(function()
+		for _ = 1, 10 do
+			local ok = pcall(function()
+				game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
+			end)
+			if ok then
+				break
+			end
+			task.wait(1)
+		end
+	end)
+	-- Während Baumenü/Bau-Modus ausblenden
+	task.spawn(function()
+		while true do
+			hotbar.frame.Visible = not buildPanel.Visible and not buildHud.frame.Visible
+			task.wait(0.2)
+		end
+	end)
+end
+
+---------------------------------------------------------------------------
 -- Special-Coins-Shop und Erklärungen
 ---------------------------------------------------------------------------
 local shopPanel, helpPanel
@@ -1333,6 +1460,7 @@ function UI.RefreshTexts()
 		renderMenu()
 	end
 	UI.RefreshManage()
+	renderHotbar()
 end
 
 function UI.Init(controllers)
@@ -1354,6 +1482,7 @@ function UI.Init(controllers)
 	buildVisitPanel()
 	buildBanner()
 	buildRideHud()
+	buildHotbar()
 
 	toastHolder = create("Frame", {
 		Name = "Toasts",

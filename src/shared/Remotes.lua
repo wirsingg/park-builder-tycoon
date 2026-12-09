@@ -24,6 +24,7 @@ Remotes.Functions = {
 	"GoHome", -- ()
 	"SetLanguage", -- (lang)
 	"GetState", -- () -> state
+	"Eat", -- (slot) -> ok
 }
 
 Remotes.Events = {
@@ -31,6 +32,7 @@ Remotes.Events = {
 	"Notify", -- Server -> Client: (key, ...)
 	"OfflineReport", -- Server -> Client: Bericht
 	"RideState", -- Server -> Client: (riding:boolean)
+	"Inventory", -- Server -> Client: gekaufte Sachen in den Händen
 }
 
 local FOLDER_NAME = "Remotes"

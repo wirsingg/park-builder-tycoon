@@ -9,11 +9,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Catalog = require(Shared.Catalog)
+local Remotes = require(Shared.Remotes)
 
 local StallService = {}
 
 local Services
-local MAX_FOOD = 3
+local MAX_FOOD = 2 -- eine Sache pro Hand
 local BITES = 3
 
 local function newPart(parent, props)
@@ -127,55 +128,92 @@ local function bubble(character, text)
 	end)
 end
 
-local function foodCount(player)
-	local n = 0
-	local containers = { player:FindFirstChild("Backpack"), player.Character }
-	for _, container in ipairs(containers) do
-		if container then
-			for _, child in ipairs(container:GetChildren()) do
-				if child:IsA("Tool") and child:GetAttribute("Food") then
-					n = n + 1
-				end
-			end
+-- Inventar: [player] = { [1] = rechte Hand, [2] = linke Hand } mit { id, bites, model }
+local inventory = {}
+
+local HANDS = {
+	{ "RightHand", "Right Arm" },
+	{ "LeftHand", "Left Arm" },
+}
+
+local function sendInventory(player)
+	local list = {}
+	local inv = inventory[player] or {}
+	for slot = 1, MAX_FOOD do
+		local item = inv[slot]
+		if item then
+			list[slot] = { id = item.id, bites = item.bites, maxBites = BITES }
 		end
 	end
-	return n
+	Remotes.Get("Inventory"):FireClient(player, list)
 end
 
-local function createFood(itemId, lang)
+local function findHand(character, slot)
+	for _, name in ipairs(HANDS[slot]) do
+		local hand = character:FindFirstChild(name)
+		if hand then
+			return hand
+		end
+	end
+	return nil
+end
+
+-- Essen als Modell an die Hand schweißen
+local function attachFood(character, slot, itemId)
 	local builder = FOOD[itemId]
-	if not builder then
+	local hand = findHand(character, slot)
+	if not builder or not hand then
 		return nil
 	end
-	local tool = Instance.new("Tool")
-	tool.Name = Catalog.Name(itemId, lang)
-	tool.CanBeDropped = false
-	tool.RequiresHandle = true
-	tool:SetAttribute("Food", itemId)
-	local icon = builder(tool)
-	tool.Grip = CFrame.new(0, 0, 0)
-	tool.ToolTip = icon
-	local bites = BITES
-	local busy = false
-	tool.Activated:Connect(function()
-		if busy then
-			return
-		end
-		busy = true
-		local character = tool.Parent
-		bites = bites - 1
-		bubble(character, (bites > 0) and "😋" or "😄")
-		task.wait(0.8)
-		busy = false
-		if bites <= 0 then
-			local player = Players:GetPlayerFromCharacter(character)
-			if player then
-				Services.EconomyService.Notify(player, "msg_yum")
+	local model = Instance.new("Model")
+	model.Name = "HeldFood" .. slot
+	builder(model)
+	local handle = model:FindFirstChild("Handle")
+	model.PrimaryPart = handle
+	local w = Instance.new("Weld")
+	w.Part0 = hand
+	w.Part1 = handle
+	-- etwas unterhalb und vor der Hand, aufrecht
+	w.C0 = CFrame.new(0, -hand.Size.Y / 2 - 0.1, -0.35)
+	w.Parent = handle
+	model.Parent = character
+	return model
+end
+
+local function clearInventory(player)
+	local inv = inventory[player]
+	if inv then
+		for _, item in pairs(inv) do
+			if item.model then
+				item.model:Destroy()
 			end
-			tool:Destroy()
 		end
-	end)
-	return tool
+	end
+	inventory[player] = {}
+end
+
+function StallService.Eat(player, slot)
+	local inv = inventory[player]
+	local item = inv and type(slot) == "number" and inv[slot]
+	if not item or item.busy then
+		return false
+	end
+	item.busy = true
+	item.bites = item.bites - 1
+	bubble(player.Character, (item.bites > 0) and "😋" or "😄")
+	if item.bites <= 0 then
+		if item.model then
+			item.model:Destroy()
+		end
+		inv[slot] = nil
+		Services.EconomyService.Notify(player, "msg_yum")
+	else
+		task.delay(0.6, function()
+			item.busy = false
+		end)
+	end
+	sendInventory(player)
+	return true
 end
 
 function StallService.Buy(player, plot, entry)
@@ -184,7 +222,16 @@ function StallService.Buy(player, plot, entry)
 	if not humanoid or humanoid.Health <= 0 or not entry.model.Parent then
 		return
 	end
-	if foodCount(player) >= MAX_FOOD then
+	local inv = inventory[player] or {}
+	inventory[player] = inv
+	local freeSlot = nil
+	for slot = 1, MAX_FOOD do
+		if not inv[slot] then
+			freeSlot = slot
+			break
+		end
+	end
+	if not freeSlot then
 		Services.EconomyService.Notify(player, "msg_hands_full")
 		return
 	end
@@ -197,13 +244,12 @@ function StallService.Buy(player, plot, entry)
 		end
 		Services.EconomyService.CreditOwner(plot, price, true)
 	end
-	local data = Services.DataService.Get(player)
-	local tool = createFood(entry.data.id, data and data.lang or "de")
-	if not tool then
-		return
-	end
-	tool.Parent = player:FindFirstChild("Backpack") or character
-	humanoid:EquipTool(tool)
+	inv[freeSlot] = {
+		id = entry.data.id,
+		bites = BITES,
+		model = attachFood(character, freeSlot, entry.data.id),
+	}
+	sendInventory(player)
 	Services.EconomyService.Notify(player, "msg_bought_food")
 end
 
@@ -300,6 +346,24 @@ function StallService.Init(services)
 	Services = services
 end
 
-function StallService.Start() end
+function StallService.Start()
+	Remotes.Get("Eat").OnServerInvoke = function(player, slot)
+		return StallService.Eat(player, slot)
+	end
+	local function setup(player)
+		inventory[player] = {}
+		player.CharacterAdded:Connect(function()
+			clearInventory(player)
+			sendInventory(player)
+		end)
+	end
+	Players.PlayerAdded:Connect(setup)
+	for _, player in ipairs(Players:GetPlayers()) do
+		setup(player)
+	end
+	Players.PlayerRemoving:Connect(function(player)
+		inventory[player] = nil
+	end)
+end
 
 return StallService

@@ -150,8 +150,11 @@ local STRINGS = {
 	-- Stände
 	stall_prompt = { de = "Kaufen", en = "Buy" },
 	stall_prompt_paid = { de = "Kaufen ({1} Coins)", en = "Buy ({1} coins)" },
-	msg_bought_food = { de = "Guten Appetit! Klicke zum Essen.", en = "Enjoy! Click to eat." },
-	msg_hands_full = { de = "Du hast schon genug in der Hand.", en = "Your hands are full." },
+	msg_bought_food = { de = "Guten Appetit! Tippe unten auf das Essen zum Abbeißen.", en = "Enjoy! Tap the food below to take a bite." },
+	msg_hands_full = { de = "Beide Hände sind voll – iss erst etwas auf.", en = "Both hands are full – eat something first." },
+	hand_right = { de = "Rechts", en = "Right" },
+	hand_left = { de = "Links", en = "Left" },
+	hand_empty = { de = "frei", en = "empty" },
 	msg_yum = { de = "Mmmh, lecker!", en = "Yum!" },
 
 	-- Besuchen

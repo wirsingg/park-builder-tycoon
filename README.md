@@ -16,7 +16,7 @@ Dieses Repo enthält den kompletten Luau-Code im **Rojo**-Format. Alle Modelle s
 | Namen | Park umbenennen (Eingangsbogen anklicken oder ✏️ im Banner oben), jedes Fahrgeschäft und jeden Stand umbenennen (anklicken → ✏️ Umbenennen). Namen laufen durch den Roblox-Textfilter und werden gespeichert |
 | Service | Toilettenhäuschen (Gäste müssen mal!), Mülleimer, Aussichtsturm mit Aufzug. Sitzbänke und Mülleimer lassen sich auch direkt auf Wege und Böden stellen, Gäste laufen trotzdem weiter |
 | Wasser | Wasser-Pinsel (runde Felder, die beim Malen zu runden Teichen und geschwungenen Bächen verschmelzen), Runder Teich 3×3, Seerosenteich 5×5, Holzbrücke und Steinbogenbrücke (auch über Wasser) |
-| Stände | Limonadenstand, Pommesbude, Eisstand, jeweils mit Verkäufer hinter der Theke. Spieler kaufen an der Theke („Kaufen“) Essen, halten es in der Hand und essen es per Klick. Besucher zahlen an den Parkbesitzer |
+| Stände | Limonadenstand, Pommesbude, Eisstand, jeweils mit Verkäufer hinter der Theke. Spieler kaufen an der Theke („Kaufen“) Essen, halten bis zu 2 Sachen gleichzeitig (rechte + linke Hand). Eigene Hotbar unten zeigt beide Hände mit Icon und Bissen-Anzeige; antippen oder Taste 1/2 = abbeißen (3 Bissen pro Sache). Besucher zahlen an den Parkbesitzer |
 | Fahrgeschäfte | Kinderkarussell, Teetassenfahrt, Riesenrad, Autoscooter-Arena, Holzachterbahn, **Inferno Drop** (Robux-Special) |
 | Fahren | Echte Sitze, Einsteigen per Knopf („E“ oder antippen), Kamera-Umschalter. Autoscooter selbst steuerbar (Physik), alle anderen als Animation |
 | NPC-Gäste | Kommen durch den Eingang, laufen nur über Wege, fahren mit, kaufen Essen, zahlen Coins, zufriedene Gäste erhöhen das Park-Level |
