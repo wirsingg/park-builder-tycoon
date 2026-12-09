@@ -436,12 +436,11 @@ end
 function PlotService.Rebuild(plot)
 	plot.occupied = {}
 	plot.paths = {}
-	-- Zuerst alles außer Brücken, dann Brücken (liegen über dem Wasser)
-	for pass = 1, 2 do
+	-- Ebenen: Boden/Wasser, dann Brücken, dann Möbel auf Wegen
+	for pass = 1, 3 do
 		for uid, entry in pairs(plot.items) do
 			local d = entry.data
-			local isBridge = Catalog.Get(d.id).bridge == true
-			if (pass == 1) ~= isBridge then
+			if Catalog.Layer(d.id) == pass then
 				local w, dd = GridUtil.Footprint(d.id, d.r)
 				for _, cell in ipairs(GridUtil.Cells(d.x, d.z, w, dd)) do
 					plot.occupied[GridUtil.Key(cell[1], cell[2])] = uid
@@ -568,7 +567,21 @@ function PlotService.RenderItem(plot, data)
 			CollectionService:AddTag(sign, "ConstructionSign")
 		end
 	end
-	model:PivotTo(GridUtil.ItemCFrame(plot.cframe, data.id, data.x, data.z, data.r))
+	local cf = GridUtil.ItemCFrame(plot.cframe, data.id, data.x, data.z, data.r)
+	if Catalog.Get(data.id).overPath and plot.data then
+		-- Steht auf einem Weg? Dann auf die Wegoberfläche stellen
+		for _, other in ipairs(plot.data.items) do
+			local otherDef = Catalog.Get(other.id)
+			if other.uid ~= data.uid and otherDef and otherDef.category == "path" then
+				local w, d = GridUtil.Footprint(other.id, other.r)
+				if data.x >= other.x and data.x < other.x + w and data.z >= other.z and data.z < other.z + d then
+					cf = cf + Vector3.new(0, otherDef.bridge and 0.7 or 0.3, 0)
+					break
+				end
+			end
+		end
+	end
+	model:PivotTo(cf)
 	applyAttributes(plot, model, data)
 	model.Parent = plot.itemsFolder
 	local entry = { data = data, model = model, complete = complete }

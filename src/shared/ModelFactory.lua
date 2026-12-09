@@ -1118,6 +1118,15 @@ function ModelFactory.Build(itemId)
 		return model
 	end
 	local model = builder()
+	local def = Catalog.Get(itemId)
+	if def and def.overPath then
+		-- Möbel auf Wegen sollen Gäste nicht blockieren
+		for _, p in ipairs(model:GetDescendants()) do
+			if p:IsA("BasePart") then
+				p.CanCollide = false
+			end
+		end
+	end
 	local scale = DECO_SCALE[itemId]
 	if scale then
 		local base = model.PrimaryPart

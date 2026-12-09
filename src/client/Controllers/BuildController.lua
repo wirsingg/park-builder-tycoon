@@ -55,15 +55,13 @@ end
 local function occupancy(plot)
 	local occupied = {}
 	local ids = {}
-	-- Brücken zuletzt, sie liegen über dem Wasser
-	for pass = 1, 2 do
+	-- Ebenen: Boden/Wasser, Brücken, Möbel auf Wegen
+	for pass = 1, 3 do
 		for _, model in ipairs(plot.Items:GetChildren()) do
 			local x, z = model:GetAttribute("X"), model:GetAttribute("Z")
 			local w, d = model:GetAttribute("W"), model:GetAttribute("D")
 			local uid = model:GetAttribute("Uid")
-			local def = Catalog.Get(model:GetAttribute("ItemId") or "")
-			local isBridge = def ~= nil and def.bridge == true
-			if x and w and (pass == 1) ~= isBridge then
+			if x and w and Catalog.Layer(model:GetAttribute("ItemId") or "") == pass then
 				ids[uid] = model:GetAttribute("ItemId")
 				for ix = x, x + w - 1 do
 					for iz = z, z + d - 1 do
@@ -161,12 +159,8 @@ local function updateGhost()
 	local def = Catalog.Get(currentItem)
 	local cost = Controllers.UI.ItemCost(currentItem, def)
 	local occupied, ids = occupancy(plot)
-	local allow = nil
-	if def.bridge then
-		allow = function(uid)
-			local other = Catalog.Get(ids[uid] or "")
-			return other ~= nil and other.water == true
-		end
+	local allow = function(uid)
+		return Catalog.CanStackOn(currentItem, ids[uid] or "")
 	end
 	valid = GridUtil.IsFree(occupied, x, z, w, d, nil, allow)
 		and State.data.coins >= cost

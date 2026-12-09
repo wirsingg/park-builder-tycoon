@@ -60,13 +60,10 @@ function BuildService.Place(player, itemId, x, z, rot)
 		end
 	end
 	local w, d = GridUtil.Footprint(itemId, rot)
-	local allow = nil
-	if def.bridge then
-		-- Brücken dürfen über Wasser gebaut werden
-		allow = function(uid)
-			local other = plot.items[uid]
-			return other ~= nil and Catalog.Get(other.data.id).water == true
-		end
+	-- Brücken dürfen über Wasser, Bänke/Mülleimer auf Wege gebaut werden
+	local allow = function(uid)
+		local other = plot.items[uid]
+		return other ~= nil and Catalog.CanStackOn(itemId, other.data.id)
 	end
 	if not GridUtil.IsFree(plot.occupied, x, z, w, d, nil, allow) then
 		return false, def.bridge and "msg_need_water" or "msg_blocked"

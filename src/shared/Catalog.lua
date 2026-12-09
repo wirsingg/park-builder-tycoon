@@ -84,11 +84,11 @@ Catalog.Items = {
 	},
 	Bench = {
 		category = "deco", name = { de = "Sitzbank", en = "Bench" },
-		size = { 1, 1 }, cost = 40, buildTime = 3, rep = 0, icon = "🪑", tags = { bench = true },
+		size = { 1, 1 }, cost = 40, buildTime = 3, rep = 0, icon = "🪑", tags = { bench = true }, overPath = true,
 	},
 	Bin = {
 		category = "deco", name = { de = "Mülleimer", en = "Trash Can" },
-		size = { 1, 1 }, cost = 25, buildTime = 2, rep = 0, icon = "🗑️", tags = { bin = true },
+		size = { 1, 1 }, cost = 25, buildTime = 2, rep = 0, icon = "🗑️", tags = { bin = true }, overPath = true,
 	},
 	Lamp = {
 		category = "deco", name = { de = "Laterne", en = "Lamp Post" },
@@ -208,6 +208,35 @@ function Catalog.Name(id, lang)
 		return id
 	end
 	return item.name[lang] or item.name.de
+end
+
+-- Ebene für die Belegung: 1 = Boden/Wasser/Gebäude, 2 = Brücken, 3 = Möbel auf Wegen
+function Catalog.Layer(id)
+	local item = Catalog.Items[id]
+	if not item then
+		return 1
+	end
+	if item.overPath then
+		return 3
+	elseif item.bridge then
+		return 2
+	end
+	return 1
+end
+
+-- Darf itemId auf ein Feld gebaut werden, auf dem schon otherId liegt?
+function Catalog.CanStackOn(itemId, otherId)
+	local item, other = Catalog.Items[itemId], Catalog.Items[otherId]
+	if not item or not other then
+		return false
+	end
+	if item.bridge then
+		return other.water == true
+	end
+	if item.overPath then
+		return other.category == "path"
+	end
+	return false
 end
 
 function Catalog.IsAttraction(id)
