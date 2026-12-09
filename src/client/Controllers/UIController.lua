@@ -188,21 +188,46 @@ local function buildHud_()
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	})
-	local function pill(order, icon, color, width)
+	-- Zweizeilige Anzeige: oben kleine Beschriftung, unten der Wert
+	local function pill(order, icon, captionKey, color, width)
 		local frame = create("Frame", {
-			Size = UDim2.new(0, width or 150, 1, 0),
+			Size = UDim2.new(0, width, 1, 0),
 			BackgroundColor3 = COLORS.bg,
 			LayoutOrder = order,
 			Parent = bar,
-		}, { corner(26), stroke(color, 3) })
-		label({ Text = icon, Size = UDim2.new(0, 40, 1, -8), Position = UDim2.new(0, 6, 0, 4), Parent = frame })
-		local value = label({ Text = "0", Size = UDim2.new(1, -54, 1, -12), Position = UDim2.new(0, 46, 0, 6), TextXAlignment = Enum.TextXAlignment.Left, Parent = frame })
-		return value
+		}, { corner(18), stroke(color, 3) })
+		label({ Text = icon, Size = UDim2.new(0, 34, 0, 34), Position = UDim2.new(0, 6, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), MaxTextSize = 30, Parent = frame })
+		local caption = label({
+			Size = UDim2.new(1, -48, 0, 16), Position = UDim2.new(0, 42, 0, 5),
+			TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = COLORS.muted, MaxTextSize = 14, Parent = frame,
+		})
+		bindText(caption, function()
+			return State.T(captionKey)
+		end)
+		local value = label({
+			Text = "0", Size = UDim2.new(1, -48, 0, 28), Position = UDim2.new(0, 42, 0, 21),
+			TextXAlignment = Enum.TextXAlignment.Left, MaxTextSize = 24, Parent = frame,
+		})
+		return value, frame
 	end
-	hud.coins = pill(1, "🪙", COLORS.yellow, 180)
-	hud.rep = pill(2, "⭐", COLORS.orange, 130)
-	hud.guests = pill(3, "🙂", COLORS.green, 120)
-	hud.rating = pill(4, "🏆", COLORS.pink, 130)
+	bar.Size = UDim2.new(0, 1040, 0, 58)
+	hud.coins = pill(1, "🪙", "cap_coins", COLORS.yellow, 165)
+	local specialFrame
+	hud.special, specialFrame = pill(2, "💎", "cap_special", COLORS.blue, 175)
+	hud.special.Size = UDim2.new(1, -92, 0, 28)
+	button({
+		Parent = specialFrame, Text = "➕", Size = UDim2.new(0, 40, 0, 40), Position = UDim2.new(1, -6, 0.5, 0),
+		AnchorPoint = Vector2.new(1, 0.5), Color = COLORS.green, Radius = 20, MaxTextSize = 22,
+	}, function()
+		UI.OpenShop()
+	end)
+	hud.rep = pill(3, "⭐", "cap_rep", COLORS.orange, 120)
+	hud.guests = pill(4, "👥", "cap_guests", COLORS.green, 130)
+	hud.rating = pill(5, "🏆", "cap_rating", COLORS.pink, 140)
+	hud.smileys = pill(6, "😊", "cap_smileys", COLORS.purple, 200)
+	button({ Parent = bar, Text = "ℹ️", Size = UDim2.new(0, 52, 0, 52), Color = COLORS.purple, Radius = 26, LayoutOrder = 7, MaxTextSize = 26 }, function()
+		UI.OpenHelp()
+	end)
 
 	-- Hauptknöpfe rechts (frei von Joystick und Sprungtaste)
 	local column = create("Frame", {
@@ -245,11 +270,26 @@ local function buildHud_()
 	end)
 end
 
+local function formatSpecial(n)
+	n = n or 0
+	if n == math.floor(n) then
+		return State.Num(n)
+	end
+	local text = string.format("%.1f", n)
+	if State.Lang() == "de" then
+		text = string.gsub(text, "%.", ",")
+	end
+	return text
+end
+UI.FormatSpecial = formatSpecial
+
 local function updateHud()
 	hud.coins.Text = State.Num(State.data.coins)
+	hud.special.Text = formatSpecial(State.data.specialCoins)
 	hud.rep.Text = State.Num(State.data.reputation)
 	hud.guests.Text = tostring(State.data.guests or 0)
-	hud.rating.Text = tostring(State.data.rating or 0) .. "%"
+	hud.rating.Text = tostring(State.data.rating or 0) .. " %"
+	hud.smileys.Text = "😊 " .. (State.data.smileysGood or 0) .. "/100   😞 " .. (State.data.smileysBad or 0) .. "/100"
 end
 
 ---------------------------------------------------------------------------
@@ -644,7 +684,10 @@ local function buildManagePanel()
 		if manageModel then
 			local uid = manageModel:GetAttribute("Uid")
 			task.spawn(function()
-				Remotes.Get("InstantFinish"):InvokeServer(uid)
+				local ok, reason = Remotes.Get("InstantFinish"):InvokeServer(uid)
+				if not ok and reason == "need_special" then
+					UI.OpenShop()
+				end
 			end)
 		end
 	end)
@@ -691,7 +734,7 @@ function UI.RefreshManage()
 	if building then
 		manageWidgets.status.Text = State.T("under_construction", Localization.Duration(remaining))
 		local tier = Config.GetInstantFinishTier(remaining)
-		manageWidgets.finish.Text = "⚡ " .. State.T("instant_finish", tier.robux)
+		manageWidgets.finish.Text = State.T("finish_with_special", tier.special)
 	else
 		manageWidgets.status.Text = "✅ " .. State.T("open")
 	end
@@ -839,7 +882,7 @@ local function buildBanner()
 	local frame = create("Frame", {
 		Name = "ParkBanner",
 		Size = UDim2.new(0, 520, 0, 44),
-		Position = UDim2.new(0.5, 0, 0, 66),
+		Position = UDim2.new(0.5, 0, 0, 74),
 		AnchorPoint = Vector2.new(0.5, 0),
 		BackgroundColor3 = COLORS.purple,
 		Visible = false,
@@ -957,6 +1000,63 @@ end
 function UI.SetRiding(riding)
 	rideHud.Visible = riding
 	hud.column.Visible = not riding and not buildHud.frame.Visible
+end
+
+---------------------------------------------------------------------------
+-- Special-Coins-Shop und Erklärungen
+---------------------------------------------------------------------------
+local shopPanel, helpPanel
+
+function UI.OpenShop()
+	UI.CloseAll()
+	if shopPanel then
+		shopPanel:Destroy()
+	end
+	shopPanel = panel({ Name = "Shop", Size = UDim2.new(0, 520, 0, 330), Parent = gui, StrokeColor = COLORS.blue })
+	label({ Text = "💎 " .. State.T("shop_title"), Size = UDim2.new(1, -70, 0, 40), Position = UDim2.new(0, 16, 0, 12), TextXAlignment = Enum.TextXAlignment.Left, MaxTextSize = 30, Parent = shopPanel })
+	button({ Parent = shopPanel, Text = "✖", Size = UDim2.new(0, 40, 0, 40), Position = UDim2.new(1, -10, 0, 10), AnchorPoint = Vector2.new(1, 0), Color = COLORS.red }, function()
+		shopPanel:Destroy()
+		shopPanel = nil
+	end)
+	label({
+		Text = State.T("help_special"), Size = UDim2.new(1, -32, 0, 50), Position = UDim2.new(0, 16, 0, 56),
+		TextWrapped = true, TextColor3 = COLORS.muted, MaxTextSize = 18, Parent = shopPanel,
+	})
+	for i, pack in ipairs(Config.SpecialCoinPacks) do
+		local card = create("Frame", {
+			Size = UDim2.new(0, 150, 0, 180),
+			Position = UDim2.new(0, 16 + (i - 1) * 166, 0, 120),
+			BackgroundColor3 = COLORS.bg,
+			Parent = shopPanel,
+		}, { corner(16), stroke(COLORS.blue, 3) })
+		label({ Text = string.rep("💎", math.min(i, 3)), Size = UDim2.new(1, 0, 0, 44), Position = UDim2.new(0, 0, 0, 8), MaxTextSize = 34, Parent = card })
+		label({ Text = tostring(pack.amount) .. " Special Coins", Size = UDim2.new(1, -10, 0, 30), Position = UDim2.new(0, 5, 0, 56), MaxTextSize = 20, Parent = card })
+		button({ Parent = card, Text = pack.robux .. " R$", Size = UDim2.new(1, -20, 0, 48), Position = UDim2.new(0, 10, 1, -10), AnchorPoint = Vector2.new(0, 1), Color = COLORS.green }, function()
+			task.spawn(function()
+				Remotes.Get("BuySpecialCoins"):InvokeServer(i)
+			end)
+		end)
+	end
+end
+
+function UI.OpenHelp()
+	UI.CloseAll()
+	if helpPanel then
+		helpPanel:Destroy()
+	end
+	helpPanel = panel({ Name = "Help", Size = UDim2.new(0, 600, 0, 440), Parent = gui, StrokeColor = COLORS.purple })
+	label({ Text = "ℹ️ " .. State.T("help_title"), Size = UDim2.new(1, -70, 0, 40), Position = UDim2.new(0, 16, 0, 12), TextXAlignment = Enum.TextXAlignment.Left, MaxTextSize = 30, Parent = helpPanel })
+	button({ Parent = helpPanel, Text = "✖", Size = UDim2.new(0, 40, 0, 40), Position = UDim2.new(1, -10, 0, 10), AnchorPoint = Vector2.new(1, 0), Color = COLORS.red }, function()
+		helpPanel:Destroy()
+		helpPanel = nil
+	end)
+	local list = create("Frame", { Size = UDim2.new(1, -32, 1, -70), Position = UDim2.new(0, 16, 0, 60), BackgroundTransparency = 1, Parent = helpPanel }, {
+		create("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
+	for i, key in ipairs({ "help_coins", "help_special", "help_rep", "help_guests", "help_rating", "help_smileys" }) do
+		local row = create("Frame", { Size = UDim2.new(1, 0, 0, 52), BackgroundColor3 = COLORS.bg, LayoutOrder = i, Parent = list }, { corner(10) })
+		label({ Text = State.T(key), Size = UDim2.new(1, -16, 1, -6), Position = UDim2.new(0, 8, 0, 3), TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, MaxTextSize = 17, Parent = row })
+	end
 end
 
 ---------------------------------------------------------------------------
@@ -1105,6 +1205,14 @@ end
 
 ---------------------------------------------------------------------------
 function UI.CloseAll()
+	if shopPanel then
+		shopPanel:Destroy()
+		shopPanel = nil
+	end
+	if helpPanel then
+		helpPanel:Destroy()
+		helpPanel = nil
+	end
 	if renamePanel then
 		renamePanel:Destroy()
 		renamePanel = nil
@@ -1154,7 +1262,7 @@ function UI.Init(controllers)
 	toastHolder = create("Frame", {
 		Name = "Toasts",
 		Size = UDim2.new(0, 520, 0, 220),
-		Position = UDim2.new(0.5, 0, 0, 118),
+		Position = UDim2.new(0.5, 0, 0, 126),
 		AnchorPoint = Vector2.new(0.5, 0),
 		BackgroundTransparency = 1,
 		Parent = gui,

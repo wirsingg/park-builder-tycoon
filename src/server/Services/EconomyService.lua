@@ -25,6 +25,9 @@ function EconomyService.BuildState(player)
 	local plot = Services.PlotService.GetPlotOfPlayer(player)
 	return {
 		coins = data.coins,
+		specialCoins = data.specialCoins,
+		smileysGood = data.smileysGood,
+		smileysBad = data.smileysBad,
 		reputation = data.reputation,
 		lang = data.lang,
 		plotIndex = plot and plot.index or 0,
@@ -67,6 +70,51 @@ function EconomyService.TrySpend(player, amount)
 	data.coins = data.coins - amount
 	EconomyService.MarkDirty(player)
 	return true
+end
+
+function EconomyService.AddSpecialCoins(player, amount)
+	local data = Services.DataService.Get(player)
+	if not data then
+		return false
+	end
+	-- auf halbe Coins runden
+	data.specialCoins = math.max(0, math.floor((data.specialCoins + amount) * 2 + 0.5) / 2)
+	EconomyService.MarkDirty(player)
+	return true
+end
+
+function EconomyService.TrySpendSpecial(player, amount)
+	local data = Services.DataService.Get(player)
+	if not data or data.specialCoins < amount then
+		return false
+	end
+	data.specialCoins = data.specialCoins - amount
+	EconomyService.MarkDirty(player)
+	return true
+end
+
+-- Gast verlässt den Park: zufrieden (+1 😊) oder unzufrieden (+1 😞)
+function EconomyService.AddSmiley(player, good)
+	local data = Services.DataService.Get(player)
+	if not data then
+		return
+	end
+	if good then
+		data.smileysGood = data.smileysGood + 1
+		if data.smileysGood >= Config.SMILEYS_PER_REWARD then
+			data.smileysGood = data.smileysGood - Config.SMILEYS_PER_REWARD
+			EconomyService.AddSpecialCoins(player, Config.SMILEY_REWARD)
+			EconomyService.Notify(player, "msg_smiley_bonus")
+		end
+	else
+		data.smileysBad = data.smileysBad + 1
+		if data.smileysBad >= Config.SMILEYS_PER_PENALTY then
+			data.smileysBad = data.smileysBad - Config.SMILEYS_PER_PENALTY
+			EconomyService.AddSpecialCoins(player, -Config.SMILEY_PENALTY)
+			EconomyService.Notify(player, "msg_smiley_penalty")
+		end
+	end
+	EconomyService.MarkDirty(player)
 end
 
 function EconomyService.AddReputation(player, amount)

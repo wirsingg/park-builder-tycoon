@@ -42,6 +42,9 @@ local function defaultProfile(player)
 	return {
 		version = PROFILE_VERSION,
 		coins = Config.START_COINS,
+		specialCoins = Config.START_SPECIAL_COINS,
+		smileysGood = 0,
+		smileysBad = 0,
 		reputation = 0,
 		items = items,
 		nextUid = uid,

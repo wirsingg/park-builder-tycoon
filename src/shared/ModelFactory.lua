@@ -489,23 +489,32 @@ end
 ---------------------------------------------------------------------------
 local function buildStall(itemId, main, stripe, icon, propBuilder)
 	local model = newModel(itemId)
-	-- Bude
-	part(model, { Size = Vector3.new(6, 3, 4.4), CFrame = CFrame.new(0, 1.5, -1), Color = main })
+	-- Offene Bude (innen steht ein Verkäufer)
+	part(model, { Name = "StallFloor", Size = Vector3.new(6, 0.4, 4.6), CFrame = CFrame.new(0, 0.2, -0.9), Color = C.cream })
+	part(model, { Size = Vector3.new(6, 6, 0.3), CFrame = CFrame.new(0, 3, -3.05), Color = main })
+	for _, x in ipairs({ -2.85, 2.85 }) do
+		part(model, { Size = Vector3.new(0.3, 6, 4.6), CFrame = CFrame.new(x, 3, -0.9), Color = main })
+	end
+	-- Regal hinten
+	part(model, { Size = Vector3.new(4.6, 0.25, 0.8), CFrame = CFrame.new(0, 3.6, -2.6), Color = C.wood })
+	for i = 0, 3 do
+		ball(model, Vector3.new(-1.6 + i * 1.05, 4, -2.6), 0.6, RAINBOW[(i % #RAINBOW) + 1])
+	end
 	-- Theke
 	part(model, { Name = "Counter", Size = Vector3.new(6.4, 0.4, 1.4), CFrame = CFrame.new(0, 3.1, 1.6), Color = C.white })
 	part(model, { Size = Vector3.new(6, 2.9, 0.3), CFrame = CFrame.new(0, 1.45, 1.2), Color = main })
 	-- Pfosten
 	for _, x in ipairs({ -2.9, 2.9 }) do
-		part(model, { Size = Vector3.new(0.3, 3, 0.3), CFrame = CFrame.new(x, 4.6, 1.9), Color = C.white })
+		part(model, { Size = Vector3.new(0.3, 3, 0.3), CFrame = CFrame.new(x, 4.8, 1.9), Color = C.white })
 	end
-	part(model, { Size = Vector3.new(6, 0.6, 4.4), CFrame = CFrame.new(0, 3.4 + 0.3, -1), Color = main })
+	part(model, { Size = Vector3.new(6.4, 0.6, 5.2), CFrame = CFrame.new(0, 6.3, -0.8), Color = main })
 	-- Gestreiftes Vordach
 	for i = 0, 5 do
 		local color = (i % 2 == 0) and stripe or C.white
-		local awning = part(model, { Size = Vector3.new(1.1, 0.25, 5.6), Color = color })
-		awning.CFrame = CFrame.new(-2.75 + i * 1.1, 6.2, 0) * CFrame.Angles(math.rad(-12), 0, 0)
+		local awning = part(model, { Size = Vector3.new(1.1, 0.25, 3), Color = color })
+		awning.CFrame = CFrame.new(-2.75 + i * 1.1, 6.4, 2.6) * CFrame.Angles(math.rad(-15), 0, 0)
 	end
-	local sign = part(model, { Name = "Sign", Size = Vector3.new(6, 1.6, 0.3), CFrame = CFrame.new(0, 7.6, 2.4), Color = stripe })
+	local sign = part(model, { Name = "Sign", Size = Vector3.new(6, 1.6, 0.3), CFrame = CFrame.new(0, 7.6, 1.2), Color = stripe })
 	nameGui(sign)
 	iconBillboard(sign, icon, 2.2)
 	if propBuilder then
@@ -537,6 +546,224 @@ builders.Lemonade = function()
 		ball(model, Vector3.new(-2, 8.6, -1), 1.8, C.yellow)
 		part(model, { Size = Vector3.new(0.3, 0.6, 0.3), CFrame = CFrame.new(-2, 9.6, -1), Color = C.green })
 	end)
+end
+
+
+---------------------------------------------------------------------------
+-- Service: Toilettenhäuschen, Aussichtsturm
+---------------------------------------------------------------------------
+builders.Toilet = function()
+	local model = newModel("Toilet")
+	local wall = Color3.fromRGB(150, 210, 235)
+	part(model, { Size = Vector3.new(7, 0.4, 6), CFrame = CFrame.new(0, 0.2, -0.4), Color = C.white })
+	part(model, { Size = Vector3.new(6.2, 4.6, 5), CFrame = CFrame.new(0, 2.7, -0.6), Color = wall })
+	-- Ecksäulen in Weiß
+	for _, x in ipairs({ -3.05, 3.05 }) do
+		for _, z in ipairs({ -3.05, 1.85 }) do
+			part(model, { Size = Vector3.new(0.4, 4.8, 0.4), CFrame = CFrame.new(x, 2.8, z), Color = C.white })
+		end
+	end
+	-- Satteldach
+	for _, side in ipairs({ -1, 1 }) do
+		local roof = part(model, { Class = "WedgePart", Size = Vector3.new(5.8, 2.2, 3.7), Color = C.red })
+		-- WedgePart: hohe Seite liegt bei +Z, also vordere Hälfte umdrehen, damit der First in der Mitte ist
+		roof.CFrame = CFrame.new(0, 6.1, -0.6 + side * 1.75) * CFrame.Angles(0, side == 1 and math.pi or 0, 0)
+	end
+	part(model, { Size = Vector3.new(7, 0.3, 0.6), CFrame = CFrame.new(0, 7.2, -0.6), Color = C.white })
+	-- Zwei Türen mit Herz
+	for i, x in ipairs({ -1.5, 1.5 }) do
+		part(model, { Name = (i == 1) and "Door" or "Door2", Size = Vector3.new(1.8, 3.4, 0.2), CFrame = CFrame.new(x, 2.1, 1.95), Color = C.wood, Material = Enum.Material.WoodPlanks })
+		part(model, { Size = Vector3.new(0.6, 0.6, 0.1), CFrame = CFrame.new(x, 3.2, 2.08) * CFrame.Angles(0, 0, math.pi / 4), Color = C.pink, CanCollide = false })
+		ball(model, Vector3.new(x + 0.6, 2, 2.1), 0.25, C.yellow)
+	end
+	-- Schild
+	local sign = part(model, { Name = "Sign", Size = Vector3.new(3.6, 1, 0.2), CFrame = CFrame.new(0, 4.5, 2), Color = C.white })
+	nameGui(sign)
+	iconBillboard(sign, "🚻", 2.6)
+	-- Blumenkästen an den Seiten
+	for _, x in ipairs({ -3.3, 3.3 }) do
+		part(model, { Size = Vector3.new(0.6, 0.5, 2.4), CFrame = CFrame.new(x, 2.2, -0.6), Color = C.wood })
+		for k = -1, 1 do
+			ball(model, Vector3.new(x, 2.6, -0.6 + k * 0.7), 0.5, ({ C.pink, C.yellow, C.purple })[k + 2])
+		end
+		part(model, { Size = Vector3.new(0.15, 1.4, 1.8), CFrame = CFrame.new(x, 3.4, -0.6), Color = Color3.fromRGB(200, 235, 255), Material = Enum.Material.Glass, Transparency = 0.3 })
+	end
+	-- Busch
+	ball(model, Vector3.new(-3.4, 1, 2.4), 1.6, C.green)
+	ball(model, Vector3.new(3.4, 1, 2.4), 1.4, C.darkGreen)
+	return model
+end
+
+builders.ViewTower = function()
+	local model = newModel("ViewTower")
+	local top = 26
+	part(model, { Size = Vector3.new(11.5, 0.6, 11.5), CFrame = CFrame.new(0, 0.3, 0), Color = C.cream })
+	for _, x in ipairs({ -1, 1 }) do
+		for _, z in ipairs({ -1, 1 }) do
+			beam(model, Vector3.new(x * 5, 0.5, z * 5), Vector3.new(x * 3.2, top, z * 3.2), 0.9, C.white)
+		end
+	end
+	-- Querstreben
+	for h = 7, 21, 7 do
+		local r = 5 - (h / top) * 1.8
+		for i = 0, 3 do
+			local a1 = i * math.pi / 2 + math.pi / 4
+			local a2 = a1 + math.pi / 2
+			local p1 = Vector3.new(math.cos(a1), 0, math.sin(a1)) * r * math.sqrt(2) + Vector3.new(0, h, 0)
+			local p2 = Vector3.new(math.cos(a2), 0, math.sin(a2)) * r * math.sqrt(2) + Vector3.new(0, h, 0)
+			beam(model, p1, p2, 0.45, C.blue)
+		end
+	end
+	-- Aufzugsschacht
+	cylinder(model, CFrame.new(0, top / 2, 0), 2.6, top, Color3.fromRGB(190, 230, 255), { Material = Enum.Material.Glass, Transparency = 0.4 })
+	-- Aussichtsplattform
+	part(model, { Name = "Platform", Size = Vector3.new(10, 0.6, 10), CFrame = CFrame.new(0, top + 0.3, 0), Color = C.wood, Material = Enum.Material.WoodPlanks })
+	for i = 0, 3 do
+		local rail = part(model, { Size = Vector3.new(10, 1.3, 0.3), Color = C.white })
+		rail.CFrame = CFrame.Angles(0, i * math.pi / 2, 0) * CFrame.new(0, top + 1.25, 4.85)
+	end
+	-- Dach
+	for k, d in ipairs({ 11, 8, 5, 2.4 }) do
+		cylinder(model, CFrame.new(0, top + 6 + k * 0.9, 0), d, 0.9, (k % 2 == 1) and C.red or C.white)
+	end
+	for _, x in ipairs({ -1, 1 }) do
+		for _, z in ipairs({ -1, 1 }) do
+			part(model, { Size = Vector3.new(0.4, 6.5, 0.4), CFrame = CFrame.new(x * 4.6, top + 3.6, z * 4.6), Color = C.white })
+		end
+	end
+	cylinder(model, CFrame.new(0, top + 11.5, 0), 0.25, 4, C.grey)
+	part(model, { Size = Vector3.new(2.2, 1.3, 0.1), CFrame = CFrame.new(1.1, top + 12.8, 0), Color = C.yellow, CanCollide = false })
+	-- Aufzug unten und oben
+	part(model, { Name = "ElevatorDoor", Size = Vector3.new(2.4, 3.6, 0.3), CFrame = CFrame.new(0, 2.1, 5.6), Color = C.purple })
+	part(model, { Name = "TopPanel", Size = Vector3.new(1.4, 1.6, 0.3), CFrame = CFrame.new(0, top + 1.4, 1.5), Color = C.purple })
+	part(model, { Name = "TowerTop", Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(0, top + 3.5, 3), Transparency = 1, CanCollide = false, CanQuery = false })
+	local sign = part(model, { Name = "Sign", Size = Vector3.new(5, 1.2, 0.2), CFrame = CFrame.new(0, 4.6, 5.7), Color = C.blue })
+	nameGui(sign)
+	iconBillboard(sign, "🗼", 2.4)
+	return model
+end
+
+---------------------------------------------------------------------------
+-- Wasser & Brücken
+-- Jedes Wasserfeld ist eine runde Scheibe, die etwas über das Feld hinausragt.
+-- Nebeneinander gemalt ergeben sie runde Teiche und geschwungene Bäche.
+---------------------------------------------------------------------------
+local WATER = Color3.fromRGB(70, 175, 235)
+local WATER_DEEP = Color3.fromRGB(40, 130, 205)
+local SAND = Color3.fromRGB(232, 214, 165)
+
+local function lily(model, x, z)
+	local pad = cylinder(model, CFrame.new(x, 0.26, z), 1.2, 0.05, C.green)
+	pad.CanCollide = false
+	if math.random() < 0.5 then
+		ball(model, Vector3.new(x + 0.2, 0.4, z), 0.45, C.pink, { CanCollide = false })
+	end
+end
+
+local function reeds(model, x, z)
+	for i = 1, 4 do
+		local h = 1.6 + math.random() * 1.2
+		local reed = cylinder(model, CFrame.new(x + (math.random() - 0.5) * 1.2, h / 2, z + (math.random() - 0.5) * 1.2), 0.15, h, C.darkGreen)
+		reed.CanCollide = false
+		if i % 2 == 0 then
+			cylinder(model, CFrame.new(reed.Position.X, h + 0.2, reed.Position.Z), 0.3, 0.6, C.brown, { CanCollide = false })
+		end
+	end
+end
+
+local function waterBody(model, diameter)
+	cylinder(model, CFrame.new(0, 0.06, 0), diameter + 1.2, 0.12, SAND, { Name = "Shore", CanCollide = false })
+	cylinder(model, CFrame.new(0, 0.17, 0), diameter, 0.12, WATER, { Name = "Water", Material = Enum.Material.Glass, Transparency = 0.1, CanCollide = false })
+	cylinder(model, CFrame.new(0, 0.2, 0), diameter * 0.6, 0.08, WATER_DEEP, { Name = "Deep", CanCollide = false })
+end
+
+builders.Water = function()
+	local model = newModel("Water")
+	waterBody(model, 5.9)
+	if math.random() < 0.3 then
+		lily(model, (math.random() - 0.5) * 2.4, (math.random() - 0.5) * 2.4)
+	end
+	return model
+end
+
+builders.PondSmall = function()
+	local model = newModel("PondSmall")
+	waterBody(model, 11.4)
+	lily(model, 2.2, -1.5)
+	lily(model, -2.6, 1.8)
+	lily(model, 0.8, 2.9)
+	reeds(model, -4.4, -3.4)
+	for i = 0, 2 do
+		local a = 2.2 + i * 0.35
+		local rockPart = part(model, { Size = Vector3.new(1.4, 0.9, 1.1), Color = C.grey })
+		rockPart.CFrame = CFrame.new(math.cos(a) * 6, 0.4, math.sin(a) * 6) * CFrame.Angles(0.2, a, 0.1)
+	end
+	return model
+end
+
+builders.PondLarge = function()
+	local model = newModel("PondLarge")
+	waterBody(model, 19.2)
+	for i = 0, 6 do
+		local a = i / 7 * math.pi * 2 + 0.3
+		local r = 4 + (i % 3) * 2
+		lily(model, math.cos(a) * r, math.sin(a) * r)
+	end
+	reeds(model, -7.5, -5)
+	reeds(model, 7, 6)
+	reeds(model, 8, -4)
+	for i = 0, 4 do
+		local a = 3.6 + i * 0.3
+		local rockPart = part(model, { Size = Vector3.new(1.8, 1.1, 1.4), Color = (i % 2 == 0) and C.grey or Color3.fromRGB(130, 130, 140) })
+		rockPart.CFrame = CFrame.new(math.cos(a) * 10, 0.5, math.sin(a) * 10) * CFrame.Angles(0.15, a, 0.1)
+	end
+	-- kleine Insel mit Busch
+	cylinder(model, CFrame.new(-3, 0.3, 3), 3.2, 0.3, SAND)
+	ball(model, Vector3.new(-3, 1, 3), 1.8, C.green)
+	return model
+end
+
+builders.BridgeWood = function()
+	local model = newModel("BridgeWood")
+	for i = 0, 3 do
+		part(model, { Size = Vector3.new(3.8, 0.3, 0.95), CFrame = CFrame.new(0, 0.55, -1.5 + i), Color = (i % 2 == 0) and C.wood or Color3.fromRGB(165, 115, 70), Material = Enum.Material.WoodPlanks })
+	end
+	part(model, { Size = Vector3.new(3.4, 0.4, 4), CFrame = CFrame.new(0, 0.25, 0), Color = C.brown, Transparency = 0 })
+	for _, x in ipairs({ -1.85, 1.85 }) do
+		for _, z in ipairs({ -1.7, 1.7 }) do
+			part(model, { Size = Vector3.new(0.3, 1.5, 0.3), CFrame = CFrame.new(x, 1.3, z), Color = C.brown })
+		end
+		part(model, { Size = Vector3.new(0.25, 0.25, 4), CFrame = CFrame.new(x, 1.95, 0), Color = C.wood })
+	end
+	return model
+end
+
+builders.BridgeStone = function()
+	local model = newModel("BridgeStone")
+	local stone = Color3.fromRGB(190, 185, 175)
+	local h = 1.6
+	local rampLen = math.sqrt(4 * 4 + (h - 0.3) ^ 2)
+	local angle = math.atan((h - 0.3) / 4)
+	-- Rampen und Scheitel
+	local r1 = part(model, { Size = Vector3.new(3.8, 0.4, rampLen), Color = stone, Material = Enum.Material.Cobblestone })
+	r1.CFrame = CFrame.new(0, (0.3 + h) / 2, -4) * CFrame.Angles(angle, 0, 0)
+	local r2 = part(model, { Size = Vector3.new(3.8, 0.4, rampLen), Color = stone, Material = Enum.Material.Cobblestone })
+	r2.CFrame = CFrame.new(0, (0.3 + h) / 2, 4) * CFrame.Angles(-angle, 0, 0)
+	part(model, { Size = Vector3.new(3.8, 0.4, 4.2), CFrame = CFrame.new(0, h, 0), Color = stone, Material = Enum.Material.Cobblestone })
+	-- Brüstungen
+	for _, x in ipairs({ -2, 2 }) do
+		local w1 = part(model, { Size = Vector3.new(0.4, 0.8, rampLen), Color = C.white })
+		w1.CFrame = r1.CFrame * CFrame.new(x, 0.6, 0)
+		local w2 = part(model, { Size = Vector3.new(0.4, 0.8, rampLen), Color = C.white })
+		w2.CFrame = r2.CFrame * CFrame.new(x, 0.6, 0)
+		part(model, { Size = Vector3.new(0.4, 0.8, 4.2), CFrame = CFrame.new(x, h + 0.6, 0), Color = C.white })
+		ball(model, Vector3.new(x, h + 1.2, 0), 0.6, C.yellow)
+	end
+	-- Bogen darunter
+	local arch = part(model, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(3.6, 3, 3), Color = Color3.fromRGB(150, 145, 135) })
+	arch.CFrame = CFrame.new(0, -0.2, 0) * CFrame.Angles(0, 0, 0)
+	arch.CanCollide = false
+	return model
 end
 
 ---------------------------------------------------------------------------

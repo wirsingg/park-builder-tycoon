@@ -8,7 +8,7 @@
 
 local Catalog = {}
 
-Catalog.Categories = { "path", "deco", "stall", "ride" }
+Catalog.Categories = { "path", "water", "deco", "stall", "ride" }
 
 Catalog.Items = {
 	-- Wege
@@ -112,6 +112,38 @@ Catalog.Items = {
 		category = "stall", name = { de = "Limonadenstand", en = "Lemonade Stand" },
 		size = { 2, 2 }, cost = 400, buildTime = 20, rep = 0, icon = "🍋", price = 6, need = "drink",
 	},
+	Toilet = {
+		category = "stall", name = { de = "Toilettenhäuschen", en = "Restroom Cottage" },
+		size = { 2, 2 }, cost = 450, buildTime = 25, rep = 0, icon = "🚻", price = 0, need = "toilet",
+		noVendor = true,
+	},
+	ViewTower = {
+		category = "stall", name = { de = "Aussichtsturm", en = "Observation Tower" },
+		size = { 3, 3 }, cost = 3500, buildTime = 300, rep = 25, icon = "🗼", price = 5, need = "view",
+		noVendor = true,
+	},
+
+	-- Wasser & Brücken
+	Water = {
+		category = "water", name = { de = "Wasser-Pinsel", en = "Water Brush" },
+		size = { 1, 1 }, cost = 15, buildTime = 2, rep = 0, icon = "💧", water = true, tags = { water = true },
+	},
+	PondSmall = {
+		category = "water", name = { de = "Runder Teich", en = "Round Pond" },
+		size = { 3, 3 }, cost = 150, buildTime = 5, rep = 0, icon = "🫧", water = true, tags = { water = true, green = true },
+	},
+	PondLarge = {
+		category = "water", name = { de = "Großer Seerosenteich", en = "Large Lily Pond" },
+		size = { 5, 5 }, cost = 400, buildTime = 8, rep = 10, icon = "🪷", water = true, tags = { water = true, green = true },
+	},
+	BridgeWood = {
+		category = "path", name = { de = "Holzbrücke", en = "Wooden Bridge" },
+		size = { 1, 1 }, cost = 30, buildTime = 3, rep = 0, icon = "🌉", bridge = true,
+	},
+	BridgeStone = {
+		category = "path", name = { de = "Steinbogenbrücke", en = "Stone Arch Bridge" },
+		size = { 1, 3 }, cost = 150, buildTime = 5, rep = 10, icon = "🌁", bridge = true,
+	},
 
 	-- Fahrgeschäfte
 	Carousel = {
@@ -153,10 +185,11 @@ Catalog.Items = {
 
 -- Reihenfolge für das Baumenü
 Catalog.Order = {
-	path = { "PathPaved", "PathGravel", "PathCobble", "PathBrick", "PathChecker", "PathWood", "PathRainbow", "PathStar", "PathMarble", "PathCandy" },
+	path = { "PathPaved", "PathGravel", "BridgeWood", "BridgeStone", "PathCobble", "PathBrick", "PathChecker", "PathWood", "PathRainbow", "PathStar", "PathMarble", "PathCandy" },
 	deco = { "TreeOak", "TreePine", "Hedge", "FlowerBed", "Bench", "Bin", "Lamp", "Fountain", "TreePalm", "TreeGiant", "TreeCherry" },
-	stall = { "Lemonade", "SnackStall", "IceCream" },
-	ride = { "Carousel", "Teacups", "FerrisWheel", "BumperCars", "WoodenCoaster", "InfernoDrop" },
+	water = { "Water", "PondSmall", "PondLarge", "BridgeWood", "BridgeStone" },
+	stall = { "Lemonade", "SnackStall", "IceCream", "Toilet", "Bin" },
+	ride = { "Carousel", "Teacups", "ViewTower", "FerrisWheel", "BumperCars", "WoodenCoaster", "InfernoDrop" },
 }
 
 -- Eingangsportal (wird automatisch platziert, nicht kaufbar)

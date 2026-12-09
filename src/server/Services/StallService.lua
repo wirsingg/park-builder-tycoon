@@ -207,27 +207,93 @@ function StallService.Buy(player, plot, entry)
 	Services.EconomyService.Notify(player, "msg_bought_food")
 end
 
-function StallService.Register(plot, entry)
-	local model = entry.model
-	local counter = model:FindFirstChild("Counter")
-	if not counter then
+local function simplePrompt(parent, name, textKey, icon, distance)
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = name
+	prompt.ActionText = icon
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = distance or 10
+	prompt.RequiresLineOfSight = false
+	prompt:SetAttribute("TextKey", textKey)
+	prompt.Parent = parent
+	return prompt
+end
+
+-- Verkäufer hinter die Theke stellen
+local function addVendor(entry, def)
+	if def.noVendor then
 		return
 	end
+	local floor = entry.model:FindFirstChild("StallFloor")
+	if not floor then
+		return
+	end
+	local ok, vendor = pcall(Services.GuestService.CreateVendor)
+	if not ok or not vendor then
+		return
+	end
+	local root = vendor.PrimaryPart
+	local humanoid = vendor:FindFirstChildOfClass("Humanoid")
+	local height = (humanoid and humanoid.HipHeight or 2) + (root and root.Size.Y / 2 or 1)
+	local floorTop = floor.CFrame * CFrame.new(0, floor.Size.Y / 2, 0)
+	-- Blick nach vorne (lokale +Z der Bude)
+	vendor:PivotTo(floorTop * CFrame.new(0, height, -0.6) * CFrame.Angles(0, math.pi, 0))
+	vendor.Parent = entry.model
+	Services.GuestService.AnimateIdle(vendor)
+end
+
+function StallService.Register(plot, entry)
+	local model = entry.model
 	local def = Catalog.Get(entry.data.id)
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.Name = "StallPrompt"
-	prompt.ActionText = def.icon
-	prompt.ObjectText = def.icon .. " " .. def.name.de
-	prompt.HoldDuration = 0
-	prompt.MaxActivationDistance = 10
-	prompt.RequiresLineOfSight = false
-	prompt:SetAttribute("ItemId", entry.data.id)
-	prompt:SetAttribute("Owner", plot.ownerUserId)
-	prompt:SetAttribute("Price", def.price)
-	prompt.Parent = counter
-	prompt.Triggered:Connect(function(player)
-		StallService.Buy(player, plot, entry)
-	end)
+
+	if FOOD[entry.data.id] then
+		local counter = model:FindFirstChild("Counter")
+		if counter then
+			local prompt = Instance.new("ProximityPrompt")
+			prompt.Name = "StallPrompt"
+			prompt.ActionText = def.icon
+			prompt.ObjectText = def.icon .. " " .. def.name.de
+			prompt.HoldDuration = 0
+			prompt.MaxActivationDistance = 10
+			prompt.RequiresLineOfSight = false
+			prompt:SetAttribute("ItemId", entry.data.id)
+			prompt:SetAttribute("Owner", plot.ownerUserId)
+			prompt:SetAttribute("Price", def.price)
+			prompt.Parent = counter
+			prompt.Triggered:Connect(function(player)
+				StallService.Buy(player, plot, entry)
+			end)
+		end
+		task.spawn(addVendor, entry, def)
+	elseif entry.data.id == "ViewTower" then
+		local door = model:FindFirstChild("ElevatorDoor")
+		local panel = model:FindFirstChild("TopPanel")
+		local topMarker = model:FindFirstChild("TowerTop")
+		if door and panel and topMarker then
+			local up = simplePrompt(door, "TowerUp", "tower_up", "⬆️", 10)
+			up.Triggered:Connect(function(player)
+				local character = player.Character
+				if character then
+					character:PivotTo(topMarker.CFrame)
+				end
+			end)
+			local down = simplePrompt(panel, "TowerDown", "tower_down", "⬇️", 8)
+			down.Triggered:Connect(function(player)
+				local character = player.Character
+				if character then
+					character:PivotTo(door.CFrame * CFrame.new(0, 1.5, -3.5) * CFrame.Angles(0, math.pi, 0))
+				end
+			end)
+		end
+	elseif entry.data.id == "Toilet" then
+		local door = model:FindFirstChild("Door")
+		if door then
+			local use = simplePrompt(door, "ToiletPrompt", "toilet_use", "🚻", 8)
+			use.Triggered:Connect(function(player)
+				Services.EconomyService.Notify(player, "msg_toilet")
+			end)
+		end
+	end
 end
 
 function StallService.Init(services)

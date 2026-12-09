@@ -385,6 +385,7 @@ end
 function PlotService.ComputeRating(plot)
 	local rideTypes, rides, stallTypes, deco, benches, bins = {}, 0, {}, 0, 0, 0
 	local rideTypeCount, stallTypeCount = 0, 0
+	local water, toilets, towers = 0, 0, 0
 	for _, entry in pairs(plot.items) do
 		if entry.complete then
 			local def = Catalog.Get(entry.data.id)
@@ -394,6 +395,12 @@ function PlotService.ComputeRating(plot)
 					rideTypes[entry.data.id] = true
 					rideTypeCount = rideTypeCount + 1
 				end
+			elseif def.need == "toilet" then
+				toilets = toilets + 1
+			elseif def.need == "view" then
+				towers = towers + 1
+			elseif def.category == "water" then
+				water = water + 1
 			elseif def.category == "stall" then
 				if not stallTypes[entry.data.id] then
 					stallTypes[entry.data.id] = true
@@ -410,11 +417,14 @@ function PlotService.ComputeRating(plot)
 			end
 		end
 	end
-	local score = math.min(48, rideTypeCount * 8 + (rides - rideTypeCount) * 2)
-		+ math.min(18, stallTypeCount * 6)
-		+ math.min(14, deco * 0.4)
-		+ math.min(10, benches * 2)
-		+ math.min(10, bins * 2.5)
+	local score = math.min(40, rideTypeCount * 7 + (rides - rideTypeCount) * 2)
+		+ math.min(15, stallTypeCount * 5)
+		+ math.min(12, deco * 0.4)
+		+ math.min(8, benches * 2)
+		+ math.min(8, bins * 2)
+		+ math.min(7, toilets * 4)
+		+ math.min(5, towers * 5)
+		+ math.min(5, water * 0.5)
 	return math.clamp(math.floor(score), 0, 100)
 end
 
@@ -426,15 +436,27 @@ end
 function PlotService.Rebuild(plot)
 	plot.occupied = {}
 	plot.paths = {}
-	for uid, entry in pairs(plot.items) do
-		local d = entry.data
-		local w, dd = GridUtil.Footprint(d.id, d.r)
-		for _, cell in ipairs(GridUtil.Cells(d.x, d.z, w, dd)) do
-			plot.occupied[GridUtil.Key(cell[1], cell[2])] = uid
+	-- Zuerst alles außer Brücken, dann Brücken (liegen über dem Wasser)
+	for pass = 1, 2 do
+		for uid, entry in pairs(plot.items) do
+			local d = entry.data
+			local isBridge = Catalog.Get(d.id).bridge == true
+			if (pass == 1) ~= isBridge then
+				local w, dd = GridUtil.Footprint(d.id, d.r)
+				for _, cell in ipairs(GridUtil.Cells(d.x, d.z, w, dd)) do
+					plot.occupied[GridUtil.Key(cell[1], cell[2])] = uid
+				end
+			end
 		end
+	end
+	for _, entry in pairs(plot.items) do
+		local d = entry.data
 		local def = Catalog.Get(d.id)
 		if def.category == "path" and entry.complete then
-			plot.paths[GridUtil.Key(d.x, d.z)] = true
+			local w, dd = GridUtil.Footprint(d.id, d.r)
+			for _, cell in ipairs(GridUtil.Cells(d.x, d.z, w, dd)) do
+				plot.paths[GridUtil.Key(cell[1], cell[2])] = true
+			end
 		end
 	end
 	plot.attractions = {}

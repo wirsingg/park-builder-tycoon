@@ -14,15 +14,19 @@ Dieses Repo enthält den kompletten Luau-Code im **Rojo**-Format. Alle Modelle s
 | Wege & Böden | Pflasterweg, Kiesweg, Kopfsteinpflaster, Ziegelmuster, Schachbrett, Holzbohlen, Regenbogenstreifen, Sternfliese, Marmor mit Rosette, Bonbon-Fliesen (PC: gedrückt halten und ziehen zum Malen) |
 | Deko | Eiche, Kiefer, Palme, Kirschblütenbaum, Riesen-Eiche (2×2), Hecke, Blumenbeet, Sitzbank, Mülleimer, Laterne, Springbrunnen |
 | Namen | Park umbenennen (Eingangsbogen anklicken oder ✏️ im Banner oben), jedes Fahrgeschäft und jeden Stand umbenennen (anklicken → ✏️ Umbenennen). Namen laufen durch den Roblox-Textfilter und werden gespeichert |
-| Stände | Limonadenstand, Pommesbude, Eisstand. Spieler kaufen an der Theke („Kaufen“) Essen, halten es in der Hand und essen es per Klick. Besucher zahlen an den Parkbesitzer |
+| Service | Toilettenhäuschen (Gäste müssen mal!), Mülleimer, Aussichtsturm mit Aufzug |
+| Wasser | Wasser-Pinsel (runde Felder, die beim Malen zu runden Teichen und geschwungenen Bächen verschmelzen), Runder Teich 3×3, Seerosenteich 5×5, Holzbrücke und Steinbogenbrücke (auch über Wasser) |
+| Stände | Limonadenstand, Pommesbude, Eisstand, jeweils mit Verkäufer hinter der Theke. Spieler kaufen an der Theke („Kaufen“) Essen, halten es in der Hand und essen es per Klick. Besucher zahlen an den Parkbesitzer |
 | Fahrgeschäfte | Kinderkarussell, Teetassenfahrt, Riesenrad, Autoscooter-Arena, Holzachterbahn, **Inferno Drop** (Robux-Special) |
 | Fahren | Echte Sitze, Einsteigen per Knopf („E“ oder antippen), Kamera-Umschalter. Autoscooter selbst steuerbar (Physik), alle anderen als Animation |
 | NPC-Gäste | Kommen durch den Eingang, laufen nur über Wege, fahren mit, kaufen Essen, zahlen Coins, bringen Ruf |
+| Währungen | 🪙 Park-Coins (Spielgeld zum Bauen), 💎 Special Coins (Start 10, Aufladen mit ➕ im Shop, damit Baustellen sofort fertigstellen). ℹ️ oben erklärt alle Anzeigen |
+| Smileys | Zufriedene Gäste geben 😊, unzufriedene 😞. 100 😊 = +0,5 💎, 100 😞 = −1 💎 |
 | Wirtschaft | 5.000 Start-Coins, Bauzeiten laufen auch offline weiter, Offline-Einkommen beim Login (50 %, max. 8 Std.) |
 | Ruf | Schaltet neue Baupläne frei (z. B. Riesenrad ab 40 Ruf) |
 | Besuchen | Parks auf dem Server, Favoriten, „Zufälliger Park“. Ist der Besitzer offline, wird eine Besuchskopie geladen; Ticket-Coins von Besuchern bekommt der Besitzer trotzdem |
 | Ticketpreise | Besitzer stellt den Preis pro Fahrgeschäft für echte Besucher ein (0 = gratis, bis 3× Standard) |
-| Robux | Inferno Drop (399 R$), Sofort-Fertigstellung (Preis nach Restzeit), Offline-Tresor (24 Std.) |
+| Robux | Inferno Drop (399 R$), Special-Coins-Pakete (10/30/80), Offline-Tresor (24 Std.) |
 | Sprache | Deutsch / Englisch umschaltbar (🌐-Knopf) |
 
 Rennen, gemeinsame Gruppenfahrten und Grundstückserweiterungen sind für Version 2 geplant.
@@ -74,11 +78,11 @@ Das erzeugt `ParkBuilderTycoon.rbxlx`. Diese Datei per Doppelklick in Roblox Stu
 
 1. Spiel veröffentlichen (*File → Publish to Roblox*).
 2. Im **Creator Dashboard** → dein Spiel → *Monetization*:
-   - **Developer Products** anlegen: `Inferno Drop` (399), `Sofort fertig S` (9), `M` (25), `L` (49), `XL` (99)
+   - **Developer Products** anlegen: `Inferno Drop` (399), `10 Special Coins` (49), `30 Special Coins` (129), `80 Special Coins` (299)
    - **Pass** anlegen: `Offline-Tresor` (z. B. 149)
 3. Die IDs in `src/shared/Config.lua` bei `Config.Products` und `Config.GamePasses` eintragen.
 
-Die Robux-Preise der Sofort-Fertigstellung stehen zusätzlich in `Config.InstantFinishTiers` (nur für die Anzeige – der echte Preis kommt aus dem Dashboard, also beide gleich halten).
+Die Robux-Preise der Pakete stehen zusätzlich in `Config.SpecialCoinPacks` (nur für die Anzeige – der echte Preis kommt aus dem Dashboard, also beide gleich halten). Was Sofort-Fertigstellen in 💎 kostet, steht in `Config.InstantFinishTiers`.
 
 ---
 

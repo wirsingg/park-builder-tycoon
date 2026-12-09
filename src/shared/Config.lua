@@ -58,21 +58,35 @@ Config.PENDING_FLUSH_SECONDS = 30
 ]]
 Config.Products = {
 	InfernoDrop = 0, -- Developer Product, 399 Robux: Baurecht Inferno Drop inkl. erster Platzierung
-	InstantFinishS = 0, -- Developer Product, z. B. 9 Robux: Restzeit bis 5 Min.
-	InstantFinishM = 0, -- Developer Product, z. B. 25 Robux: Restzeit bis 30 Min.
-	InstantFinishL = 0, -- Developer Product, z. B. 49 Robux: Restzeit bis 2 Std.
-	InstantFinishXL = 0, -- Developer Product, z. B. 99 Robux: Restzeit über 2 Std.
+	SpecialCoins10 = 0, -- Developer Product: 10 Special Coins
+	SpecialCoins30 = 0, -- Developer Product: 30 Special Coins
+	SpecialCoins80 = 0, -- Developer Product: 80 Special Coins
 }
 Config.GamePasses = {
 	OfflineVault = 0, -- Gamepass, z. B. 149 Robux: Offline-Einkommen bis 24 Std. statt 8 Std.
 }
 
--- Preisstufen für Sofort-Fertigstellung (Preis richtet sich nach der Restzeit)
+-- Special Coins (Premium-Währung zum Sofort-Fertigstellen)
+Config.START_SPECIAL_COINS = 10
+Config.SMILEYS_PER_REWARD = 100 -- 100 zufriedene Gäste = +0,5 Special Coins
+Config.SMILEY_REWARD = 0.5
+Config.SMILEYS_PER_PENALTY = 100 -- 100 unzufriedene Gäste = -1 Special Coin
+Config.SMILEY_PENALTY = 1
+Config.UNHAPPY_THRESHOLD = 40 -- darunter gibt ein Gast beim Gehen einen 😞
+
+-- Pakete im Aufladen-Shop (Robux-Preise im Creator Dashboard gleich einstellen)
+Config.SpecialCoinPacks = {
+	{ product = "SpecialCoins10", amount = 10, robux = 49 },
+	{ product = "SpecialCoins30", amount = 30, robux = 129 },
+	{ product = "SpecialCoins80", amount = 80, robux = 299 },
+}
+
+-- Kosten der Sofort-Fertigstellung in Special Coins (nach Restzeit)
 Config.InstantFinishTiers = {
-	{ maxSeconds = 300, product = "InstantFinishS", robux = 9 },
-	{ maxSeconds = 1800, product = "InstantFinishM", robux = 25 },
-	{ maxSeconds = 7200, product = "InstantFinishL", robux = 49 },
-	{ maxSeconds = math.huge, product = "InstantFinishXL", robux = 99 },
+	{ maxSeconds = 300, special = 1 },
+	{ maxSeconds = 1800, special = 3 },
+	{ maxSeconds = 7200, special = 6 },
+	{ maxSeconds = math.huge, special = 12 },
 }
 
 function Config.GetInstantFinishTier(remainingSeconds)

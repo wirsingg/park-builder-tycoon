@@ -60,8 +60,16 @@ function BuildService.Place(player, itemId, x, z, rot)
 		end
 	end
 	local w, d = GridUtil.Footprint(itemId, rot)
-	if not GridUtil.IsFree(plot.occupied, x, z, w, d) then
-		return false, "msg_blocked"
+	local allow = nil
+	if def.bridge then
+		-- Brücken dürfen über Wasser gebaut werden
+		allow = function(uid)
+			local other = plot.items[uid]
+			return other ~= nil and Catalog.Get(other.data.id).water == true
+		end
+	end
+	if not GridUtil.IsFree(plot.occupied, x, z, w, d, nil, allow) then
+		return false, def.bridge and "msg_need_water" or "msg_blocked"
 	end
 	if not Services.EconomyService.TrySpend(player, cost) then
 		return false, "msg_not_enough_coins"
@@ -214,7 +222,12 @@ function BuildService.RequestInstantFinish(player, uid)
 	if not entry or entry.complete then
 		return false
 	end
-	return Services.MonetizationService.PromptInstantFinish(player, uid, remaining(entry.data))
+	local tier = Config.GetInstantFinishTier(remaining(entry.data))
+	if not Services.EconomyService.TrySpendSpecial(player, tier.special) then
+		Services.EconomyService.Notify(player, "msg_need_special_coins")
+		return false, "need_special"
+	end
+	return BuildService.FinishNow(player, uid)
 end
 
 -- Nach erfolgreichem Kauf: Baustelle sofort fertigstellen

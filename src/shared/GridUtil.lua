@@ -98,8 +98,9 @@ function GridUtil.Neighbors(x, z, w, d)
 	return list
 end
 
--- Prüft, ob eine Fläche frei ist. occupied ist eine Tabelle key -> uid
-function GridUtil.IsFree(occupied, x, z, w, d, ignoreUid)
+-- Prüft, ob eine Fläche frei ist. occupied ist eine Tabelle key -> uid.
+-- allowOccupant(uid) darf belegte Felder erlauben (z. B. Brücke über Wasser).
+function GridUtil.IsFree(occupied, x, z, w, d, ignoreUid, allowOccupant)
 	if not GridUtil.InBounds(x, z, w, d) then
 		return false
 	end
@@ -109,7 +110,7 @@ function GridUtil.IsFree(occupied, x, z, w, d, ignoreUid)
 	for ix = x, x + w - 1 do
 		for iz = z, z + d - 1 do
 			local owner = occupied[GridUtil.Key(ix, iz)]
-			if owner ~= nil and owner ~= ignoreUid then
+			if owner ~= nil and owner ~= ignoreUid and not (allowOccupant and allowOccupant(owner)) then
 				return false
 			end
 		end

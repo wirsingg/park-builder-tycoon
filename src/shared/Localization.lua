@@ -20,7 +20,8 @@ local STRINGS = {
 	-- Kategorien
 	cat_path = { de = "Wege & Böden", en = "Paths & Floors" },
 	cat_deco = { de = "Deko", en = "Decor" },
-	cat_stall = { de = "Stände", en = "Stalls" },
+	cat_stall = { de = "Stände & Service", en = "Stalls & Service" },
+	cat_water = { de = "Wasser", en = "Water" },
 	cat_ride = { de = "Fahrgeschäfte", en = "Rides" },
 
 	-- Bauen
@@ -67,6 +68,32 @@ local STRINGS = {
 	ride_boarding = { de = "Gleich geht's los!", en = "Starting soon!" },
 	ride_camera = { de = "Kamera", en = "Camera" },
 	paid_ticket = { de = "Ticket bezahlt: {1} Coins", en = "Ticket paid: {1} coins" },
+
+	-- Währungen & Anzeige
+	cap_coins = { de = "Park-Coins", en = "Park Coins" },
+	cap_special = { de = "Special Coins", en = "Special Coins" },
+	cap_rep = { de = "Ruf", en = "Reputation" },
+	cap_guests = { de = "Gäste im Park", en = "Guests" },
+	cap_rating = { de = "Park-Bewertung", en = "Park Rating" },
+	cap_smileys = { de = "Smileys", en = "Smileys" },
+	help_title = { de = "Was bedeutet was?", en = "What does what mean?" },
+	help_coins = { de = "🪙 Park-Coins: Spielgeld. Damit baust du alles. Gäste zahlen Tickets und Essen in Park-Coins.", en = "🪙 Park Coins: game money for building. Guests pay tickets and food with it." },
+	help_special = { de = "💎 Special Coins: Premium-Währung. Damit stellst du Baustellen sofort fertig. Start: 10. Aufladen mit ➕.", en = "💎 Special Coins: premium currency to finish construction instantly. Start: 10. Top up with ➕." },
+	help_rep = { de = "⭐ Ruf: steigt durch zufriedene Gäste und schaltet neue Baupläne frei.", en = "⭐ Reputation: grows with happy guests and unlocks new blueprints." },
+	help_guests = { de = "👥 Gäste: so viele NPC-Besucher sind gerade in deinem Park.", en = "👥 Guests: how many NPC visitors are in your park right now." },
+	help_rating = { de = "🏆 Bewertung (0–100 %): Vielfalt an Fahrgeschäften, Ständen, Deko, Bänken, Mülleimern, Toiletten und Wasser.", en = "🏆 Rating (0–100 %): variety of rides, stalls, decor, benches, bins, restrooms and water." },
+	help_smileys = { de = "😊 Zufriedene Gäste sammeln Smileys: 100 😊 = +0,5 💎. Unzufriedene geben 😞: 100 😞 = −1 💎. Tipp: Wege, Bänke, Mülleimer, Toiletten!", en = "😊 Happy guests give smileys: 100 😊 = +0.5 💎. Unhappy ones give 😞: 100 😞 = −1 💎. Tip: paths, benches, bins, restrooms!" },
+	shop_title = { de = "Special Coins aufladen", en = "Top up Special Coins" },
+	finish_with_special = { de = "⚡ Sofort fertig ({1} 💎)", en = "⚡ Finish now ({1} 💎)" },
+	msg_need_special_coins = { de = "Nicht genug Special Coins – lade auf mit ➕.", en = "Not enough Special Coins – top up with ➕." },
+	msg_special_coins_added = { de = "+{1} 💎 Special Coins!", en = "+{1} 💎 Special Coins!" },
+	msg_smiley_bonus = { de = "100 😊 gesammelt: +0,5 💎!", en = "100 😊 collected: +0.5 💎!" },
+	msg_smiley_penalty = { de = "100 😞 erreicht: −1 💎. Mach deine Gäste glücklicher!", en = "100 😞 reached: −1 💎. Make your guests happier!" },
+	msg_need_water = { de = "Brücken nur auf freiem Boden oder über Wasser.", en = "Bridges only on free ground or over water." },
+	tower_up = { de = "Aufzug nach oben", en = "Elevator up" },
+	tower_down = { de = "Aufzug nach unten", en = "Elevator down" },
+	toilet_use = { de = "Benutzen", en = "Use" },
+	msg_toilet = { de = "Ahh, erleichtert! 🧻", en = "Ahh, relieved! 🧻" },
 
 	-- Namen
 	rename = { de = "✏️ Umbenennen", en = "✏️ Rename" },

@@ -182,6 +182,38 @@ local function setupAnimations(humanoid)
 	return tracks
 end
 
+-- Verkäufer für Stände: steht still hinter der Theke, weiße Schürze und bunte Mütze
+function GuestService.CreateVendor()
+	local model, humanoid = createGuestModel()
+	model.Name = "Vendor"
+	for _, p in ipairs(model:GetDescendants()) do
+		if p:IsA("BasePart") then
+			p.CollisionGroup = "Default"
+			p.CanCollide = false
+			if string.find(p.Name, "Torso") then
+				p.Color = Color3.fromRGB(250, 250, 250)
+			end
+		end
+	end
+	if model.PrimaryPart then
+		model.PrimaryPart.Anchored = true
+	end
+	humanoid.WalkSpeed = 0
+	return model
+end
+
+function GuestService.AnimateIdle(model)
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		local tracks = nil
+		pcall(function()
+			tracks = setupAnimations(humanoid)
+		end)
+		return tracks
+	end
+	return nil
+end
+
 local function bubble(model, text)
 	local head = model:FindFirstChild("Head")
 	if not head then
@@ -244,6 +276,20 @@ local function walkPath(plot, guest, path, decay)
 		guest.cell = path[i]
 		guest.happiness = guest.happiness - decay
 		guest.hunger = guest.hunger + 1.5
+		guest.thirst = guest.thirst + 1.8
+		guest.toilet = guest.toilet + 1.2
+		if guest.toilet > 80 then
+			guest.happiness = guest.happiness - 0.6
+			if math.random() < 0.05 then
+				bubble(guest.model, "🚽")
+			end
+		end
+		if guest.noBins then
+			guest.happiness = guest.happiness - 0.12
+			if math.random() < 0.02 then
+				bubble(guest.model, "🗑️")
+			end
+		end
 	end
 	return true
 end
@@ -275,8 +321,15 @@ local function chooseAttraction(plot, guest)
 	for uid, att in pairs(plot.attractions) do
 		if #att.access > 0 and not guest.unreachable[uid] then
 			local weight
+			local need = att.def.need
 			if att.def.category == "ride" then
 				weight = 3
+			elseif need == "toilet" then
+				weight = (guest.toilet > 50) and 8 or 0.1
+			elseif need == "drink" then
+				weight = (guest.thirst > 35) and 5 or 0.6
+			elseif need == "view" then
+				weight = 1.5
 			else
 				weight = (guest.hunger > 35) and 5 or 0.7
 			end
@@ -341,14 +394,27 @@ local function visitRide(plot, guest, att)
 end
 
 local function visitStall(plot, guest, att)
-	task.wait(1.5 + math.random())
+	local need = att.def.need
+	task.wait((need == "view" or need == "toilet") and (3 + math.random() * 2) or (1.5 + math.random()))
 	if not guest.alive or not plot.attractions[att.uid] then
 		return false
 	end
-	pay(plot, att.def.price)
+	if (att.def.price or 0) > 0 then
+		pay(plot, att.def.price)
+	end
 	bubble(guest.model, att.def.icon)
-	guest.hunger = 0
-	guest.happiness = guest.happiness + 8
+	if need == "toilet" then
+		guest.toilet = 0
+		guest.happiness = guest.happiness + 6
+	elseif need == "drink" then
+		guest.thirst = 0
+		guest.happiness = guest.happiness + 6
+	elseif need == "view" then
+		guest.happiness = guest.happiness + 10
+	else
+		guest.hunger = 0
+		guest.happiness = guest.happiness + 8
+	end
 	task.wait(1)
 	return true
 end
@@ -357,6 +423,7 @@ local function runGuest(plot, guest)
 	local benches, bins, green = countComfort(plot)
 	local decay = 0.35 * (1 - math.min(0.6, benches * 0.06)) * (1 - math.min(0.3, bins * 0.05))
 	guest.happiness = 50 + math.min(15, green * 0.5) + plot.rating * 0.15
+	guest.noBins = bins == 0
 	local entryKeys = Services.PlotService.EntryKeys()
 	guest.cell = pick(entryKeys)
 	moveTo(guest, cellPosition(plot, guest.cell), 6)
@@ -384,6 +451,9 @@ local function runGuest(plot, guest)
 			if guest.hunger > 60 then
 				guest.happiness = guest.happiness - 4
 			end
+			if guest.thirst > 70 then
+				guest.happiness = guest.happiness - 3
+			end
 			task.wait(0.5 + math.random() * 1.5)
 		end
 	end
@@ -397,11 +467,18 @@ local function runGuest(plot, guest)
 		local exitPos = plot.spawnCFrame.Position
 		moveTo(guest, exitPos, 6)
 	end
-	if guest.alive and guest.happiness >= Config.HAPPY_THRESHOLD and plot.ownerPlayer and not plot.isCopy then
-		Services.EconomyService.AddReputation(plot.ownerPlayer, 1)
+	if guest.alive and plot.ownerPlayer and not plot.isCopy then
 		local data = Services.DataService.Get(plot.ownerPlayer)
 		if data then
 			data.stats.guests = (data.stats.guests or 0) + 1
+		end
+		if guest.happiness >= Config.HAPPY_THRESHOLD then
+			Services.EconomyService.AddReputation(plot.ownerPlayer, 1)
+			Services.EconomyService.AddSmiley(plot.ownerPlayer, true)
+			bubble(guest.model, "😊")
+		elseif guest.happiness < Config.UNHAPPY_THRESHOLD then
+			Services.EconomyService.AddSmiley(plot.ownerPlayer, false)
+			bubble(guest.model, "😞")
 		end
 	end
 end
@@ -436,6 +513,8 @@ local function spawnGuest(plot)
 		humanoid = humanoid,
 		alive = true,
 		hunger = math.random(0, 40),
+		thirst = math.random(0, 40),
+		toilet = math.random(0, 30),
 		happiness = 60,
 		unreachable = {},
 		token = plot.guestToken,

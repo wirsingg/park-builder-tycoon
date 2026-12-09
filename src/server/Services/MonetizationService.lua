@@ -1,7 +1,7 @@
 --[[
 	Robux-Käufe:
 	- Inferno Drop (Developer Product): Baurecht inkl. erster Platzierung
-	- Sofort-Fertigstellung (Developer Products, Preisstufe nach Restzeit)
+	- Special-Coins-Pakete (Developer Products) zum Sofort-Fertigstellen
 	- Offline-Tresor (Gamepass): Offline-Einkommen bis 24 Std.
 	Ist eine ID in Config noch 0, wird der Kauf in Studio kostenlos ausgeführt (zum Testen).
 ]]
@@ -20,7 +20,6 @@ local MonetizationService = {}
 
 local Services
 local vaultCache = {} -- [player] = true/false
-local pendingFinish = {} -- [player] = uid für Sofort-Fertigstellung
 
 local function productKeyById(productId)
 	for key, id in pairs(Config.Products) do
@@ -57,10 +56,13 @@ local function grant(player, key)
 		Services.EconomyService.MarkDirty(player)
 		Services.EconomyService.Notify(player, "msg_special_bought", Catalog.Name("InfernoDrop", data.lang))
 		return true
-	elseif string.sub(key, 1, 13) == "InstantFinish" then
-		local uid = pendingFinish[player]
-		pendingFinish[player] = nil
-		return Services.BuildService.FinishNow(player, uid)
+	end
+	for _, pack in ipairs(Config.SpecialCoinPacks) do
+		if pack.product == key then
+			Services.EconomyService.AddSpecialCoins(player, pack.amount)
+			Services.EconomyService.Notify(player, "msg_special_coins_added", pack.amount)
+			return true
+		end
 	end
 	return false
 end
@@ -92,10 +94,12 @@ function MonetizationService.PromptSpecial(player, itemId)
 	return prompt(player, def.product)
 end
 
-function MonetizationService.PromptInstantFinish(player, uid, remainingSeconds)
-	local tier = Config.GetInstantFinishTier(remainingSeconds)
-	pendingFinish[player] = uid
-	return prompt(player, tier.product)
+function MonetizationService.PromptSpecialCoins(player, packIndex)
+	local pack = type(packIndex) == "number" and Config.SpecialCoinPacks[packIndex]
+	if not pack then
+		return false
+	end
+	return prompt(player, pack.product)
 end
 
 function MonetizationService.PromptVault(player)
@@ -166,13 +170,15 @@ function MonetizationService.Start()
 		end
 		return MonetizationService.PromptSpecial(player, itemId)
 	end
+	Remotes.Get("BuySpecialCoins").OnServerInvoke = function(player, packIndex)
+		return MonetizationService.PromptSpecialCoins(player, packIndex)
+	end
 	Remotes.Get("BuyVault").OnServerInvoke = function(player)
 		return MonetizationService.PromptVault(player)
 	end
 
 	Players.PlayerRemoving:Connect(function(player)
 		vaultCache[player] = nil
-		pendingFinish[player] = nil
 	end)
 end
 

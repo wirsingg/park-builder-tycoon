@@ -39,6 +39,10 @@ local hoverModel = nil
 local hoverHighlight = nil
 local busy = false
 
+local function itemIsBrush(def)
+	return def.size[1] == 1 and def.size[2] == 1 and (def.category == "path" or def.category == "water")
+end
+
 local function isTouch()
 	return UserInputService.TouchEnabled and not UserInputService.MouseEnabled
 end
@@ -50,19 +54,26 @@ end
 -- Belegung aus den Attributen der Modelle im eigenen Grundstück
 local function occupancy(plot)
 	local occupied = {}
-	for _, model in ipairs(plot.Items:GetChildren()) do
-		local x, z = model:GetAttribute("X"), model:GetAttribute("Z")
-		local w, d = model:GetAttribute("W"), model:GetAttribute("D")
-		local uid = model:GetAttribute("Uid")
-		if x and w then
-			for ix = x, x + w - 1 do
-				for iz = z, z + d - 1 do
-					occupied[GridUtil.Key(ix, iz)] = uid
+	local ids = {}
+	-- Brücken zuletzt, sie liegen über dem Wasser
+	for pass = 1, 2 do
+		for _, model in ipairs(plot.Items:GetChildren()) do
+			local x, z = model:GetAttribute("X"), model:GetAttribute("Z")
+			local w, d = model:GetAttribute("W"), model:GetAttribute("D")
+			local uid = model:GetAttribute("Uid")
+			local def = Catalog.Get(model:GetAttribute("ItemId") or "")
+			local isBridge = def ~= nil and def.bridge == true
+			if x and w and (pass == 1) ~= isBridge then
+				ids[uid] = model:GetAttribute("ItemId")
+				for ix = x, x + w - 1 do
+					for iz = z, z + d - 1 do
+						occupied[GridUtil.Key(ix, iz)] = uid
+					end
 				end
 			end
 		end
 	end
-	return occupied
+	return occupied, ids
 end
 
 local function screenRay(screenPos, include)
@@ -149,7 +160,15 @@ local function updateGhost()
 	ghost:PivotTo(GridUtil.ItemCFrame(plotCF, currentItem, x, z, rotation))
 	local def = Catalog.Get(currentItem)
 	local cost = Controllers.UI.ItemCost(currentItem, def)
-	valid = GridUtil.IsFree(occupancy(plot), x, z, w, d)
+	local occupied, ids = occupancy(plot)
+	local allow = nil
+	if def.bridge then
+		allow = function(uid)
+			local other = Catalog.Get(ids[uid] or "")
+			return other ~= nil and other.water == true
+		end
+	end
+	valid = GridUtil.IsFree(occupied, x, z, w, d, nil, allow)
 		and State.data.coins >= cost
 		and State.data.reputation >= def.rep
 	if highlight then
@@ -311,7 +330,7 @@ function BuildController.Init(controllers)
 			updateGhost()
 			if dragging and anchorX then
 				local def = Catalog.Get(currentItem)
-				if def.category == "path" and GridUtil.Key(anchorX, anchorZ) ~= lastPlacedKey then
+				if (def.category == "path" or itemIsBrush(def)) and GridUtil.Key(anchorX, anchorZ) ~= lastPlacedKey then
 					place()
 				end
 			end

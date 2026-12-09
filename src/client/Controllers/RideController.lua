@@ -50,6 +50,16 @@ local function customName(prompt)
 end
 
 local function localizePrompt(prompt)
+	local textKey = prompt:GetAttribute("TextKey")
+	if textKey then
+		prompt.ActionText = State.T(textKey)
+		local model = prompt.Parent and prompt.Parent.Parent
+		local id = model and model:GetAttribute("ItemId")
+		if id then
+			prompt.ObjectText = (customName(prompt) or Catalog.Name(id, State.Lang()))
+		end
+		return
+	end
 	if prompt.Name == "StallPrompt" then
 		local stallId = prompt:GetAttribute("ItemId")
 		local stallDef = stallId and Catalog.Get(stallId)

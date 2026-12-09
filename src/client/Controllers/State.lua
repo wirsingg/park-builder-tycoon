@@ -17,6 +17,9 @@ State.Changed = changed.Event
 
 State.data = {
 	coins = 0,
+	specialCoins = 0,
+	smileysGood = 0,
+	smileysBad = 0,
 	reputation = 0,
 	lang = "de",
 	plotIndex = 0,
