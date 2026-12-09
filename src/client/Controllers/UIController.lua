@@ -210,8 +210,34 @@ local function buildHud_()
 		})
 		return value, frame
 	end
-	bar.Size = UDim2.new(0, 1040, 0, 58)
-	hud.coins = pill(1, "🪙", "cap_coins", COLORS.yellow, 165)
+	bar.Size = UDim2.new(0, 1075, 0, 58)
+	local coinsFrame
+	hud.coins, coinsFrame = pill(1, "🪙", "cap_coins", COLORS.yellow, 200)
+	hud.coins.Size = UDim2.new(1, -92, 0, 28)
+	button({
+		Parent = coinsFrame, Text = "➕", Size = UDim2.new(0, 40, 0, 40), Position = UDim2.new(1, -6, 0.5, 0),
+		AnchorPoint = Vector2.new(1, 0.5), Color = COLORS.green, Radius = 20, MaxTextSize = 22,
+	}, function()
+		UI.OpenShop("coins")
+	end)
+	-- laufender 2x-Boost unter der Coin-Anzeige
+	hud.boost = create("TextButton", {
+		Size = UDim2.new(1, -8, 0, 24), Position = UDim2.new(0, 4, 1, 6), BackgroundColor3 = COLORS.orange,
+		Font = FONT, TextScaled = true, TextColor3 = Color3.fromRGB(255, 255, 255), Text = "", Visible = false, Parent = coinsFrame,
+	}, { corner(12) })
+	hud.boost.Activated:Connect(function()
+		UI.OpenShop("boosts")
+	end)
+	task.spawn(function()
+		while true do
+			local left = State.BoostLeft()
+			hud.boost.Visible = left > 0
+			if left > 0 then
+				hud.boost.Text = State.T("boost_left", string.format("%d:%02d", math.floor(left / 60), math.floor(left % 60)))
+			end
+			task.wait(1)
+		end
+	end)
 	local specialFrame
 	hud.special, specialFrame = pill(2, "💎", "cap_special", COLORS.blue, 175)
 	hud.special.Size = UDim2.new(1, -92, 0, 28)
@@ -219,7 +245,7 @@ local function buildHud_()
 		Parent = specialFrame, Text = "➕", Size = UDim2.new(0, 40, 0, 40), Position = UDim2.new(1, -6, 0.5, 0),
 		AnchorPoint = Vector2.new(1, 0.5), Color = COLORS.green, Radius = 20, MaxTextSize = 22,
 	}, function()
-		UI.OpenShop()
+		UI.OpenShop("special")
 	end)
 	hud.rep = pill(3, "🏅", "cap_rep", COLORS.orange, 130)
 	hud.guests = pill(4, "👥", "cap_guests", COLORS.green, 130)
@@ -232,7 +258,7 @@ local function buildHud_()
 	-- Hauptknöpfe rechts (frei von Joystick und Sprungtaste)
 	local column = create("Frame", {
 		Name = "MainButtons",
-		Size = UDim2.new(0, 150, 0, 4 * 62),
+		Size = UDim2.new(0, 150, 0, 5 * 62),
 		Position = UDim2.new(1, -10, 0.45, 0),
 		AnchorPoint = Vector2.new(1, 0.5),
 		BackgroundTransparency = 1,
@@ -267,6 +293,12 @@ local function buildHud_()
 	end)
 	bindText(b4, function()
 		return "🌐 " .. State.T("language")
+	end)
+	local b5 = button({ Parent = column, Size = UDim2.new(1, 0, 0, 54), Color = COLORS.orange, LayoutOrder = 0 }, function()
+		UI.OpenShop("coins")
+	end)
+	bindText(b5, function()
+		return "🛒 " .. State.T("shop_main")
 	end)
 end
 
@@ -356,7 +388,8 @@ end
 local function itemCard(itemId, order)
 	local lang = State.Lang()
 	local def = Catalog.Get(itemId)
-	local locked = State.data.reputation < def.rep
+	local locked = not State.LevelOk(itemId, def)
+	local robuxUnlocked = def.rep > State.data.reputation and not locked
 	local needsPurchase = def.special and not State.data.specials[itemId]
 	local cost = itemCost(itemId, def)
 	local affordable = State.data.coins >= cost
@@ -385,7 +418,7 @@ local function itemCard(itemId, order)
 	label({ Text = State.T("cost") .. ": " .. priceText, Size = UDim2.new(1, -8, 0, 20), Position = UDim2.new(0, 4, 0, 74), MaxTextSize = 17, TextColor3 = priceColor, Parent = card })
 	-- Zeile 2: benötigtes Park-Level
 	label({
-		Text = (def.rep > 0) and State.T("level_req", def.rep) or "🏅 –",
+		Text = robuxUnlocked and State.T("unlocked_tag") or ((def.rep > 0) and State.T("level_req", def.rep) or "🏅 –"),
 		Size = UDim2.new(1, -8, 0, 18), Position = UDim2.new(0, 4, 0, 96), MaxTextSize = 15,
 		TextColor3 = locked and COLORS.red or COLORS.green, Parent = card,
 	})
@@ -402,10 +435,32 @@ local function itemCard(itemId, order)
 	end
 	if reason then
 		local badge = create("Frame", {
-			Size = UDim2.new(1, -10, 0, 34), Position = UDim2.new(0, 5, 1, -38),
+			Size = UDim2.new(1, -10, 0, 34), Position = UDim2.new(0, 5, 1, -86),
 			BackgroundColor3 = locked and COLORS.orange or COLORS.red, Parent = card,
 		}, { corner(10) })
 		label({ Text = reason, Size = UDim2.new(1, -8, 1, -4), Position = UDim2.new(0, 4, 0, 2), TextWrapped = true, TextColor3 = Color3.fromRGB(255, 255, 255), MaxTextSize = 14, Parent = badge })
+		-- Direkt mit Robux lösen: Level überspringen oder fehlende Coins kaufen
+		if locked then
+			local u = Config.UnlockProductFor(def.rep)
+			button({
+				Parent = card, Text = State.T("unlock_btn", u.robux), Size = UDim2.new(1, -10, 0, 40),
+				Position = UDim2.new(0, 5, 1, -46), Color = COLORS.green, MaxTextSize = 16, Radius = 12,
+			}, function()
+				task.spawn(function()
+					Remotes.Get("BuyUnlock"):InvokeServer(itemId)
+				end)
+			end)
+		else
+			local packIndex, pack = Config.CoinPackFor(cost - State.data.coins)
+			button({
+				Parent = card, Text = State.T("buy_coins_btn", State.Num(pack.amount), pack.robux), Size = UDim2.new(1, -10, 0, 40),
+				Position = UDim2.new(0, 5, 1, -46), Color = COLORS.green, MaxTextSize = 16, Radius = 12,
+			}, function()
+				task.spawn(function()
+					Remotes.Get("BuyCoins"):InvokeServer(packIndex)
+				end)
+			end)
+		end
 	end
 	card.Activated:Connect(function()
 		if locked then
@@ -511,7 +566,7 @@ end
 local function buildBuildMenu()
 	buildPanel = panel({
 		Name = "BuildMenu",
-		Size = UDim2.new(0, 900, 0, 320),
+		Size = UDim2.new(0, 900, 0, 350),
 		Position = UDim2.new(0.5, 0, 1, -10),
 		AnchorPoint = Vector2.new(0.5, 1),
 		Visible = false,
@@ -761,7 +816,7 @@ local function buildManagePanel()
 			task.spawn(function()
 				local ok, reason = Remotes.Get("InstantFinish"):InvokeServer(uid)
 				if not ok and reason == "need_special" then
-					UI.OpenShop()
+					UI.OpenShop("special")
 				end
 			end)
 		end
@@ -1209,35 +1264,100 @@ end
 ---------------------------------------------------------------------------
 local shopPanel, helpPanel
 
-function UI.OpenShop()
+local shopTab = "coins"
+
+local function shopCard(parent, order, color, icon, title, desc, priceText, owned, onBuy)
+	local card = create("Frame", {
+		Size = UDim2.new(0, 150, 0, 196), BackgroundColor3 = COLORS.bg, LayoutOrder = order, Parent = parent,
+	}, { corner(16), stroke(color, 3) })
+	label({ Text = icon, Size = UDim2.new(1, 0, 0, 42), Position = UDim2.new(0, 0, 0, 6), MaxTextSize = 34, Parent = card })
+	label({ Text = title, Size = UDim2.new(1, -10, 0, 26), Position = UDim2.new(0, 5, 0, 50), MaxTextSize = 19, Parent = card })
+	label({
+		Text = desc or "", Size = UDim2.new(1, -10, 0, 40), Position = UDim2.new(0, 5, 0, 78), TextWrapped = true,
+		TextColor3 = COLORS.muted, MaxTextSize = 14, Parent = card,
+	})
+	if owned then
+		label({ Text = State.T("shop_owned"), Size = UDim2.new(1, -20, 0, 44), Position = UDim2.new(0, 10, 1, -10), AnchorPoint = Vector2.new(0, 1), TextColor3 = COLORS.green, MaxTextSize = 20, Parent = card })
+	else
+		button({ Parent = card, Text = priceText, Size = UDim2.new(1, -20, 0, 46), Position = UDim2.new(0, 10, 1, -10), AnchorPoint = Vector2.new(0, 1), Color = COLORS.green }, function()
+			task.spawn(onBuy)
+		end)
+	end
+	return card
+end
+
+function UI.OpenShop(tab)
 	UI.CloseAll()
 	if shopPanel then
 		shopPanel:Destroy()
 	end
-	shopPanel = panel({ Name = "Shop", Size = UDim2.new(0, 520, 0, 330), Parent = gui, StrokeColor = COLORS.blue })
-	label({ Text = "💎 " .. State.T("shop_title"), Size = UDim2.new(1, -70, 0, 40), Position = UDim2.new(0, 16, 0, 12), TextXAlignment = Enum.TextXAlignment.Left, MaxTextSize = 30, Parent = shopPanel })
+	shopTab = tab or shopTab
+	shopPanel = panel({ Name = "Shop", Size = UDim2.new(0, 720, 0, 420), Parent = gui, StrokeColor = COLORS.orange })
+	label({ Text = "🛒 " .. State.T("shop_main"), Size = UDim2.new(0, 150, 0, 40), Position = UDim2.new(0, 16, 0, 12), TextXAlignment = Enum.TextXAlignment.Left, MaxTextSize = 30, Parent = shopPanel })
 	button({ Parent = shopPanel, Text = "✖", Size = UDim2.new(0, 40, 0, 40), Position = UDim2.new(1, -10, 0, 10), AnchorPoint = Vector2.new(1, 0), Color = COLORS.red }, function()
 		shopPanel:Destroy()
 		shopPanel = nil
 	end)
-	label({
-		Text = State.T("help_special"), Size = UDim2.new(1, -32, 0, 50), Position = UDim2.new(0, 16, 0, 56),
+	-- Reiter
+	local tabs = {
+		{ id = "coins", key = "shop_tab_coins", color = COLORS.yellow },
+		{ id = "special", key = "shop_tab_special", color = COLORS.blue },
+		{ id = "boosts", key = "shop_tab_boosts", color = COLORS.pink },
+	}
+	for i, t in ipairs(tabs) do
+		local active = (t.id == shopTab)
+		button({
+			Parent = shopPanel, Text = State.T(t.key), Size = UDim2.new(0, 150, 0, 40),
+			Position = UDim2.new(0, 170 + (i - 1) * 160, 0, 12),
+			Color = active and t.color or COLORS.grey, MaxTextSize = 18,
+		}, function()
+			UI.OpenShop(t.id)
+		end)
+	end
+	local info = label({
+		Size = UDim2.new(1, -32, 0, 44), Position = UDim2.new(0, 16, 0, 62),
 		TextWrapped = true, TextColor3 = COLORS.muted, MaxTextSize = 18, Parent = shopPanel,
 	})
-	for i, pack in ipairs(Config.SpecialCoinPacks) do
-		local card = create("Frame", {
-			Size = UDim2.new(0, 150, 0, 180),
-			Position = UDim2.new(0, 16 + (i - 1) * 166, 0, 120),
-			BackgroundColor3 = COLORS.bg,
-			Parent = shopPanel,
-		}, { corner(16), stroke(COLORS.blue, 3) })
-		label({ Text = string.rep("💎", math.min(i, 3)), Size = UDim2.new(1, 0, 0, 44), Position = UDim2.new(0, 0, 0, 8), MaxTextSize = 34, Parent = card })
-		label({ Text = tostring(pack.amount) .. " Special Coins", Size = UDim2.new(1, -10, 0, 30), Position = UDim2.new(0, 5, 0, 56), MaxTextSize = 20, Parent = card })
-		button({ Parent = card, Text = pack.robux .. " R$", Size = UDim2.new(1, -20, 0, 48), Position = UDim2.new(0, 10, 1, -10), AnchorPoint = Vector2.new(0, 1), Color = COLORS.green }, function()
-			task.spawn(function()
+	local row = create("ScrollingFrame", {
+		Size = UDim2.new(1, -32, 0, 210), Position = UDim2.new(0, 16, 0, 112), BackgroundTransparency = 1,
+		ScrollBarThickness = 6, ScrollingDirection = Enum.ScrollingDirection.X, AutomaticCanvasSize = Enum.AutomaticSize.X,
+		CanvasSize = UDim2.new(), Parent = shopPanel,
+	}, {
+		create("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }),
+		create("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingLeft = UDim.new(0, 4) }),
+	})
+	label({
+		Text = State.T("shop_robux_note"), Size = UDim2.new(1, -32, 0, 30), Position = UDim2.new(0, 16, 1, -44),
+		TextColor3 = COLORS.muted, MaxTextSize = 16, Parent = shopPanel,
+	})
+
+	if shopTab == "coins" then
+		info.Text = State.T("shop_coins_info")
+		local icons = { "🪙", "🪙🪙", "💰", "💰💰" }
+		for i, pack in ipairs(Config.CoinPacks) do
+			shopCard(row, i, COLORS.yellow, icons[i] or "💰", State.Num(pack.amount), State.T("cap_coins"), pack.robux .. " R$", false, function()
+				Remotes.Get("BuyCoins"):InvokeServer(i)
+			end)
+		end
+	elseif shopTab == "special" then
+		info.Text = State.T("help_special")
+		for i, pack in ipairs(Config.SpecialCoinPacks) do
+			shopCard(row, i, COLORS.blue, string.rep("💎", math.min(i, 3)), tostring(pack.amount), "Special Coins", pack.robux .. " R$", false, function()
 				Remotes.Get("BuySpecialCoins"):InvokeServer(i)
 			end)
+		end
+	else
+		info.Text = State.T("shop_boosts_info")
+		local b = Config.BOOST_PRODUCT
+		shopCard(row, 1, COLORS.orange, "🚀", State.T("boost_name"), State.T("boost_desc", b.minutes), b.robux .. " R$", false, function()
+			Remotes.Get("BuyBoost"):InvokeServer()
 		end)
+		for i, p in ipairs(Config.GamePassInfo) do
+			local owned = (State.data.passes or {})[p.key] == true or (p.key == "OfflineVault" and State.data.hasVault)
+			shopCard(row, i + 1, COLORS.pink, p.icon, State.T("pass_" .. p.key), State.T("passdesc_" .. p.key), p.robux .. " R$", owned, function()
+				Remotes.Get("BuyPass"):InvokeServer(p.key)
+			end)
+		end
 	end
 end
 
@@ -1513,6 +1633,9 @@ function UI.Init(controllers)
 			return
 		end
 		local text = State.T(key, ...)
+		if key == "msg_pass_on" then
+			text = State.T(key, State.T("pass_" .. tostring((...))))
+		end
 		local color = COLORS.purple
 		if string.find(key, "not_enough") or key == "msg_blocked" or key == "msg_needs_rep" or key == "ride_full" then
 			color = COLORS.red

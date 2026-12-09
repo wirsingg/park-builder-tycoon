@@ -61,10 +61,69 @@ Config.Products = {
 	SpecialCoins10 = 0, -- Developer Product: 10 Special Coins
 	SpecialCoins30 = 0, -- Developer Product: 30 Special Coins
 	SpecialCoins80 = 0, -- Developer Product: 80 Special Coins
+	Coins2500 = 0, -- Developer Product: 2.500 Park-Coins
+	Coins10000 = 0, -- Developer Product: 10.000 Park-Coins
+	Coins30000 = 0, -- Developer Product: 30.000 Park-Coins
+	Coins100000 = 0, -- Developer Product: 100.000 Park-Coins
+	Boost2x = 0, -- Developer Product: 30 Min. doppelte Einnahmen
+	UnlockSmall = 0, -- Developer Product: ein Item bis Park-Level 30 sofort freischalten
+	UnlockBig = 0, -- Developer Product: ein Item ab Park-Level 31 sofort freischalten
 }
 Config.GamePasses = {
 	OfflineVault = 0, -- Gamepass, z. B. 149 Robux: Offline-Einkommen bis 24 Std. statt 8 Std.
+	DoubleCoins = 0, -- Gamepass, z. B. 299 Robux: für immer doppelte Park-Coins-Einnahmen
+	FastBuild = 0, -- Gamepass, z. B. 199 Robux: alle Bauzeiten halbiert
+	VIP = 0, -- Gamepass, z. B. 249 Robux: +25 % Einnahmen, +1 Special Coin pro Tag, VIP-Schild
 }
+
+-- Robux-Preise nur zur Anzeige im Shop. Der echte Preis steht im Creator Dashboard und muss gleich sein!
+Config.GamePassInfo = {
+	{ key = "DoubleCoins", icon = "💰", robux = 299 },
+	{ key = "FastBuild", icon = "⚡", robux = 199 },
+	{ key = "VIP", icon = "👑", robux = 249 },
+	{ key = "OfflineVault", icon = "🌙", robux = 149 },
+}
+
+-- Park-Coins-Pakete für Robux
+Config.CoinPacks = {
+	{ product = "Coins2500", amount = 2500, robux = 25 },
+	{ product = "Coins10000", amount = 10000, robux = 79 },
+	{ product = "Coins30000", amount = 30000, robux = 199 },
+	{ product = "Coins100000", amount = 100000, robux = 499 },
+}
+
+-- Einnahmen-Boost (stapelbar: jeder Kauf verlängert um 30 Min.)
+Config.BOOST_PRODUCT = { product = "Boost2x", minutes = 30, multiplier = 2, robux = 59 }
+
+-- Park-Level-Sperre überspringen (für ein bestimmtes Item)
+Config.UnlockProducts = {
+	{ product = "UnlockSmall", maxLevel = 30, robux = 49 },
+	{ product = "UnlockBig", maxLevel = math.huge, robux = 149 },
+}
+Config.UNLOCK_FALLBACK_LEVEL = 15 -- falls ein Kauf ohne gemerktes Item ankommt: +15 Park-Level
+
+Config.VIP_INCOME_BONUS = 0.25
+Config.VIP_DAILY_SPECIAL = 1
+Config.FASTBUILD_FACTOR = 0.5
+
+function Config.UnlockProductFor(level)
+	for _, u in ipairs(Config.UnlockProducts) do
+		if level <= u.maxLevel then
+			return u
+		end
+	end
+	return Config.UnlockProducts[#Config.UnlockProducts]
+end
+
+-- kleinstes Coin-Paket, das einen Fehlbetrag deckt (sonst das größte)
+function Config.CoinPackFor(missing)
+	for i, pack in ipairs(Config.CoinPacks) do
+		if pack.amount >= missing then
+			return i, pack
+		end
+	end
+	return #Config.CoinPacks, Config.CoinPacks[#Config.CoinPacks]
+end
 
 -- Special Coins (Premium-Währung zum Sofort-Fertigstellen)
 Config.START_SPECIAL_COINS = 10

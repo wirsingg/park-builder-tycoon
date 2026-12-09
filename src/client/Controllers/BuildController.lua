@@ -164,7 +164,7 @@ local function updateGhost()
 	end
 	valid = GridUtil.IsFree(occupied, x, z, w, d, nil, allow)
 		and State.data.coins >= cost
-		and State.data.reputation >= def.rep
+		and State.LevelOk(currentItem, def)
 	if highlight then
 		highlight.FillColor = valid and Color3.fromRGB(80, 230, 120) or Color3.fromRGB(240, 70, 70)
 		highlight.OutlineColor = valid and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(255, 200, 200)

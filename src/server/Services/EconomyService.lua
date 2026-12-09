@@ -37,6 +37,10 @@ function EconomyService.BuildState(player)
 		rating = plot and plot.rating or 0,
 		guests = plot and plot.model:GetAttribute("GuestCount") or 0,
 		hasVault = Services.MonetizationService.HasVault(player),
+		passes = Services.MonetizationService.Passes(player),
+		boostUntil = data.boostUntil or 0,
+		serverTime = os.time(),
+		unlocked = data.unlocked,
 		savingEnabled = Services.DataService.Enabled,
 	}
 end
@@ -132,6 +136,7 @@ function EconomyService.CreditOwner(plot, amount, fromVisitor)
 		return
 	end
 	if plot.ownerPlayer and plot.ownerPlayer.Parent then
+		amount = math.floor(amount * Services.MonetizationService.IncomeMultiplier(plot.ownerPlayer) + 0.5)
 		EconomyService.AddCoins(plot.ownerPlayer, amount)
 		if fromVisitor then
 			EconomyService.Notify(plot.ownerPlayer, "msg_visitor_paid", amount)
@@ -142,6 +147,7 @@ function EconomyService.CreditOwner(plot, amount, fromVisitor)
 	if fromVisitor then
 		local owner = Players:GetPlayerByUserId(plot.ownerUserId)
 		if owner then
+			amount = math.floor(amount * Services.MonetizationService.IncomeMultiplier(owner) + 0.5)
 			EconomyService.AddCoins(owner, amount)
 			EconomyService.Notify(owner, "msg_visitor_paid", amount)
 		else
@@ -199,7 +205,7 @@ function EconomyService.ApplyOffline(player, data, plot)
 			end
 		end
 	end
-	coins = math.floor(coins * Config.OFFLINE_RATE)
+	coins = math.floor(coins * Config.OFFLINE_RATE * Services.MonetizationService.IncomeMultiplier(player, false))
 	local rep = 0
 	if coins > 0 then
 		rep = math.floor(counted / 600)

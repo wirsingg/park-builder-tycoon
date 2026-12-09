@@ -1,8 +1,11 @@
 --[[
 	Robux-Käufe:
 	- Inferno Drop (Developer Product): Baurecht inkl. erster Platzierung
-	- Special-Coins-Pakete (Developer Products) zum Sofort-Fertigstellen
-	- Offline-Tresor (Gamepass): Offline-Einkommen bis 24 Std.
+	- Special-Coins-Pakete und Park-Coins-Pakete (Developer Products)
+	- 2x-Einnahmen-Boost für 30 Min. (Developer Product, stapelbar)
+	- Level-Sperre eines Items überspringen (Developer Product, zwei Preisstufen)
+	- Gamepasses: Offline-Tresor, Doppelte Coins, Schnellbau, VIP
+	Alle Käufe laufen über den offiziellen Roblox-Kaufdialog (zeigt Preis + Bestätigung).
 	Ist eine ID in Config noch 0, wird der Kauf in Studio kostenlos ausgeführt (zum Testen).
 ]]
 
@@ -19,7 +22,8 @@ local Remotes = require(Shared.Remotes)
 local MonetizationService = {}
 
 local Services
-local vaultCache = {} -- [player] = true/false
+local passCache = {} -- [player] = { [passKey] = true/false }
+local pendingUnlock = {} -- [player] = itemId, das gerade per Robux freigeschaltet wird
 
 local function productKeyById(productId)
 	for key, id in pairs(Config.Products) do
@@ -30,19 +34,60 @@ local function productKeyById(productId)
 	return nil
 end
 
-function MonetizationService.HasVault(player)
-	if vaultCache[player] ~= nil then
-		return vaultCache[player]
+local function passKeyById(passId)
+	for key, id in pairs(Config.GamePasses) do
+		if id ~= 0 and id == passId then
+			return key
+		end
 	end
-	local id = Config.GamePasses.OfflineVault
-	if id == 0 then
+	return nil
+end
+
+function MonetizationService.HasPass(player, key)
+	passCache[player] = passCache[player] or {}
+	local cache = passCache[player]
+	if cache[key] ~= nil then
+		return cache[key]
+	end
+	local id = Config.GamePasses[key]
+	if not id or id == 0 then
 		return false
 	end
 	local ok, owns = pcall(function()
 		return MarketplaceService:UserOwnsGamePassAsync(player.UserId, id)
 	end)
-	vaultCache[player] = ok and owns or false
-	return vaultCache[player]
+	cache[key] = ok and owns or false
+	return cache[key]
+end
+
+function MonetizationService.HasVault(player)
+	return MonetizationService.HasPass(player, "OfflineVault")
+end
+
+function MonetizationService.Passes(player)
+	local result = {}
+	for key in pairs(Config.GamePasses) do
+		result[key] = MonetizationService.HasPass(player, key)
+	end
+	return result
+end
+
+-- Einnahmen-Multiplikator (Gamepasses + laufender Boost)
+function MonetizationService.IncomeMultiplier(player, includeBoost)
+	local mult = 1
+	if MonetizationService.HasPass(player, "DoubleCoins") then
+		mult = mult * 2
+	end
+	if MonetizationService.HasPass(player, "VIP") then
+		mult = mult * (1 + Config.VIP_INCOME_BONUS)
+	end
+	if includeBoost ~= false then
+		local data = Services.DataService.Get(player)
+		if data and (data.boostUntil or 0) > os.time() then
+			mult = mult * Config.BOOST_PRODUCT.multiplier
+		end
+	end
+	return mult
 end
 
 -- Wirkung eines Produkts anwenden. Gibt true zurück, wenn erfolgreich.
@@ -51,16 +96,48 @@ local function grant(player, key)
 	if not data then
 		return false
 	end
+	local Economy = Services.EconomyService
 	if key == "InfernoDrop" then
 		data.specials.InfernoDrop = true
-		Services.EconomyService.MarkDirty(player)
-		Services.EconomyService.Notify(player, "msg_special_bought", Catalog.Name("InfernoDrop", data.lang))
+		Economy.MarkDirty(player)
+		Economy.Notify(player, "msg_special_bought", Catalog.Name("InfernoDrop", data.lang))
 		return true
 	end
 	for _, pack in ipairs(Config.SpecialCoinPacks) do
 		if pack.product == key then
-			Services.EconomyService.AddSpecialCoins(player, pack.amount)
-			Services.EconomyService.Notify(player, "msg_special_coins_added", pack.amount)
+			Economy.AddSpecialCoins(player, pack.amount)
+			Economy.Notify(player, "msg_special_coins_added", pack.amount)
+			return true
+		end
+	end
+	for _, pack in ipairs(Config.CoinPacks) do
+		if pack.product == key then
+			data.coins = data.coins + pack.amount -- nicht als "verdient" zählen
+			Economy.MarkDirty(player)
+			Economy.Notify(player, "msg_coins_added", pack.amount)
+			return true
+		end
+	end
+	if key == Config.BOOST_PRODUCT.product then
+		local now = os.time()
+		data.boostUntil = math.max(data.boostUntil or 0, now) + Config.BOOST_PRODUCT.minutes * 60
+		Economy.MarkDirty(player)
+		Economy.Notify(player, "msg_boost_on", Config.BOOST_PRODUCT.minutes)
+		return true
+	end
+	for _, u in ipairs(Config.UnlockProducts) do
+		if u.product == key then
+			local itemId = pendingUnlock[player]
+			pendingUnlock[player] = nil
+			if itemId and Catalog.Get(itemId) then
+				data.unlocked[itemId] = true
+				Economy.MarkDirty(player)
+				Economy.Notify(player, "msg_unlocked", Catalog.Name(itemId, data.lang))
+			else
+				-- Kauf kam ohne gemerktes Item an (z. B. nach Rejoin): Park-Level geben
+				Economy.AddReputation(player, Config.UNLOCK_FALLBACK_LEVEL)
+				Economy.Notify(player, "msg_unlock_fallback", Config.UNLOCK_FALLBACK_LEVEL)
+			end
 			return true
 		end
 	end
@@ -102,12 +179,45 @@ function MonetizationService.PromptSpecialCoins(player, packIndex)
 	return prompt(player, pack.product)
 end
 
-function MonetizationService.PromptVault(player)
-	local id = Config.GamePasses.OfflineVault
+function MonetizationService.PromptCoins(player, packIndex)
+	local pack = type(packIndex) == "number" and Config.CoinPacks[packIndex]
+	if not pack then
+		return false
+	end
+	return prompt(player, pack.product)
+end
+
+function MonetizationService.PromptBoost(player)
+	return prompt(player, Config.BOOST_PRODUCT.product)
+end
+
+function MonetizationService.PromptUnlock(player, itemId)
+	local def = type(itemId) == "string" and Catalog.Get(itemId)
+	local data = Services.DataService.Get(player)
+	if not def or not data or def.category == "system" then
+		return false
+	end
+	if data.reputation >= def.rep or data.unlocked[itemId] then
+		return true
+	end
+	pendingUnlock[player] = itemId
+	return prompt(player, Config.UnlockProductFor(def.rep).product)
+end
+
+function MonetizationService.PromptPass(player, key)
+	local id = type(key) == "string" and Config.GamePasses[key]
+	if id == nil then
+		return false
+	end
+	if MonetizationService.HasPass(player, key) then
+		return true
+	end
 	if id == 0 then
 		if RunService:IsStudio() then
-			vaultCache[player] = true
+			passCache[player] = passCache[player] or {}
+			passCache[player][key] = true
 			Services.EconomyService.Notify(player, "msg_studio_free")
+			Services.EconomyService.Notify(player, "msg_pass_on", key)
 			Services.EconomyService.MarkDirty(player)
 			return true
 		end
@@ -116,6 +226,24 @@ function MonetizationService.PromptVault(player)
 	end
 	MarketplaceService:PromptGamePassPurchase(player, id)
 	return true
+end
+
+function MonetizationService.PromptVault(player)
+	return MonetizationService.PromptPass(player, "OfflineVault")
+end
+
+-- VIP: +1 Special Coin pro Tag
+local function checkVipBonus(player)
+	local data = Services.DataService.Get(player)
+	if not data or not MonetizationService.HasPass(player, "VIP") then
+		return
+	end
+	local day = math.floor(os.time() / 86400)
+	if (data.lastVipBonus or 0) < day then
+		data.lastVipBonus = day
+		Services.EconomyService.AddSpecialCoins(player, Config.VIP_DAILY_SPECIAL)
+		Services.EconomyService.Notify(player, "msg_vip_daily", Config.VIP_DAILY_SPECIAL)
+	end
 end
 
 function MonetizationService.Init(services)
@@ -158,9 +286,13 @@ function MonetizationService.Start()
 	end
 
 	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
-		if purchased and passId == Config.GamePasses.OfflineVault then
-			vaultCache[player] = true
+		local key = passKeyById(passId)
+		if purchased and key then
+			passCache[player] = passCache[player] or {}
+			passCache[player][key] = true
+			Services.EconomyService.Notify(player, "msg_pass_on", key)
 			Services.EconomyService.MarkDirty(player)
+			checkVipBonus(player)
 		end
 	end)
 
@@ -173,12 +305,50 @@ function MonetizationService.Start()
 	Remotes.Get("BuySpecialCoins").OnServerInvoke = function(player, packIndex)
 		return MonetizationService.PromptSpecialCoins(player, packIndex)
 	end
+	Remotes.Get("BuyCoins").OnServerInvoke = function(player, packIndex)
+		return MonetizationService.PromptCoins(player, packIndex)
+	end
+	Remotes.Get("BuyBoost").OnServerInvoke = function(player)
+		return MonetizationService.PromptBoost(player)
+	end
+	Remotes.Get("BuyUnlock").OnServerInvoke = function(player, itemId)
+		return MonetizationService.PromptUnlock(player, itemId)
+	end
+	Remotes.Get("BuyPass").OnServerInvoke = function(player, key)
+		return MonetizationService.PromptPass(player, key)
+	end
 	Remotes.Get("BuyVault").OnServerInvoke = function(player)
 		return MonetizationService.PromptVault(player)
 	end
 
+	-- VIP-Tagesbonus prüfen, Boost-Ende melden
+	task.spawn(function()
+		local boostWasOn = {}
+		while true do
+			task.wait(30)
+			for _, player in ipairs(Players:GetPlayers()) do
+				checkVipBonus(player)
+				local data = Services.DataService.Get(player)
+				if data then
+					local on = (data.boostUntil or 0) > os.time()
+					if boostWasOn[player] and not on then
+						Services.EconomyService.Notify(player, "msg_boost_off")
+						Services.EconomyService.MarkDirty(player)
+					end
+					boostWasOn[player] = on
+				end
+			end
+			for player in pairs(boostWasOn) do
+				if not player.Parent then
+					boostWasOn[player] = nil
+				end
+			end
+		end
+	end)
+
 	Players.PlayerRemoving:Connect(function(player)
-		vaultCache[player] = nil
+		passCache[player] = nil
+		pendingUnlock[player] = nil
 	end)
 end
 

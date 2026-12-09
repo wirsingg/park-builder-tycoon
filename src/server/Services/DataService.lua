@@ -51,6 +51,9 @@ local function defaultProfile(player)
 		specials = {}, -- [itemId] = true (Baurecht gekauft)
 		specialPlacements = {}, -- [itemId] = Anzahl Platzierungen
 		favorites = {},
+		unlocked = {}, -- [itemId] = true (Level-Sperre mit Robux übersprungen)
+		boostUntil = 0, -- os.time() bis wann 2x Einnahmen
+		lastVipBonus = 0, -- Tag (os.time()//86400) des letzten VIP-Tagesbonus
 		parkName = "",
 		lang = lang,
 		lastOnline = 0,

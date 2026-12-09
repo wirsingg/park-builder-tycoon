@@ -27,7 +27,7 @@ Dieses Repo enthält den kompletten Luau-Code im **Rojo**-Format. Alle Modelle s
 | Baumenü | Übersicht mit großen Kacheln (Wege & Böden, Wasser, Natur & Deko, Essen & Service, Fahrgeschäfte, Abreißen) → Unterkategorien (z. B. Wege · Fliesen & Muster · Brücken) mit „◀ Zurück“ und Pfad-Anzeige |
 | Besuchen | Parks auf dem Server, Favoriten, „Zufälliger Park“. Ist der Besitzer offline, wird eine Besuchskopie geladen; Ticket-Coins von Besuchern bekommt der Besitzer trotzdem |
 | Ticketpreise | Besitzer stellt den Preis pro Fahrgeschäft für echte Besucher ein (0 = gratis, bis 3× Standard) |
-| Robux | Inferno Drop (399 R$), Special-Coins-Pakete (10/30/80), Offline-Tresor (24 Std.) |
+| Robux / Shop | 🛒 Shop mit 3 Reitern: **Park-Coins** (2.500/10.000/30.000/100.000 für 25/79/199/499 R$), **Special Coins** (10/30/80), **Boosts & Pässe**: 2× Einnahmen 30 Min. (59 R$, stapelbar), Gamepasses Doppelte Coins (299), Schnellbau (199, Bauzeiten halbiert), VIP (249, +25 % Einnahmen, +1 💎/Tag), Offline-Tresor (149). Auf jeder Baukarte: fehlen Coins → „🪙 +X für Y R$“, Level zu niedrig → „🔓 Freischalten“ (49 R$ bis Level 30, sonst 149 R$). Inferno Drop (399 R$). Jeder Kauf läuft über den offiziellen Roblox-Kaufdialog mit Preis und Bestätigung |
 | Sprache | Deutsch / Englisch umschaltbar (🌐-Knopf) |
 
 Rennen, gemeinsame Gruppenfahrten und Grundstückserweiterungen sind für Version 2 geplant.
@@ -79,11 +79,11 @@ Das erzeugt `ParkBuilderTycoon.rbxlx`. Diese Datei per Doppelklick in Roblox Stu
 
 1. Spiel veröffentlichen (*File → Publish to Roblox*).
 2. Im **Creator Dashboard** → dein Spiel → *Monetization*:
-   - **Developer Products** anlegen: `Inferno Drop` (399), `10 Special Coins` (49), `30 Special Coins` (129), `80 Special Coins` (299)
-   - **Pass** anlegen: `Offline-Tresor` (z. B. 149)
+   - **Developer Products** anlegen: `Inferno Drop` (399), `10 Special Coins` (49), `30 Special Coins` (129), `80 Special Coins` (299), `2.500 Coins` (25), `10.000 Coins` (79), `30.000 Coins` (199), `100.000 Coins` (499), `2× Boost 30 Min.` (59), `Freischalten klein` (49), `Freischalten groß` (149)
+   - **Passes** anlegen: `Offline-Tresor` (149), `Doppelte Coins` (299), `Schnellbau` (199), `VIP` (249)
 3. Die IDs in `src/shared/Config.lua` bei `Config.Products` und `Config.GamePasses` eintragen.
 
-Die Robux-Preise der Pakete stehen zusätzlich in `Config.SpecialCoinPacks` (nur für die Anzeige – der echte Preis kommt aus dem Dashboard, also beide gleich halten). Was Sofort-Fertigstellen in 💎 kostet, steht in `Config.InstantFinishTiers`.
+Die Robux-Preise der Pakete stehen zusätzlich in `Config.SpecialCoinPacks`, `Config.CoinPacks`, `Config.BOOST_PRODUCT`, `Config.UnlockProducts` und `Config.GamePassInfo` (nur für die Anzeige – der echte Preis kommt aus dem Dashboard, also beide gleich halten). Was Sofort-Fertigstellen in 💎 kostet, steht in `Config.InstantFinishTiers`.
 
 ---
 

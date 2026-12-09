@@ -29,8 +29,20 @@ State.data = {
 	rating = 0,
 	guests = 0,
 	hasVault = false,
+	passes = {},
+	boostUntil = 0,
+	unlocked = {},
 	savingEnabled = true,
 }
+
+-- Item trotz zu niedrigem Park-Level per Robux freigeschaltet?
+function State.LevelOk(itemId, def)
+	return State.data.reputation >= def.rep or (State.data.unlocked or {})[itemId] == true
+end
+
+function State.BoostLeft()
+	return math.max(0, (State.data.boostUntil or 0) - workspace:GetServerTimeNow())
+end
 
 local function apply(newState)
 	if type(newState) ~= "table" then

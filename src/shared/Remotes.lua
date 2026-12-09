@@ -17,6 +17,10 @@ Remotes.Functions = {
 	"BuySpecial", -- (itemId) -> ok
 	"BuyVault", -- () -> ok
 	"BuySpecialCoins", -- (packIndex) -> ok
+	"BuyCoins", -- (packIndex) -> ok
+	"BuyBoost", -- () -> ok
+	"BuyUnlock", -- (itemId) -> ok
+	"BuyPass", -- (passKey) -> ok
 	"Visit", -- (userId) -> ok, message
 	"VisitRandom", -- () -> ok, message
 	"ToggleFavorite", -- (userId) -> isFavorite

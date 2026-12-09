@@ -47,7 +47,7 @@ function BuildService.Place(player, itemId, x, z, rot)
 	if not data or not plot then
 		return false, "msg_not_owner"
 	end
-	if data.reputation < def.rep then
+	if data.reputation < def.rep and not data.unlocked[itemId] then
 		return false, "msg_needs_rep"
 	end
 	local cost = def.cost
@@ -80,7 +80,7 @@ function BuildService.Place(player, itemId, x, z, rot)
 		x = x,
 		z = z,
 		r = rot,
-		finishAt = os.time() + (def.buildTime or 0),
+		finishAt = os.time() + math.floor((def.buildTime or 0) * (Services.MonetizationService.HasPass(player, "FastBuild") and Config.FASTBUILD_FACTOR or 1)),
 		paid = cost,
 	}
 	table.insert(data.items, item)
