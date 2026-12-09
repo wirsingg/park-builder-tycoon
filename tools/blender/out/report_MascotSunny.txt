@@ -1,0 +1,1 @@
+MascotSunny    tris=  4828 meshparts= 17 fbx=  0.4 MB groups=ArmL,ArmR,Head,LegL,LegR,Torso

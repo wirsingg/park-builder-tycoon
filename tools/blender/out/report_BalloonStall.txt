@@ -1,0 +1,2 @@
+BalloonStall   tris= 16208 meshparts= 28 fbx=  1.5 MB groups=Static
+MascotSunny    tris=  4708 meshparts= 17 fbx=  0.4 MB groups=ArmL,ArmR,Head,LegL,LegR,Torso

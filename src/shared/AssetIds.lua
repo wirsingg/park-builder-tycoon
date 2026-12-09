@@ -67,6 +67,12 @@ AssetIds.Models = {
 	Cafe = 0,
 	Restaurant = 0,
 	BowlingAlley = 0,
+
+	-- Neu (dritter Upload)
+	BalloonStall = 0,
+	MascotSunny = 0,
+	MascotBruno = 0,
+	MascotCloudy = 0,
 }
 
 -- Sound-Pakete (Audio-Assets aus tools/sounds/out). Ein Paket enthält viele Sounds hintereinander.

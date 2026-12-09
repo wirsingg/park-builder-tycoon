@@ -1,0 +1,1 @@
+MascotCloudy   tris=  4316 meshparts= 23 fbx=  0.5 MB groups=ArmL,ArmR,Head,LegL,LegR,Torso

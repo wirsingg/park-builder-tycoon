@@ -466,7 +466,7 @@ class ModelBuilder:
             bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0005)
             bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
             # Glatte Schattierung mit harten Kanten ab 35° (organische Formen ganz weich)
-            organic = mat.split("_")[0] in ("leaves", "rock", "lavarock", "soil")
+            organic = mat.split("_")[0] in ("leaves", "rock", "lavarock", "soil") or getattr(self, "all_smooth", False)
             for f in bm.faces:
                 f.smooth = True
             for e in bm.edges:

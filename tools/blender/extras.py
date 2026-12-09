@@ -708,10 +708,178 @@ def preview_bowling(objs):
             ob.matrix_world = RX(math.pi / 2) @ T(-5.5, 1.15, 15.5) @ RX(-math.pi / 2)
 
 
+
+# ---------------------------------------------------------------------------
+# Luftballonstand (2 x 2) – Standard-Kiosk, Ballontraube auf dem Dach
+# ---------------------------------------------------------------------------
+def balloon(mb, pos, color, group="Static", d=1.2, string_to=None):
+    mb.sphere(d, T(pos.x, pos.y, pos.z) @ _scale_y(1.18), m("paint", color), group, seg=16, rings=12)
+    mb.cyl(0.18, 0.2, T(pos.x, pos.y - d * 0.62, pos.z), m("paint", color), group, seg=8, d2=0.05)
+    if string_to is not None:
+        mid = (pos + string_to) * 0.5 + V(0.15, 0, 0.1)
+        mb.tube([pos - V(0, d * 0.7, 0), mid, string_to], 0.025, m("paint", "f3f1ea"), group, seg=4, caps=False)
+
+
+def _scale_y(sy):
+    from mathutils import Matrix
+    return Matrix.Diagonal((1.0, sy, 1.0, 1.0))
+
+
+def build_BalloonStall(mb):
+    from buildings import ROOF_PROP, kiosk
+    kiosk(mb, "e8f4ff", "2f7fd8", "ef7fb4", roof="shingles", roof_color="8a52c8", siding="planksV")
+    S = "Static"
+    x, y, z = ROOF_PROP
+    anchor = V(x, y + 0.3, z)
+    mb.cyl(0.5, 0.5, T(x, y + 0.2, z), m("metal", "brass"), S, seg=10)
+    import random
+    rnd = random.Random(77)
+    cols = ["d8343a", "f5c63c", "2f7fd8", "8fcf4a", "ef7fb4", "8a52c8", "f08a2c", "2fb3a8"]
+    for i in range(11):
+        a = i * 2.4
+        r = 0.4 + (i % 4) * 0.45
+        pos = V(x + math.cos(a) * r, y + 3.2 + (i % 3) * 0.9 + rnd.uniform(0, 0.4), z + math.sin(a) * r)
+        balloon(mb, pos, cols[i % len(cols)], S, d=1.3, string_to=anchor)
+    # Seitliche Ballon-Bündel an den Pfosten
+    for sx in (-1, 1):
+        base = V(sx * 3.15, 4.6, 2.0)
+        for k in range(3):
+            pos = base + V(sx * 0.3 + (k - 1) * 0.35, 1.6 + k * 0.5, (k - 1) * 0.3)
+            balloon(mb, pos, cols[(k + (sx > 0) * 3) % len(cols)], S, d=0.9, string_to=base)
+    # Theke: Heliumflasche + Ballons im Eimer
+    mb.cyl(0.7, 2.2, T(-2.1, 4.4, -2.4), m("metal", "9aa1a8"), S, seg=12)
+    mb.sphere(0.7, T(-2.1, 5.5, -2.4), m("metal", "9aa1a8"), S, seg=10, rings=6)
+    mb.cyl(0.25, 0.4, T(-2.1, 5.95, -2.4), m("metal", "chrome"), S, seg=8)
+    mb.cyl(0.9, 0.6, T(2.0, 3.6, 1.4), m("metal", "steel"), S, seg=12, d2=1.1)
+    for k, c in enumerate(cols[:4]):
+        balloon(mb, V(1.7 + (k % 2) * 0.6, 4.9 + (k // 2) * 0.6, 1.25 + (k % 2) * 0.3), c, S, d=0.7, string_to=V(2.0, 3.8, 1.4))
+
+
+# ---------------------------------------------------------------------------
+# Maskottchen (eigene Figuren). Gruppen Torso/Head/ArmL/ArmR/LegL/LegR, Füße auf y=0, Blick -Z.
+# Gelenke: Hüfte y 2.2 (x ±0.8), Schultern y 4.6 (x ±1.6), Hals y 5.4.
+# ---------------------------------------------------------------------------
+def _eyes(mb, g, y, z, dx=0.42, d=0.55, look=0.0):
+    for sx in (-1, 1):
+        mb.sphere(d, T(sx * dx, y, z), m("paint", "ffffff"), g, seg=12, rings=8, squash=1.15)
+        mb.sphere(d * 0.55, T(sx * dx + look, y - 0.03, z - d * 0.36), m("paint", "1d1d24"), g, seg=10, rings=6)
+        mb.sphere(d * 0.18, T(sx * dx + 0.08, y + 0.1, z - d * 0.55), m("paint", "ffffff"), g, seg=6, rings=4)
+
+
+def _limbs(mb, color, hand_color, shoe_color, kind="paint", arm_len=1.9, leg_len=2.0, mitten=True):
+    for sx, g in ((-1, "ArmL"), (1, "ArmR")):
+        sh = V(sx * 1.6, 4.6, 0)
+        hand = sh + V(sx * 0.55, -arm_len, -0.1)
+        mb.tube([sh, sh + V(sx * 0.3, -arm_len * 0.5, 0), hand], 0.36, m(kind, color), g, seg=16)
+        mb.sphere(0.85 if mitten else 0.7, T(hand.x, hand.y - 0.2, hand.z), m("paint", hand_color), g, seg=12, rings=8)
+    for sx, g in ((-1, "LegL"), (1, "LegR")):
+        hip = V(sx * 0.8, 2.2, 0)
+        foot = V(sx * 0.85, 0.45, 0)
+        mb.tube([hip, foot], 0.42, m(kind, color), g, seg=16)
+        mb.sphere(1.25, T(sx * 0.9, 0.42, -0.3) @ _scale_y(0.55), m("rubber", shoe_color), g, seg=14, rings=8)
+
+
+def build_MascotSunny(mb):
+    mb.all_smooth = True
+    """Sunny: rundes Sonnen-Küken mit Strahlen-Kamm und Parkmütze."""
+    _limbs(mb, "f5c63c", "ffd95a", "f08a2c", kind="fabric")
+    g = "Torso"
+    mb.sphere(3.6, T(0, 3.6, 0) @ _scale_y(0.95), m("fabric", "f5c63c"), g, seg=24, rings=16)
+    mb.sphere(2.4, T(0, 3.3, -0.75) @ _scale_y(1.05), m("fabric", "fff1a8"), g, seg=20, rings=12)
+    for sx in (-1, 1):  # kleine Flügel-Stummel
+        mb.sphere(1.1, T(sx * 1.85, 4.0, 0.3) @ RZ(sx * 0.5) @ _scale_y(1.5), m("fabric", "f0b52a"), g, seg=12, rings=8)
+    h = "Head"
+    mb.sphere(3.0, T(0, 6.7, 0), m("fabric", "f5c63c"), h, seg=24, rings=16)
+    _eyes(mb, h, 6.9, -1.25, dx=0.55, d=0.75)
+    mb.cyl(0.9, 0.5, T(0, 6.3, -1.45) @ RX(math.pi / 2), m("paint", "f08a2c"), h, seg=12, d2=0.1)
+    for sx in (-1, 1):
+        mb.sphere(0.5, T(sx * 0.95, 6.25, -1.25) @ _scale_y(0.6), m("paint", "ff9aa8"), h, seg=8, rings=6)
+    for i in range(7):  # Sonnenstrahlen-Kamm
+        a = math.radians(-60 + i * 20)
+        mb.cyl(0.55, 1.2, T(math.sin(a) * 1.4, 8.1 + math.cos(a) * 0.3, 0.2) @ RZ(-a), m("paint", "f08a2c"), h, seg=8, d2=0.12)
+    mb.cyl(2.2, 0.35, T(0, 8.05, 0.1), m("fabric", "d8343a"), h, seg=20)
+    mb.box((1.4, 0.12, 0.9), T(0, 7.95, -1.0) @ RX(-0.25), m("fabric", "d8343a"), h, bevel=0.05)
+
+
+def build_MascotBruno(mb):
+    mb.all_smooth = True
+    """Bruno: freundlicher Bär mit Fliege und Latzhose."""
+    _limbs(mb, "8a5a36", "c9925e", "232428", kind="fabric")
+    g = "Torso"
+    mb.sphere(3.4, T(0, 3.7, 0) @ _scale_y(1.0), m("fabric", "8a5a36"), g, seg=24, rings=16)
+    mb.sphere(2.2, T(0, 3.4, -0.85), m("fabric", "d9b07a"), g, seg=20, rings=12)
+    mb.box((3.0, 1.8, 3.0), T(0, 2.6, 0), m("fabric", "2f7fd8"), g, bevel=0.6, segments=3)
+    for sx in (-1, 1):
+        mb.box((0.35, 2.0, 0.15), T(sx * 0.7, 4.0, -1.55) @ RX(0.1), m("fabric", "2f7fd8"), g, bevel=0.05)
+        mb.sphere(0.3, T(sx * 0.7, 3.2, -1.65), m("metal", "gold"), g, seg=8, rings=6)
+    # Fliege
+    for sx in (-1, 1):
+        mb.prism([(0, 0), (sx * 0.8, 0.45), (sx * 0.8, -0.45)], 0.25, T(0, 5.15, -1.2) @ RX(math.pi / 2), m("fabric", "d8343a"), g)
+    mb.sphere(0.4, T(0, 5.15, -1.3), m("fabric", "9e1f27"), g, seg=8, rings=6)
+    h = "Head"
+    mb.sphere(2.8, T(0, 6.6, 0), m("fabric", "8a5a36"), h, seg=24, rings=16)
+    for sx in (-1, 1):
+        mb.sphere(1.0, T(sx * 1.15, 7.85, 0.1), m("fabric", "8a5a36"), h, seg=12, rings=8)
+        mb.sphere(0.6, T(sx * 1.15, 7.85, -0.2), m("fabric", "d9b07a"), h, seg=10, rings=6)
+    mb.sphere(1.4, T(0, 6.15, -1.05) @ _scale_y(0.8), m("fabric", "d9b07a"), h, seg=14, rings=10)
+    mb.sphere(0.5, T(0, 6.45, -1.7) @ _scale_y(0.75), m("rubber", "232428"), h, seg=10, rings=6)
+    mb.torus(0.32, 0.06, T(0, 5.95, -1.62) @ RX(math.pi / 2) , m("paint", "4a2a1a"), h, seg=12, segr=4, arc=math.pi)
+    _eyes(mb, h, 7.0, -1.15, dx=0.55, d=0.55)
+
+
+def build_MascotCloudy(mb):
+    mb.all_smooth = True
+    """Cloudy: rosa Zuckerwatte-Wölkchen mit Waffelhörnchen-Füßen und Regenbogen-Schal."""
+    _limbs(mb, "f7b6d2", "ffd6e8", "c8873a", kind="fabric", mitten=False)
+    g = "Torso"
+    puffs = [(0, 3.6, 0, 3.0), (-1.1, 4.0, 0.2, 1.8), (1.1, 4.0, 0.2, 1.8), (0, 2.6, 0.1, 2.2), (-0.8, 3.0, -0.6, 1.6), (0.8, 3.0, -0.6, 1.6)]
+    for i, (px, py, pz, d) in enumerate(puffs):
+        mb.blob(d, T(px, py, pz), m("fabric", "f7b6d2" if i % 2 == 0 else "f9c6de"), g, subdiv=2, noise=0.08, seed=900 + i)
+    for i, c in enumerate(("d8343a", "f5c63c", "8fcf4a", "2f7fd8")):
+        mb.torus(1.25, 0.13, T(0, 4.85 + i * 0.0, 0) @ RX(0.1) @ _scale_y(1) @ T(0, i * 0.14 - 0.2, 0), m("fabric", c), g, seg=24, segr=6)
+    mb.box((0.5, 1.4, 0.15), T(0.9, 4.0, -1.25) @ RZ(0.2), m("fabric", "2f7fd8"), g, bevel=0.05)
+    h = "Head"
+    for i, (px, py, pz, d) in enumerate([(0, 6.6, 0, 2.9), (-1.2, 7.3, 0.2, 1.6), (1.2, 7.3, 0.2, 1.6), (0, 7.9, 0.2, 1.8), (-0.6, 8.2, 0.5, 1.2)]):
+        mb.blob(d, T(px, py, pz), m("fabric", "f7b6d2" if i % 2 == 0 else "f9c6de"), h, subdiv=2, noise=0.08, seed=920 + i)
+    _eyes(mb, h, 6.8, -1.2, dx=0.5, d=0.65)
+    mb.torus(0.35, 0.07, T(0, 6.2, -1.32) @ RX(math.pi / 2), m("paint", "9e1f27"), h, seg=12, segr=4, arc=math.pi)
+    for sx in (-1, 1):
+        mb.sphere(0.45, T(sx * 0.95, 6.3, -1.2) @ _scale_y(0.6), m("paint", "ff7f9a"), h, seg=8, rings=6)
+    # Streusel
+    import random
+    rnd = random.Random(5)
+    for k in range(14):
+        a = rnd.uniform(0, 2 * math.pi)
+        yy = rnd.uniform(7.2, 8.6)
+        mb.cyl(0.08, 0.3, T(math.cos(a) * 1.05, yy, math.sin(a) * 1.05 + 0.2) @ RZ(rnd.uniform(0, 3)), m("paint", ["f5c63c", "2f7fd8", "8fcf4a", "ffffff"][k % 4]), h, seg=5, bevel=0)
+
+
+# ---------------------------------------------------------------------------
+# Hand-Items: Griff (Handle) bei y = 0
+# ---------------------------------------------------------------------------
+def build_ItemBalloon(mb):
+    g = "Static"
+    mb.cyl(0.3, 0.25, T(0, 0, 0), m("rubber", "f3f1ea"), g, seg=8)
+    mb.tube([V(0, 0.1, 0), V(0.15, 1.6, 0.05), V(-0.1, 3.0, 0), V(0, 3.5, 0)], 0.03, m("paint", "f3f1ea"), g, seg=4, caps=False)
+    mb.sphere(1.8, T(0, 4.6, 0) @ _scale_y(1.2), m("paint", "d8343a"), g, seg=18, rings=12)
+    mb.cyl(0.22, 0.25, T(0, 3.5, 0), m("paint", "d8343a"), g, seg=8, d2=0.08)
+    mb.sphere(0.4, T(-0.45, 5.2, -0.6), m("paint", "ff8a8a"), g, seg=8, rings=6)
+
+
+def build_ItemCottonCandy(mb):
+    g = "Static"
+    mb.cyl(0.18, 2.4, T(0, 0.6, 0), m("wood", "e8d2a8"), g, seg=8)
+    for i, (px, py, pz, d) in enumerate([(0, 2.4, 0, 1.8), (-0.4, 2.8, 0.2, 1.2), (0.4, 2.9, -0.1, 1.3), (0, 3.2, 0, 1.1)]):
+        mb.blob(d, T(px, py, pz), m("fabric", "f7b6d2" if i % 2 == 0 else "c8a6f0"), g, subdiv=2, noise=0.15, seed=960 + i)
+
 EXTRAS = {
     "GiantSlide": (build_GiantSlide, {"yaw": 35, "pitch": 22}),
     "JanitorHut": (build_JanitorHut, {"yaw": 30, "pitch": 20}),
     "Cafe": (build_Cafe, {"yaw": 30, "pitch": 18}),
+    "BalloonStall": (build_BalloonStall, {"yaw": 30, "pitch": 16}),
+    "MascotSunny": (build_MascotSunny, {"yaw": 205, "pitch": 10, "dist": 1.35}),
+    "MascotBruno": (build_MascotBruno, {"yaw": 205, "pitch": 10, "dist": 1.35}),
+    "MascotCloudy": (build_MascotCloudy, {"yaw": 205, "pitch": 10, "dist": 1.35}),
     "WaterSlide": (build_WaterSlide, {"yaw": 35, "pitch": 22}),
     "LogFlume": (build_LogFlume, {"yaw": 30, "pitch": 32}),
     "Restaurant": (build_Restaurant, {"yaw": 25, "pitch": 28, "cutaway": 6.2}),

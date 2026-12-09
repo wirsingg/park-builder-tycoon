@@ -95,6 +95,19 @@ def upload(path, asset_type, name, key, creator, content_type):
     return int(asset_id)
 
 
+DEFAULT_USER_ID = "8995861677"  # Roblox-Konto, unter dem die ersten Modelle hochgeladen wurden
+
+
+def clean_key(key):
+    """Leerzeichen/Zeilenumbrüche entfernen; doppelt eingefügten Schlüssel auf einen kürzen."""
+    key = "".join((key or "").split())
+    n = len(key)
+    for size in range(1, n // 2 + 1):
+        if n % size == 0 and key[:size] * (n // size) == key:
+            return key[:size]
+    return key
+
+
 def introspect_user(key):
     """Fragt Roblox, zu welchem Konto der Schlüssel gehört (klappt nicht immer, dann wird gefragt)."""
     try:
@@ -129,11 +142,15 @@ def main():
     ap.add_argument("--force", action="store_true", help="auch bereits hochgeladene Dateien neu hochladen")
     ap.add_argument("--no-build", action="store_true", help="danach KEINE neue .rbxlx bauen")
     args = ap.parse_args()
-    if not args.key:
+    if args.key:
+        args.key = clean_key(args.key)
+    tries = 0
+    while not args.key and tries < 3:
         import getpass
-        print("Füge deinen Roblox-API-Schlüssel ein (Strg+V oder Rechtsklick) und drück Enter.")
+        tries += 1
+        print("Füge deinen Roblox-API-Schlüssel ein (Strg+V ODER Rechtsklick, nur EINMAL) und drück Enter.")
         print("(Der Schlüssel wird aus Sicherheitsgründen NICHT angezeigt, das ist normal.)")
-        args.key = getpass.getpass("> ").strip()
+        args.key = clean_key(getpass.getpass("> "))
         if args.key:
             print("Schlüssel erhalten (%d Zeichen)." % len(args.key))
     if not args.key:
@@ -142,12 +159,15 @@ def main():
         args.user = introspect_user(args.key)
         if args.user:
             print("Dein Roblox-Konto wurde erkannt (Benutzer-ID %s)." % args.user)
-    if not args.user and not args.group:
-        print("Gib deine Roblox-Benutzer-ID ein (die Zahl in der Adresse deines Profils,")
-        print("z. B. roblox.com/users/123456789/profile -> 123456789):")
-        args.user = input("> ").strip()
-    if not args.user and not args.group:
-        sys.exit("Keine Benutzer-ID eingegeben.")
+    while not args.user and not args.group:
+        print("Gib deine Roblox-Benutzer-ID ein (NUR die Zahl aus deiner Profiladresse,")
+        print("z. B. roblox.com/users/123456789/profile -> 123456789).")
+        print("Einfach Enter drücken = %s" % DEFAULT_USER_ID)
+        entered = input("> ").strip() or DEFAULT_USER_ID
+        if entered.isdigit() and 3 <= len(entered) <= 14:
+            args.user = entered
+        else:
+            print("  Das ist keine Benutzer-ID (nur Ziffern erlaubt, NICHT den Schlüssel einfügen). Nochmal:")
     creator = {"groupId": str(args.group)} if args.group else {"userId": str(args.user)}
 
     state = {}
@@ -177,6 +197,7 @@ def main():
             jobs.append(("sounds", sheet, os.path.join(SOUND_DIR, sheet + ".ogg"), "Audio", "audio/ogg"))
 
     errors = 0
+    uploaded_now = 0
     first_error = None
     for kind, name, path, asset_type, ctype in jobs:
         if not os.path.exists(path):
@@ -193,8 +214,12 @@ def main():
             print(" FEHLER:", e)
             errors += 1
             first_error = first_error or str(e)
+            if errors >= 2 and uploaded_now == 0:
+                print("  -> Abbruch: schon die ersten Uploads schlagen fehl, siehe Hinweis unten.")
+                break
             continue
         state[kind][name] = asset_id
+        uploaded_now += 1
         print(" ok ->", asset_id)
         with open(STATE_FILE, "w", encoding="utf-8") as f:
             json.dump(state, f, indent=2)
@@ -223,6 +248,9 @@ def main():
             elif "403" in first_error:
                 print("  -> Dem Schlüssel fehlt 'Assets' mit Read + Write, oder bei den IP-Adressen")
                 print("     steht nicht 0.0.0.0/0. Beides im Creator Dashboard prüfen.")
+            elif "502" in first_error or "400" in first_error:
+                print("  -> Meist ist die Benutzer-ID falsch (z. B. der Schlüssel statt der Zahl eingegeben)")
+                print("     oder der Schlüssel wurde doppelt eingefügt. Nochmal starten, bei der ID einfach Enter.")
             elif "400" in first_error:
                 print("  -> Benutzer-ID falsch? Es muss die Zahl aus deiner Profiladresse sein.")
         print("  Bitte einen Screenshot von diesem Fenster an Claude schicken.")

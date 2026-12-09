@@ -1,0 +1,1 @@
+MascotBruno    tris=  5212 meshparts= 20 fbx=  0.4 MB groups=ArmL,ArmR,Head,LegL,LegR,Torso
