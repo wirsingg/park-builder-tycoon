@@ -115,8 +115,8 @@ end
 
 -- Autos (Front -Z). Maße: Spielfigur ~5 Studs groß, Auto ~4,5 m -> ~13 Studs lang
 local CARS = {
-	CarHatch = { w = 6, h = 4.6, l = 12.5, color = rgb(235, 70, 70) },
-	CarSedan = { w = 6.2, h = 4.4, l = 14, color = rgb(70, 130, 230) },
+	CarHatch = { w = 6, h = 4.9, l = 12.5, color = rgb(235, 70, 70) },
+	CarSedan = { w = 6.2, h = 4.9, l = 14, color = rgb(70, 130, 230) },
 	CarVan = { w = 6.6, h = 6.2, l = 14, color = rgb(250, 205, 70) },
 	CarSUV = { w = 6.6, h = 5.4, l = 13.5, color = rgb(245, 245, 245) },
 }
@@ -141,6 +141,28 @@ for id, spec in pairs(CARS) do
 				})
 			end
 		end
+		-- Sitze (unsichtbar; Einsteigen per ProximityPrompt, siehe CarService)
+		local seatSize = Vector3.new(2, 0.4, 2)
+		local drive = part(m, {
+			Class = "VehicleSeat",
+			Name = "DriveSeat",
+			Size = seatSize,
+			CFrame = CFrame.new(-1.3, 1.1, -0.05 * spec.l),
+			Transparency = 1,
+			CanCollide = false,
+		})
+		drive.MaxSpeed = 0
+		drive.Torque = 0
+		drive.HeadsUpDisplay = false
+		for _, pos in ipairs({
+			Vector3.new(1.3, 1.1, -0.05 * spec.l),
+			Vector3.new(-1.3, 1.1, 0.25 * spec.l),
+			Vector3.new(1.3, 1.1, 0.25 * spec.l),
+		}) do
+			part(m, { Class = "Seat", Name = "PassengerSeat", Size = seatSize, CFrame = CFrame.new(pos), Transparency = 1, CanCollide = false })
+		end
+		m:SetAttribute("CarWidth", spec.w)
+		m:SetAttribute("CarLength", spec.l)
 		return m
 	end
 end

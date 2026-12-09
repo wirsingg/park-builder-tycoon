@@ -369,8 +369,8 @@ end
 
 local renderInfo -- unten
 
-local function claim(index)
-	local result = Remotes.Get("ClaimPlot"):InvokeServer(index)
+local function claim(index, keep)
+	local result = Remotes.Get("ClaimPlot"):InvokeServer(index, keep ~= false)
 	if type(result) ~= "table" then
 		return
 	end
@@ -391,8 +391,8 @@ local function claim(index)
 	end
 end
 
-local function buy(index, tier, method)
-	local result = Remotes.Get("BuyPlotTier"):InvokeServer(tier, method, index)
+local function buy(index, tier, method, keep)
+	local result = Remotes.Get("BuyPlotTier"):InvokeServer(tier, method, index, keep ~= false)
 	if type(result) == "table" and not result.ok and result.message then
 		UI.Toast(State.T(result.message), UI.Colors.red)
 	elseif type(result) == "table" and result.ok and method == "coins" then
@@ -401,8 +401,127 @@ local function buy(index, tier, method)
 	end
 end
 
+-- Hilfen für einfache Ansichten im Info-Rahmen (Frage, Liste)
+local function simpleView(frame)
+	frame:ClearAllChildren()
+	UI.Create("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center, Parent = frame })
+	local order = 0
+	local view = {}
+	function view.text(t, height, color, size)
+		order = order + 1
+		local l = UI.Label({ Text = t, Size = UDim2.new(1, -10, 0, height), TextColor3 = color or UI.Colors.text, LayoutOrder = order, Parent = frame, MaxTextSize = size or 22 })
+		l.TextWrapped = true
+		return l
+	end
+	function view.btn(t, color, fn, textColor, height)
+		order = order + 1
+		return UI.Button({ Parent = frame, Text = t, Size = UDim2.new(1, -10, 0, height or 50), Color = color, TextColor = textColor, LayoutOrder = order, MaxTextSize = 22 }, fn)
+	end
+	function view.row(height)
+		order = order + 1
+		return UI.Create("Frame", { Size = UDim2.new(1, -10, 0, height), BackgroundTransparency = 1, LayoutOrder = order, Parent = frame })
+	end
+	return view
+end
+
+local function savedParks()
+	return type(State.data.savedParks) == "table" and State.data.savedParks or {}
+end
+
+-- Vor Umzug/Kauf fragen: Park mitnehmen? (Ja = mitnehmen, Nein = Park speichern und neu anfangen)
+local function askKeep(frame, onAnswer, onBack)
+	local v = simpleView(frame)
+	v.text("🚚 " .. State.T("land_ask_title"), 34, UI.Colors.purple, 26)
+	v.text(State.T("land_ask_text"), 70, UI.Colors.text, 19)
+	v.btn("✅ " .. State.T("land_ask_yes"), UI.Colors.green, function()
+		onAnswer(true)
+	end, nil, 56)
+	v.text(State.T("land_ask_yes_info"), 40, UI.Colors.muted, 16)
+	if #savedParks() >= Config.MAX_SAVED_PARKS then
+		v.text("💾 " .. State.T("land_saved_full", Config.MAX_SAVED_PARKS), 58, UI.Colors.red, 16)
+	else
+		v.btn("🆕 " .. State.T("land_ask_no"), UI.Colors.orange, function()
+			onAnswer(false)
+		end, nil, 56)
+		v.text(State.T("land_ask_no_info"), 58, UI.Colors.muted, 16)
+	end
+	v.btn("⬅ " .. State.T("land_back"), UI.Colors.grey, onBack, UI.Colors.text)
+end
+
+local function dateText(t)
+	if type(t) ~= "number" or t <= 0 then
+		return ""
+	end
+	return os.date("%d.%m.%Y", t)
+end
+
+local showSaved -- unten
+
+-- Liste der gespeicherten Parks (laden / löschen)
+showSaved = function(frame, onBack)
+	local v = simpleView(frame)
+	v.text("💾 " .. State.T("land_saved_title"), 34, UI.Colors.purple, 26)
+	local list = savedParks()
+	if #list == 0 then
+		v.text(State.T("land_saved_empty"), 60, UI.Colors.muted, 18)
+	end
+	if myPlotIndex() == 0 and #list > 0 then
+		v.text(State.T("land_saved_need_plot"), 50, UI.Colors.muted, 16)
+	end
+	for _, entry in ipairs(list) do
+		local tierInfo = Config.PlotTiers[entry.tier] or Config.PlotTiers.S
+		local name = (entry.name ~= nil and entry.name ~= "") and entry.name or State.T("land_saved_unnamed")
+		v.text(("%s %s"):format(tierInfo.icon, name), 30, UI.Colors.text, 22)
+		v.text(State.T("land_saved_info", tierName(entry.tier), entry.count, dateText(entry.savedAt)), 26, UI.Colors.muted, 16)
+		local row = v.row(50)
+		local load = UI.Button({ Parent = row, Text = "📥 " .. State.T("land_saved_load"), Size = UDim2.new(0.68, -4, 1, 0), Color = UI.Colors.green, MaxTextSize = 20 }, function()
+			if myPlotIndex() == 0 then
+				UI.Toast(State.T("msg_choose_plot"), UI.Colors.red)
+				return
+			end
+			local result = Remotes.Get("SavedPark"):InvokeServer("load", entry.id, false)
+			if type(result) ~= "table" then
+				return
+			end
+			if result.ok then
+				onBack()
+			elseif result.missing then
+				-- Nicht alles passt: nachfragen
+				local c = simpleView(frame)
+				c.text("📦 " .. State.T("land_saved_space_title"), 34, UI.Colors.orange, 24)
+				c.text(State.T("land_saved_space", result.missing, result.total), 90, UI.Colors.text, 18)
+				c.btn(State.T("land_saved_force"), UI.Colors.orange, function()
+					Remotes.Get("SavedPark"):InvokeServer("load", entry.id, true)
+					onBack()
+				end)
+				c.btn("⬅ " .. State.T("land_back"), UI.Colors.grey, function()
+					showSaved(frame, onBack)
+				end, UI.Colors.text)
+			elseif result.message then
+				UI.Toast(State.T(result.message), UI.Colors.red)
+			end
+		end)
+		load.LayoutOrder = 1
+		UI.Button({ Parent = row, Text = "🗑️", Size = UDim2.new(0.32, -4, 1, 0), Position = UDim2.new(0.68, 4, 0, 0), Color = UI.Colors.red, MaxTextSize = 22 }, function()
+			local c = simpleView(frame)
+			c.text("🗑️ " .. State.T("land_saved_delete_title"), 34, UI.Colors.red, 24)
+			c.text(State.T("land_saved_delete_text", name), 70, UI.Colors.text, 18)
+			c.btn(State.T("land_saved_delete_yes"), UI.Colors.red, function()
+				Remotes.Get("SavedPark"):InvokeServer("delete", entry.id)
+				task.wait(0.3)
+				showSaved(frame, onBack)
+			end)
+			c.btn("⬅ " .. State.T("land_back"), UI.Colors.grey, function()
+				showSaved(frame, onBack)
+			end, UI.Colors.text)
+		end)
+	end
+	v.btn("⬅ " .. State.T("land_back"), UI.Colors.grey, onBack, UI.Colors.text)
+end
+
 -- Knöpfe/Text zu einem Grundstück in einen Rahmen (Karte und Tour benutzen das)
-local function fillPlotInfo(frame, index, extraButtons)
+local fillPlotInfo
+fillPlotInfo = function(frame, index, extraButtons)
 	frame:ClearAllChildren()
 	local p = layoutOf(index)
 	if not p then
@@ -426,13 +545,29 @@ local function fillPlotInfo(frame, index, extraButtons)
 	end
 	text(("%s %d · %s"):format(Config.PlotTiers[p.tier].icon, index, tierName(p.tier)), 34, UI.Colors.purple, 26)
 	text(tierDesc(p.tier), 26, UI.Colors.muted, 20)
+	-- Sitzt man gerade am Steuer: mit dem Auto hinfahren
+	local car = Controllers and Controllers.Car
+	if car and car.IsDriving() then
+		btn("🚗 " .. State.T("car_drive_here"), UI.Colors.blue, function()
+			LandController.CloseMap()
+			car.DriveTo(index)
+		end)
+	end
 	local mine = myPlotIndex()
+	local function back()
+		fillPlotInfo(frame, index, extraButtons)
+	end
 	if index == mine then
 		text("⭐ " .. State.T("land_yours"), 30, UI.Colors.blue)
 		btn(State.T("land_go"), UI.Colors.green, function()
 			LandController.CloseMap()
 			goTo(index)
 		end)
+		if #savedParks() > 0 then
+			btn("💾 " .. State.T("land_saved_button", #savedParks()), UI.Colors.blue, function()
+				showSaved(frame, back)
+			end)
+		end
 	elseif st.owner ~= 0 then
 		text(State.T("land_owner", st.name), 30)
 		if st.park ~= "" then
@@ -458,17 +593,29 @@ local function fillPlotInfo(frame, index, extraButtons)
 				end
 				text(info, 54, UI.Colors.text, 17)
 				btn(State.T("land_move"), UI.Colors.pink, function()
-					claim(index)
+					askKeep(frame, function(keep)
+						claim(index, keep)
+					end, back)
 				end)
 			end
 		else
 			local tierInfo = Config.PlotTiers[p.tier]
 			text(State.T("land_need_buy"), 46, UI.Colors.text, 18)
+			-- Hat der Spieler schon einen Park, kommt vor dem Kauf die Frage "Park mitnehmen?"
+			local function purchase(method)
+				if mine == 0 then
+					buy(index, p.tier, method, true)
+				else
+					askKeep(frame, function(keep)
+						buy(index, p.tier, method, keep)
+					end, back)
+				end
+			end
 			btn(State.T("land_buy_coins", State.Num(tierInfo.coins)), UI.Colors.orange, function()
-				buy(index, p.tier, "coins")
+				purchase("coins")
 			end)
 			btn("⚡ " .. State.T("land_buy_robux", tierInfo.robux), UI.Colors.green, function()
-				buy(index, p.tier, "robux")
+				purchase("robux")
 			end)
 		end
 		btn(State.T("land_look"), UI.Colors.blue, function()
@@ -509,6 +656,12 @@ renderInfo = function()
 			local row = UI.Create("Frame", { Size = UDim2.new(1, -10, 0, 26), BackgroundTransparency = 1, LayoutOrder = 1 + i, Parent = infoFrame })
 			UI.Create("Frame", { Size = UDim2.fromOffset(22, 22), Position = UDim2.fromOffset(4, 2), BackgroundColor3 = entry[1], Parent = row }, { UI.Corner(6) })
 			UI.Label({ Text = entry[2], Size = UDim2.new(1, -36, 1, 0), Position = UDim2.fromOffset(34, 0), TextXAlignment = Enum.TextXAlignment.Left, Parent = row, MaxTextSize = 18 })
+		end
+		if #savedParks() > 0 then
+			local b = UI.Button({ Parent = infoFrame, Text = "💾 " .. State.T("land_saved_button", #savedParks()), Size = UDim2.new(1, -10, 0, 50), Color = UI.Colors.blue, LayoutOrder = 20, MaxTextSize = 20 }, function()
+				showSaved(infoFrame, renderInfo)
+			end)
+			b.LayoutOrder = 20
 		end
 	end
 	refreshMapColors(mapDrawn, selected)
