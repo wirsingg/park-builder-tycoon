@@ -1,0 +1,1 @@
+Cafe           tris= 10912 meshparts= 35 fbx=  1.5 MB groups=Static

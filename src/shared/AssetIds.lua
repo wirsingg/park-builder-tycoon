@@ -58,6 +58,15 @@ AssetIds.Models = {
 	PathRainbow = 109775283729643,
 	PathStar = 129620798573057,
 	PathCandy = 133422609346182,
+
+	-- Neu (zweiter Upload)
+	JanitorHut = 0,
+	GiantSlide = 0,
+	WaterSlide = 0,
+	LogFlume = 0,
+	Cafe = 0,
+	Restaurant = 0,
+	BowlingAlley = 0,
 }
 
 -- Sound-Pakete (Audio-Assets aus tools/sounds/out). Ein Paket enthält viele Sounds hintereinander.
@@ -65,6 +74,7 @@ AssetIds.SoundSheets = {
 	Sfx = 110578122355245, -- kurze Effekte (Klicks, Münzen, Bauen, Essen, Türen, Schreie ...)
 	Loops = 116923333607507, -- Dauergeräusche (Fahrgeschäfte, Wasser, Vögel, Menschenmenge)
 	Music = 109541245386483, -- Parkmusik und Fahrgeschäft-Melodien
+	Ambient = 0, -- ruhige Hintergrundmusik
 }
 
 return AssetIds

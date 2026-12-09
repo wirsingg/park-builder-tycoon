@@ -28,6 +28,10 @@ local MARKER_SPAN = 10 -- Abstand der Achsen-Marker in Blender (Studs)
 local KEEP_VISIBLE = {
 	Door = true,
 	Door2 = true,
+	-- Bowling: Kugeln, Pins und Anzeigetafel bewegt bzw. beschreibt das Spiel direkt
+	BowlingBall = true,
+	BowlingPin = true,
+	ScoreBoard = true,
 }
 
 -- Ersatz-Material, falls der Import keine Texturen mitgebracht hat

@@ -335,6 +335,67 @@ class ModelBuilder:
         bpy.data.meshes.remove(tmp)
         bm.free()
 
+    def sweep(self, points, profile, mat, group="Static", up=(0, 1, 0), closed_profile=True, caps=True, m=None):
+        """Zieht ein 2D-Profil [(seitlich, hoch), ...] entlang einer Punktliste (z. B. Rutschen-Rinne).
+        Der Rahmen bleibt aufrecht (Seite = Tangente x Hoch), also ohne Verdrehung wie bei Bahnen."""
+        pts = [Vector(p) for p in points]
+        if m is not None:
+            pts = [m @ p for p in pts]
+        n = len(pts)
+        if n < 2:
+            return
+        upv = Vector(up)
+        bm = bmesh.new()
+        rings = []
+        acc = 0.0
+        for i in range(n):
+            t = pts[min(i + 1, n - 1)] - pts[max(i - 1, 0)]
+            t = t.normalized() if t.length > 1e-9 else Vector((0, 0, 1))
+            side = t.cross(upv)
+            if side.length < 1e-6:
+                side = Vector((1, 0, 0))
+            side.normalize()
+            nrm = side.cross(t).normalized()
+            if i > 0:
+                acc += (pts[i] - pts[i - 1]).length
+            ring = []
+            for (px, py) in profile:
+                ring.append(bm.verts.new(pts[i] + side * px + nrm * py))
+            rings.append((ring, acc))
+        uvl = bm.loops.layers.uv.new("UVMap")
+        tile = TILE.get(mat.split("_")[0], 4)
+        # Profil-Bogenlänge für V
+        plen = [0.0]
+        for j in range(1, len(profile)):
+            plen.append(plen[-1] + math.dist(profile[j], profile[j - 1]))
+        k = len(profile)
+        segs = k if closed_profile else k - 1
+        if closed_profile:
+            plen.append(plen[-1] + math.dist(profile[0], profile[-1]))
+        for i in range(n - 1):
+            ra, ua = rings[i]
+            rb, ub = rings[i + 1]
+            for j in range(segs):
+                j2 = (j + 1) % k
+                f = bm.faces.new([ra[j], ra[j2], rb[j2], rb[j]])
+                vv = [plen[j], plen[j + 1], plen[j + 1], plen[j]]
+                uu = [ua, ua, ub, ub]
+                for loop, u, v in zip(f.loops, uu, vv):
+                    loop[uvl].uv = (u / tile, v / tile)
+        if caps and closed_profile:
+            for ring, _ in (rings[0], rings[-1]):
+                try:
+                    bm.faces.new(ring)
+                except ValueError:
+                    pass
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        dst = self._bm(group, mat)
+        tmp = bpy.data.meshes.new("tmp")
+        bm.to_mesh(tmp)
+        dst.from_mesh(tmp)
+        bpy.data.meshes.remove(tmp)
+        bm.free()
+
     def beam(self, a, b, w, h, mat, group="Static", up=(0, 1, 0), bevel=0.04):
         a, b = Vector(a), Vector(b)
         L = (b - a).length

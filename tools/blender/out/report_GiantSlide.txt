@@ -1,0 +1,2 @@
+GiantSlide     tris= 43548 meshparts= 46 fbx=  2.2 MB groups=Mat1,Mat2,Mat3,Mat4,Mat5,Static
+JanitorHut     tris=  3560 meshparts= 20 fbx=  1.2 MB groups=Static

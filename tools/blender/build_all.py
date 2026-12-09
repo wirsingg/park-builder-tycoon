@@ -33,6 +33,8 @@ def load_registry():
         REGISTRY.update(nature.NATURE)
     except ImportError:
         pass
+    import extras
+    REGISTRY.update(extras.EXTRAS)
 
 
 def build_one(item_id, render=True, samples=40):
