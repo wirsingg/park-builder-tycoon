@@ -64,6 +64,8 @@ local function defaultProfile(player)
 		maxTier = "S", -- größte gekaufte Grundstücksgröße (S, L, XL)
 		stash = {}, -- Lager: Bauteile, die beim Umzug keinen Platz hatten (Koordinaten relativ zum Kern)
 		lastPlot = 0, -- zuletzt benutztes Grundstück (wird bevorzugt, wenn frei)
+		savedParks = {}, -- weggespeicherte Parks { id, name, tier, items, stash, savedAt } (Umzug ohne Mitnehmen)
+		nextSavedId = 0,
 		lang = lang,
 		lastOnline = 0,
 		createdAt = os.time(),

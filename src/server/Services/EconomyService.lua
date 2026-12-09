@@ -51,6 +51,8 @@ function EconomyService.BuildState(player)
 		plotTier = plot and plot.tier or "",
 		maxTier = data.maxTier or "S",
 		stashCount = type(data.stash) == "table" and #data.stash or 0,
+		itemCount = #data.items,
+		savedParks = Services.LandService.SavedSummary(data),
 	}
 end
 

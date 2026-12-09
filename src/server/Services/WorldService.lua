@@ -9,6 +9,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Lighting = game:GetService("Lighting")
+local CollectionService = game:GetService("CollectionService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local WorldLayout = require(Shared.WorldLayout)
@@ -276,11 +277,47 @@ local function buildLots(world)
 			label.Parent = gui
 			gui.Parent = sign
 		end
+		-- Zufahrt: abgesenkter Bordstein über den Gehweg (Rampe hoch, Platte, Rampe runter)
+		if lot.drive then
+			local e = Vector3.new(lot.drive[1], 0, lot.drive[2])
+			local r = Vector3.new(lot.drive[3], 0, lot.drive[4])
+			local d = (r - e).Unit
+			local len = (r - e).Magnitude
+			local mid = (e + r) / 2
+			part(model, {
+				Name = "Driveway",
+				Size = Vector3.new(14, 1, len),
+				CFrame = CFrame.lookAt(mid, mid + d) * CFrame.new(0, -0.05, 0),
+				Color = Color3.fromRGB(176, 172, 166),
+				Material = Enum.Material.Pavement,
+			})
+			-- WedgePart: hohe Seite bei +Z. Straßenseite steigt zur Platte hin an, Parkplatzseite auch.
+			local roadPos = r + d * 1.5 + Vector3.new(0, 0.25, 0)
+			part(model, {
+				Class = "WedgePart",
+				Name = "DrivewayRamp",
+				Size = Vector3.new(14, 0.4, 3),
+				CFrame = CFrame.lookAt(roadPos, roadPos + d),
+				Color = Color3.fromRGB(176, 172, 166),
+				Material = Enum.Material.Pavement,
+			})
+			local lotPos = e - d * 1.5 + Vector3.new(0, 0.25, 0)
+			part(model, {
+				Class = "WedgePart",
+				Name = "DrivewayRamp",
+				Size = Vector3.new(14, 0.4, 3),
+				CFrame = CFrame.lookAt(lotPos, lotPos - d),
+				Color = Color3.fromRGB(176, 172, 166),
+				Material = Enum.Material.Pavement,
+			})
+		end
 		for _, c in ipairs(lot.cars) do
 			local id = CAR_BY_COLOR[(c[4] % #CAR_BY_COLOR) + 1]
 			local car = WorldModels.Build(id)
 			car:PivotTo(CFrame.new(c[1] + rng:NextNumber(-0.3, 0.3), 0.05, c[2] + rng:NextNumber(-0.3, 0.3)) * WorldModels.Facing(c[3]) * CFrame.Angles(0, rng:NextNumber(-0.04, 0.04), 0))
 			car.Parent = model
+			-- Einsteigen und Fahren: CarService
+			CollectionService:AddTag(car, "DrivableCar")
 		end
 		model.Parent = lots
 	end
