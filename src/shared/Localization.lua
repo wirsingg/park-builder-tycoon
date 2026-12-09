@@ -304,6 +304,36 @@ local STRINGS = {
 		de = "Willkommen in deinem Park! Tippe auf 'Bauen' und starte mit einem Kinderkarussell.",
 		en = "Welcome to your park! Tap 'Build' and start with a Kiddie Carousel.",
 	},
+
+	-- Luftballonstand
+	sub_gifts = { de = "Ballons & Spaß", en = "Balloons & Fun" },
+	msg_balloon_away = { de = "🎈 Tschüss, Ballon! Er fliegt in den Himmel.", en = "🎈 Bye, balloon! It floats into the sky." },
+
+	-- Maskottchen
+	mascots = { de = "Maskottchen", en = "Mascots" },
+	mascots_title = { de = "Park-Maskottchen", en = "Park Mascots" },
+	mascots_hint = {
+		de = "Dein Maskottchen hüpft durch den Park, macht Gäste froh und stellt Quizfragen.",
+		en = "Your mascot hops through the park, cheers up guests and asks quiz questions.",
+	},
+	mascot_active = { de = "✅ Läuft im Park", en = "✅ In your park" },
+	mascot_rest = { de = "😴 Pause machen", en = "😴 Take a break" },
+	mascot_choose = { de = "👉 Auswählen", en = "👉 Choose" },
+	mascot_need_level = { de = "Park-Level {1}", en = "Park Level {1}" },
+	mascot_free = { de = "🎁 Gratis holen", en = "🎁 Get for free" },
+	mascot_talk = { de = "Quiz spielen", en = "Play quiz" },
+	msg_mascot_unlocked = { de = "🧸 {1} ist jetzt in deinem Park!", en = "🧸 {1} is now in your park!" },
+	msg_mascot_level = { de = "🔒 Dafür brauchst du Park-Level {1}.", en = "🔒 You need Park Level {1} for this." },
+
+	-- Quiz
+	quiz_asks = { de = "fragt dich:", en = "asks you:" },
+	quiz_correct = { de = "🎉 Richtig! Du bekommst {1}", en = "🎉 Correct! You get {1}" },
+	quiz_wrong = { de = "Fast! Richtig wäre: {1}", en = "Almost! The answer is: {1}" },
+	quiz_expired = { de = "Die Frage ist abgelaufen – frag nochmal!", en = "This question expired – ask again!" },
+	quiz_reward_balloon = { de = "einen 🎈 Luftballon!", en = "a 🎈 balloon!" },
+	quiz_reward_candy = { de = "eine 🍭 Zuckerwatte!", en = "some 🍭 cotton candy!" },
+	quiz_reward_coins = { de = "{1} 🪙 Coins!", en = "{1} 🪙 coins!" },
+	msg_quiz_cooldown = { de = "⏳ Nächste Frage in {1} Sek.", en = "⏳ Next question in {1} s" },
 }
 
 function Localization.Get(key, lang, ...)

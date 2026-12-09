@@ -145,6 +145,14 @@ Catalog.Items = {
 		size = { 5, 5 }, cost = 7000, buildTime = 600, rep = 15, icon = "🍝", price = 18, need = "food",
 		seating = true,
 	},
+	BalloonStall = {
+		category = "stall", name = { de = "Luftballonstand", en = "Balloon Stand" },
+		size = { 2, 2 }, cost = 400, buildTime = 10, rep = 4, icon = "🎈", price = 5, need = "fun",
+		description = {
+			de = "Bunte Luftballons – Gäste werden fröhlicher",
+			en = "Colorful balloons – guests get happier",
+		},
+	},
 	Toilet = {
 		category = "stall", name = { de = "Toilettenhäuschen", en = "Restroom Cottage" },
 		size = { 2, 2 }, cost = 300, buildTime = 10, rep = 0, icon = "🚻", price = 0, need = "toilet",
@@ -158,6 +166,26 @@ Catalog.Items = {
 		category = "stall", name = { de = "Aussichtsturm", en = "Observation Tower" },
 		size = { 3, 3 }, cost = 6000, buildTime = 600, rep = 20, icon = "🗼", price = 5, need = "view",
 		noVendor = true,
+	},
+
+	-- Belohnungen (nicht baubar, nur für Hand/Hotbar)
+	CottonCandy = {
+		category = "reward", name = { de = "Zuckerwatte", en = "Cotton Candy" },
+		size = { 1, 1 }, cost = 0, buildTime = 0, rep = 0, icon = "🍭", need = "food",
+	},
+
+	-- Maskottchen (laufen im Park herum, nicht baubar; Auswahl im 🧸-Menü)
+	MascotSunny = {
+		category = "mascot", name = { de = "Sunny die Sonne", en = "Sunny the Sun" },
+		size = { 1, 1 }, cost = 0, buildTime = 0, rep = 0, icon = "🌞",
+	},
+	MascotBruno = {
+		category = "mascot", name = { de = "Bruno der Bär", en = "Bruno the Bear" },
+		size = { 1, 1 }, cost = 0, buildTime = 0, rep = 0, icon = "🐻",
+	},
+	MascotCloudy = {
+		category = "mascot", name = { de = "Cloudy das Wolkenschaf", en = "Cloudy the Cloud Sheep" },
+		size = { 1, 1 }, cost = 0, buildTime = 0, rep = 0, icon = "☁️",
 	},
 
 	-- Wasser & Brücken
@@ -245,7 +273,7 @@ Catalog.Order = {
 	path = { "PathPaved", "PathGravel", "BridgeWood", "BridgeStone", "PathCobble", "PathBrick", "PathChecker", "PathWood", "PathRainbow", "PathStar", "PathMarble", "PathCandy" },
 	deco = { "TreeOak", "TreePine", "Hedge", "FlowerBed", "Bench", "Bin", "Lamp", "Fountain", "TreePalm", "TreeGiant", "TreeCherry" },
 	water = { "Water", "PondSmall", "PondLarge", "BridgeWood", "BridgeStone" },
-	stall = { "Lemonade", "SnackStall", "IceCream", "Popcorn", "Currywurst", "Burger", "Milkshake", "Donut", "Pizza", "Cafe", "Restaurant", "Toilet", "Bin" },
+	stall = { "Lemonade", "SnackStall", "IceCream", "Popcorn", "Currywurst", "Burger", "Milkshake", "Donut", "Pizza", "Cafe", "Restaurant", "BalloonStall", "Toilet", "Bin" },
 	ride = { "Carousel", "Teacups", "ViewTower", "WaterSlide", "FerrisWheel", "GiantSlide", "BumperCars", "BowlingAlley", "LogFlume", "WoodenCoaster", "InfernoDrop" },
 }
 
@@ -271,6 +299,7 @@ Catalog.Menu = {
 		{ id = "food", icon = "🍔", items = { "SnackStall", "Popcorn", "Currywurst", "Burger", "Donut", "Pizza", "IceCream" } },
 		{ id = "drinks", icon = "🥤", items = { "Lemonade", "Milkshake", "Cafe" } },
 		{ id = "dining", icon = "🍝", items = { "Restaurant" } },
+		{ id = "gifts", icon = "🎈", items = { "BalloonStall" } },
 		{ id = "facilities", icon = "🚻", items = { "Toilet", "Bin", "JanitorHut", "Bench" } },
 	} },
 	{ id = "rides", icon = "🎢", subs = {

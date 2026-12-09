@@ -34,6 +34,8 @@ State.data = {
 	litter = 0,
 	boostUntil = 0,
 	unlocked = {},
+	mascots = {},
+	activeMascot = "",
 	savingEnabled = true,
 }
 

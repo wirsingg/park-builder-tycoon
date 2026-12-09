@@ -713,6 +713,9 @@ function PlotService.LoadPark(plot, userId, name, data, ownerPlayer, isCopy)
 	end
 	PlotService.Rebuild(plot)
 	Services.GuestService.StartPlot(plot)
+	if Services.MascotService then
+		Services.MascotService.StartPlot(plot)
+	end
 end
 
 function PlotService.ParkName(plot)
@@ -730,6 +733,9 @@ end
 
 function PlotService.ClearPlot(plot)
 	Services.GuestService.StopPlot(plot)
+	if Services.MascotService then
+		Services.MascotService.StopPlot(plot)
+	end
 	Services.LitterService.Clear(plot)
 	for uid in pairs(plot.items) do
 		PlotService.RemoveItem(plot, uid)

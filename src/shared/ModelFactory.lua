@@ -628,6 +628,24 @@ builders.Donut = function()
 	end)
 end
 
+builders.BalloonStall = function()
+	return buildStall("BalloonStall", C.teal, C.pink, "🎈", function(model)
+		-- Ballon-Traube auf dem Dach
+		local colors = { C.red, C.yellow, C.blue, C.lime, C.pink, C.purple, C.orange }
+		for i = 1, 7 do
+			local a = i / 7 * math.pi * 2
+			local pos = Vector3.new(-1.6 + math.cos(a) * 1.1, 9.6 + (i % 3) * 0.6, -1 + math.sin(a) * 0.8)
+			ball(model, pos, 1.4, colors[i], { Name = "RoofBalloon" })
+			beam(model, Vector3.new(-1.6, 6.6, -1), pos - Vector3.new(0, 0.7, 0), 0.06, C.white)
+		end
+		-- Ballons an der Theke
+		for i, x in ipairs({ -2.2, 2.2 }) do
+			ball(model, Vector3.new(x, 5.4, 2.2), 1.1, colors[i + 2])
+			beam(model, Vector3.new(x, 3.3, 1.9), Vector3.new(x, 4.85, 2.2), 0.05, C.white)
+		end
+	end)
+end
+
 builders.Milkshake = function()
 	return buildStall("Milkshake", C.teal, C.pink, "🥤", function(model)
 		cylinder(model, CFrame.new(-1.8, 7.7, -1), 1.4, 2, C.pink, { Transparency = 0.1 })
@@ -1555,6 +1573,130 @@ local DECO_SCALE = {
 	TreeOak = 1.9, TreePine = 2, TreePalm = 1.9, TreeCherry = 1.9,
 	Lamp = 1.4, Bench = 1.15, Bin = 1.2, FlowerBed = 1.1,
 }
+
+---------------------------------------------------------------------------
+-- Park-Maskottchen (Platzhalter; Gelenk-Untermodelle für die Lauf-Animation)
+-- Füße bei y = 0, Blick nach -Z. Jedes Körperteil ist ein Untermodell mit PrimaryPart "Joint":
+-- Hüfte y 2.2 (x ±0.8), Schultern y 4.6 (x ±1.6), Hals y 5.4, Torso-Gelenk Hüftmitte y 2.2.
+---------------------------------------------------------------------------
+local function limb(parent, name, jointPos)
+	local m = Instance.new("Model")
+	m.Name = name
+	local j = part(m, {
+		Name = "Joint",
+		Size = Vector3.new(0.2, 0.2, 0.2),
+		CFrame = CFrame.new(jointPos),
+		Transparency = 1,
+		CanCollide = false,
+		CanQuery = false,
+		CanTouch = false,
+	})
+	m.PrimaryPart = j
+	m.Parent = parent
+	return m
+end
+
+local function buildMascot(itemId, look)
+	local model = newModel(itemId)
+	local torso = limb(model, "Torso", Vector3.new(0, 2.2, 0))
+	local head = limb(model, "Head", Vector3.new(0, 5.4, 0))
+	local armL = limb(model, "ArmL", Vector3.new(-1.6, 4.6, 0))
+	local armR = limb(model, "ArmR", Vector3.new(1.6, 4.6, 0))
+	local legL = limb(model, "LegL", Vector3.new(-0.8, 2.2, 0))
+	local legR = limb(model, "LegR", Vector3.new(0.8, 2.2, 0))
+
+	-- Körper: runder Bauch
+	ball(torso, Vector3.new(0, 3.6, 0), 3.4, look.body, { Name = "Body" })
+	ball(torso, Vector3.new(0, 3.4, -0.9), 2.2, look.belly, { Name = "Belly" })
+	-- Beine + Schuhe
+	for _, leg in ipairs({ { legL, -0.8 }, { legR, 0.8 } }) do
+		cylinder(leg[1], CFrame.new(leg[2], 1.3, 0), 0.9, 1.8, look.leg)
+		part(leg[1], { Size = Vector3.new(1.2, 0.6, 1.6), CFrame = CFrame.new(leg[2], 0.3, -0.2), Color = look.shoe })
+	end
+	-- Arme + Handschuhe
+	for _, arm in ipairs({ { armL, -1.6, -1 }, { armR, 1.6, 1 } }) do
+		local a = part(arm[1], { Size = Vector3.new(0.8, 2, 0.8), Color = look.body })
+		a.CFrame = CFrame.new(arm[2] + arm[3] * 0.25, 3.7, 0) * CFrame.Angles(0, 0, arm[3] * math.rad(12))
+		ball(arm[1], Vector3.new(arm[2] + arm[3] * 0.45, 2.6, 0), 1, look.glove)
+	end
+	-- Kopf
+	ball(head, Vector3.new(0, 6.9, 0), 3, look.head, { Name = "Face" })
+	for _, x in ipairs({ -0.55, 0.55 }) do
+		ball(head, Vector3.new(x, 7.2, -1.3), 0.6, C.white)
+		ball(head, Vector3.new(x, 7.2, -1.55), 0.32, C.black)
+	end
+	ball(head, Vector3.new(-0.95, 6.6, -1.1), 0.45, C.pink) -- Bäckchen
+	ball(head, Vector3.new(0.95, 6.6, -1.1), 0.45, C.pink)
+	part(head, { Size = Vector3.new(0.9, 0.15, 0.15), CFrame = CFrame.new(0, 6.3, -1.42), Color = C.red })
+	if look.decorate then
+		look.decorate(model, torso, head)
+	end
+	-- Namensschild über dem Kopf
+	iconBillboard(head:FindFirstChild("Face"), look.icon, 2.6)
+	return model
+end
+
+builders.MascotSunny = function()
+	return buildMascot("MascotSunny", {
+		body = C.yellow, belly = C.cream, head = C.yellow, leg = C.orange, shoe = C.red, glove = C.white, icon = "🌞",
+		decorate = function(_, torso, head)
+			-- Sonnenstrahlen rund um den Kopf
+			for i = 0, 9 do
+				local a = i / 10 * math.pi * 2
+				local ray = part(head, { Class = "WedgePart", Size = Vector3.new(0.4, 0.9, 0.7), Color = C.orange })
+				ray.CFrame = CFrame.new(0, 6.9, 0.2) * CFrame.Angles(0, 0, a) * CFrame.new(0, 1.9, 0)
+			end
+			-- Latzhose
+			part(torso, { Size = Vector3.new(2.6, 1.2, 0.3), CFrame = CFrame.new(0, 2.8, -1.45), Color = C.blue })
+		end,
+	})
+end
+
+builders.MascotBruno = function()
+	return buildMascot("MascotBruno", {
+		body = C.brown, belly = C.wood, head = C.brown, leg = C.brown, shoe = C.dark, glove = C.wood, icon = "🐻",
+		decorate = function(_, torso, head)
+			for _, x in ipairs({ -1.1, 1.1 }) do
+				ball(head, Vector3.new(x, 8.2, 0), 1, C.brown)
+				ball(head, Vector3.new(x, 8.2, -0.25), 0.55, C.wood)
+			end
+			ball(head, Vector3.new(0, 6.55, -1.25), 1.1, C.wood) -- Schnauze
+			ball(head, Vector3.new(0, 6.75, -1.75), 0.4, C.black) -- Nase
+			-- rote Fliege
+			for _, x in ipairs({ -0.35, 0.35 }) do
+				local w = part(torso, { Class = "WedgePart", Size = Vector3.new(0.2, 0.6, 0.5), Color = C.red })
+				w.CFrame = CFrame.new(x, 5.1, -1.2) * CFrame.Angles(0, (x < 0) and math.pi / 2 or -math.pi / 2, 0)
+			end
+			ball(torso, Vector3.new(0, 5.1, -1.3), 0.35, C.red)
+		end,
+	})
+end
+
+builders.MascotCloudy = function()
+	local skyBlue = Color3.fromRGB(170, 215, 255)
+	return buildMascot("MascotCloudy", {
+		body = C.white, belly = skyBlue, head = Color3.fromRGB(235, 240, 255), leg = C.dark, shoe = C.dark, glove = C.white, icon = "☁️",
+		decorate = function(_, torso, head)
+			-- Wolken-Wolle
+			for i = 0, 7 do
+				local a = i / 8 * math.pi * 2
+				ball(torso, Vector3.new(math.cos(a) * 1.4, 3.8 + math.sin(a * 2) * 0.3, math.sin(a) * 1.2), 1.4, C.white)
+			end
+			for i = 0, 4 do
+				ball(head, Vector3.new(-0.9 + i * 0.45, 8.3 + (i % 2) * 0.25, 0.1), 1.1, C.white)
+			end
+			-- Schlappohren
+			for _, x in ipairs({ -1.5, 1.5 }) do
+				local ear = part(head, { Size = Vector3.new(0.4, 1.1, 0.5), Color = C.dark })
+				ear.CFrame = CFrame.new(x, 7.4, 0) * CFrame.Angles(0, 0, (x < 0) and math.rad(40) or math.rad(-40))
+			end
+			-- Regenbogen-Schal
+			for i, color in ipairs({ C.red, C.yellow, C.lime, C.blue }) do
+				cylinder(torso, CFrame.new(0, 5.3 - i * 0.12, 0), 2.6 - i * 0.05, 0.12, color)
+			end
+		end,
+	})
+end
 
 function ModelFactory.Build(itemId)
 	local builder = builders[itemId]

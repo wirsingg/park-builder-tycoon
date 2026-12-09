@@ -88,6 +88,8 @@ Config.Products = {
 	Boost2x = 0, -- Developer Product: 30 Min. doppelte Einnahmen
 	UnlockSmall = 0, -- Developer Product: ein Item bis Park-Level 30 sofort freischalten
 	UnlockBig = 0, -- Developer Product: ein Item ab Park-Level 31 sofort freischalten
+	MascotBruno = 0, -- Developer Product, 99 Robux: Maskottchen Bruno sofort freischalten
+	MascotCloudy = 0, -- Developer Product, 149 Robux: Maskottchen Cloudy sofort freischalten
 }
 Config.GamePasses = {
 	OfflineVault = 0, -- Gamepass, z. B. 149 Robux: Offline-Einkommen bis 24 Std. statt 8 Std.
@@ -148,6 +150,28 @@ function Config.CoinPackFor(missing)
 	end
 	return #Config.CoinPacks, Config.CoinPacks[#Config.CoinPacks]
 end
+
+-- Park-Maskottchen: eines davon läuft im eigenen Park herum.
+-- Freischalten über Park-Level + Coins ODER direkt mit Robux (product).
+Config.Mascots = {
+	{ id = "MascotSunny", level = 2, coins = 0 },
+	{ id = "MascotBruno", level = 8, coins = 5000, product = "MascotBruno", robux = 99 },
+	{ id = "MascotCloudy", level = 15, coins = 25000, product = "MascotCloudy", robux = 149 },
+}
+function Config.MascotInfo(id)
+	for _, m in ipairs(Config.Mascots) do
+		if m.id == id then
+			return m
+		end
+	end
+	return nil
+end
+Config.MASCOT_CHEER_RADIUS = 14 -- Studs: Gäste in der Nähe werden fröhlicher
+Config.MASCOT_CHEER_AMOUNT = 4
+Config.QUIZ_COOLDOWN = 30 -- Sekunden zwischen zwei Quizfragen pro Spieler
+Config.QUIZ_WRONG_COOLDOWN = 10 -- nach einer falschen Antwort darf man schneller nochmal
+Config.QUIZ_COINS_MIN = 10
+Config.QUIZ_COINS_MAX = 25
 
 -- Special Coins (Premium-Währung zum Sofort-Fertigstellen)
 Config.START_SPECIAL_COINS = 10
