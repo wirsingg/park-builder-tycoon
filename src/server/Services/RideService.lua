@@ -14,6 +14,7 @@ local Config = require(Shared.Config)
 local Catalog = require(Shared.Catalog)
 local CoasterTrack = require(Shared.CoasterTrack)
 local SlideTrack = require(Shared.SlideTrack)
+local FlumeTrack = require(Shared.FlumeTrack)
 local ModelFactory = require(Shared.ModelFactory)
 local Remotes = require(Shared.Remotes)
 local Audio = require(Shared.Audio)
@@ -171,6 +172,60 @@ local function placeTrain(ride, s)
 		car.model:PivotTo(ride.base * cf)
 	end
 end
+
+-- Wildwasserbahn: Boote fahren eine Runde durch den Kanal, Platsch nach der Abfahrt
+local function placeBoats(ride, s)
+	for _, boat in ipairs(ride.anim.boats) do
+		local d = s - (boat.index - 1) * FlumeTrack.BOAT_SPACING
+		boat.model:PivotTo(ride.base * FlumeTrack.CFrameAt(d))
+	end
+end
+
+Animators.LogFlume = {
+	setup = function(ride)
+		ride.anim.boats = captureNumbered(ride, "Boat")
+		ride.anim.s = 0
+		ride.anim.splashed = false
+		placeBoats(ride, 0)
+	end,
+	start = function(ride)
+		ride.anim.s = 0
+		ride.anim.splashed = false
+	end,
+	update = function(ride, dt)
+		local a = ride.anim
+		local length = FlumeTrack.Length()
+		local v = FlumeTrack.Speed(a.s)
+		if ride.t < 2 then
+			v = v * (0.3 + 0.35 * ride.t)
+		end
+		local left = length - a.s
+		if left < 10 then
+			v = math.max(1.5, math.min(v, left * 0.8))
+		end
+		a.s = a.s + v * dt
+		-- Platsch, wenn das erste Boot unten ankommt
+		local _, _, seg = FlumeTrack.At(a.s)
+		if not a.splashed and seg == FlumeTrack.SPLASH_INDEX then
+			a.splashed = true
+			local sp = ride.model:FindFirstChild("SplashPoint")
+			local emitter = sp and sp:FindFirstChild("Splash")
+			if emitter then
+				emitter:Emit(60)
+			end
+			Audio.PlayAt("splash", sp or ride.model.PrimaryPart)
+			Audio.PlayAt("scream_coaster2", sp or ride.model.PrimaryPart, 0.6)
+		end
+		if a.s >= length or ride.t > ride.def.duration * 2 then
+			a.s = 0
+			ride.finished = true
+		end
+		placeBoats(ride, a.s)
+	end,
+	stop = function(ride)
+		placeBoats(ride, 0)
+	end,
+}
 
 Animators.WoodenCoaster = {
 	setup = function(ride)
@@ -495,6 +550,8 @@ local RIDE_SOUNDS = {
 	BumperCars = { start = "ride_horn", stop = "ride_brake", loops = { { "loop_bumper" } } },
 	WoodenCoaster = { start = "ride_horn", stop = "ride_brake", loops = {} },
 	InfernoDrop = { start = "ride_bell", loops = {}, ambient = { "loop_lava" } },
+	LogFlume = { start = "ride_bell", loops = {}, ambient = { "loop_water" } },
+	WaterSlide = { loops = {}, ambient = { "loop_water" } },
 }
 
 local function soundAnchor(ride, subName)
@@ -695,12 +752,12 @@ local function cycleContinuous(ride)
 end
 
 ---------------------------------------------------------------------------
--- Riesenrutsche: 5 Bahnen, einzeln (Start nach 1,5 Sek.) oder als Gruppe (Party)
+-- Rutschen (Riesenrutsche, Wasserrutsche): mehrere Bahnen, einzeln (Start nach 1,5 Sek.) oder als Gruppe (Party)
 ---------------------------------------------------------------------------
 local function slideSetup(ride)
 	ride.lanes = {}
 	ride.laneBySeat = {}
-	for i = 1, SlideTrack.LANES do
+	for i = 1, SlideTrack.Config(ride.def.rideType).lanes do
 		local mat = ride.model:FindFirstChild("Mat" .. i)
 		local seat = mat and mat:FindFirstChildWhichIsA("Seat", true)
 		if mat and seat then
@@ -759,6 +816,7 @@ end
 local function startLane(ride, lane)
 	lane.state = "slide"
 	lane.t = 0
+	lane.splashed = false
 	Audio.PlayAt("ride_whoosh", lane.mat.PrimaryPart, 0.8)
 end
 
@@ -770,7 +828,8 @@ function RideService.SlideBoarded(ride, humanoid, player, mode)
 	end
 	lane.humanoid = humanoid
 	-- Ausstieg unten am Ende der eigenen Bahn
-	local bottom = ride.base * CFrame.new(SlideTrack.LaneX(lane.index), 3.5, SlideTrack.Z_BOTTOM + 6)
+	local cfg = SlideTrack.Config(ride.def.rideType)
+	local bottom = ride.base * CFrame.new(SlideTrack.LaneX(lane.index, ride.def.rideType), 3.5, (cfg.poolZ or cfg.zBottom) + 6)
 	info.exitCFrame = CFrame.lookAt(bottom.Position, bottom.Position + ride.base.LookVector * -1)
 	if not player and mode == nil then
 		-- NPCs: gern einer Gruppe anschließen, manchmal selbst eine starten
@@ -833,7 +892,7 @@ local function cycleSlide(ride)
 			local p = ride.party
 			ride.partyBoard.Enabled = p ~= nil
 			if p then
-				ride.partyBoard.TextLabel.Text = string.format("🎉 %d/%d  ⏱ %d", partySize(p), SlideTrack.LANES, math.max(0, math.ceil(p.deadline - now)))
+				ride.partyBoard.TextLabel.Text = string.format("🎉 %d/%d  ⏱ %d", partySize(p), SlideTrack.Config(ride.def.rideType).lanes, math.max(0, math.ceil(p.deadline - now)))
 			end
 		end
 		for _, lane in pairs(ride.lanes) do
@@ -841,9 +900,18 @@ local function cycleSlide(ride)
 				startLane(ride, lane)
 			elseif lane.state == "slide" then
 				lane.t = lane.t + dt
-				local u = SlideTrack.Progress(lane.t)
-				lane.mat:PivotTo(ride.base * SlideTrack.CFrameAt(lane.index, u))
-				if lane.t >= SlideTrack.SLIDE_SECONDS then
+				local kind = ride.def.rideType
+				local u = SlideTrack.Progress(lane.t, kind)
+				lane.mat:PivotTo(ride.base * SlideTrack.CFrameAt(lane.index, u, kind))
+				if kind == "WaterSlide" and not lane.splashed and u > 0.97 then
+					lane.splashed = true
+					Audio.PlayAt("splash", lane.mat.PrimaryPart)
+					local splash = ride.model:FindFirstChild("Splash", true)
+					if splash and splash:IsA("ParticleEmitter") then
+						splash:Emit(40)
+					end
+				end
+				if lane.t >= SlideTrack.Seconds(kind) then
 					local humanoid = lane.humanoid
 					lane.state = "done"
 					if humanoid and ride.riders[humanoid] then
@@ -879,7 +947,7 @@ local function cycle(ride)
 			end
 		elseif ride.state == "running" then
 			local done
-			if ride.entry.data.id == "WoodenCoaster" then
+			if ride.entry.data.id == "WoodenCoaster" or ride.entry.data.id == "LogFlume" then
 				done = ride.finished
 			else
 				done = ride.t >= ride.def.duration

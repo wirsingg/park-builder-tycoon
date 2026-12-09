@@ -136,6 +136,15 @@ Catalog.Items = {
 		category = "stall", name = { de = "Milchshake-Bar", en = "Milkshake Bar" },
 		size = { 2, 2 }, cost = 500, buildTime = 12, rep = 6, icon = "🥤", price = 9, need = "drink",
 	},
+	Cafe = {
+		category = "stall", name = { de = "Café", en = "Café" },
+		size = { 2, 2 }, cost = 550, buildTime = 12, rep = 4, icon = "☕", price = 8, need = "drink",
+	},
+	Restaurant = {
+		category = "stall", name = { de = "Restaurant", en = "Restaurant" },
+		size = { 5, 5 }, cost = 7000, buildTime = 600, rep = 15, icon = "🍝", price = 18, need = "food",
+		seating = true,
+	},
 	Toilet = {
 		category = "stall", name = { de = "Toilettenhäuschen", en = "Restroom Cottage" },
 		size = { 2, 2 }, cost = 300, buildTime = 10, rep = 0, icon = "🚻", price = 0, need = "toilet",
@@ -194,6 +203,21 @@ Catalog.Items = {
 		size = { 5, 12 }, cost = 18000, buildTime = 1500, rep = 25, icon = "🛝",
 		ticket = 30, capacity = 5, duration = 8, rideType = "GiantSlide", lanes = true,
 	},
+	WaterSlide = {
+		category = "ride", name = { de = "Wasserrutsche", en = "Water Slide" },
+		size = { 4, 10 }, cost = 9000, buildTime = 600, rep = 12, icon = "🌊",
+		ticket = 20, capacity = 2, duration = 9, rideType = "WaterSlide", lanes = true,
+	},
+	LogFlume = {
+		category = "ride", name = { de = "Wildwasserbahn", en = "Log Flume" },
+		size = { 10, 12 }, cost = 40000, buildTime = 3600, rep = 45, icon = "🛶",
+		ticket = 55, capacity = 6, duration = 50, rideType = "LogFlume",
+	},
+	BowlingAlley = {
+		category = "ride", name = { de = "Bowlingbahn", en = "Bowling Alley" },
+		size = { 6, 10 }, cost = 14000, buildTime = 900, rep = 18, icon = "🎳",
+		ticket = 25, capacity = 8, duration = 0, rideType = "Bowling", noGuests = true,
+	},
 	BumperCars = {
 		category = "ride", name = { de = "Autoscooter-Arena", en = "Bumper Car Arena" },
 		size = { 8, 6 }, cost = 25000, buildTime = 2700, rep = 35, icon = "🚗",
@@ -221,8 +245,8 @@ Catalog.Order = {
 	path = { "PathPaved", "PathGravel", "BridgeWood", "BridgeStone", "PathCobble", "PathBrick", "PathChecker", "PathWood", "PathRainbow", "PathStar", "PathMarble", "PathCandy" },
 	deco = { "TreeOak", "TreePine", "Hedge", "FlowerBed", "Bench", "Bin", "Lamp", "Fountain", "TreePalm", "TreeGiant", "TreeCherry" },
 	water = { "Water", "PondSmall", "PondLarge", "BridgeWood", "BridgeStone" },
-	stall = { "Lemonade", "SnackStall", "IceCream", "Popcorn", "Currywurst", "Burger", "Milkshake", "Donut", "Pizza", "Toilet", "Bin" },
-	ride = { "Carousel", "Teacups", "ViewTower", "FerrisWheel", "GiantSlide", "BumperCars", "WoodenCoaster", "InfernoDrop" },
+	stall = { "Lemonade", "SnackStall", "IceCream", "Popcorn", "Currywurst", "Burger", "Milkshake", "Donut", "Pizza", "Cafe", "Restaurant", "Toilet", "Bin" },
+	ride = { "Carousel", "Teacups", "ViewTower", "WaterSlide", "FerrisWheel", "GiantSlide", "BumperCars", "BowlingAlley", "LogFlume", "WoodenCoaster", "InfernoDrop" },
 }
 
 -- Aufbau des Baumenüs: Hauptkategorie -> Unterkategorie -> Bauteile
@@ -245,13 +269,14 @@ Catalog.Menu = {
 	} },
 	{ id = "service", icon = "🍟", subs = {
 		{ id = "food", icon = "🍔", items = { "SnackStall", "Popcorn", "Currywurst", "Burger", "Donut", "Pizza", "IceCream" } },
-		{ id = "drinks", icon = "🥤", items = { "Lemonade", "Milkshake" } },
+		{ id = "drinks", icon = "🥤", items = { "Lemonade", "Milkshake", "Cafe" } },
+		{ id = "dining", icon = "🍝", items = { "Restaurant" } },
 		{ id = "facilities", icon = "🚻", items = { "Toilet", "Bin", "JanitorHut", "Bench" } },
 	} },
 	{ id = "rides", icon = "🎢", subs = {
 		{ id = "rides_small", icon = "🎠", items = { "Carousel", "Teacups" } },
-		{ id = "rides_medium", icon = "🎡", items = { "FerrisWheel", "GiantSlide", "BumperCars" } },
-		{ id = "rides_large", icon = "🎢", items = { "WoodenCoaster" } },
+		{ id = "rides_medium", icon = "🎡", items = { "WaterSlide", "FerrisWheel", "GiantSlide", "BumperCars", "BowlingAlley" } },
+		{ id = "rides_large", icon = "🎢", items = { "LogFlume", "WoodenCoaster" } },
 		{ id = "attractions", icon = "🗼", items = { "ViewTower" } },
 		{ id = "specials", icon = "🌋", items = { "InfernoDrop" } },
 	} },

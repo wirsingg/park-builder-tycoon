@@ -14,6 +14,7 @@ local Catalog = require(script.Parent.Catalog)
 local Config = require(script.Parent.Config)
 local CoasterTrack = require(script.Parent.CoasterTrack)
 local SlideTrack = require(script.Parent.SlideTrack)
+local FlumeTrack = require(script.Parent.FlumeTrack)
 local MeshLibrary = require(script.Parent.MeshLibrary)
 
 local ModelFactory = {}
@@ -1025,6 +1026,296 @@ builders.GiantSlide = function()
 	iconBillboard(sign, "🛝", 3)
 	entrancePost(model, halfW - 1.5, SlideTrack.Z_BOTTOM + 4.5, "🛝", C.pink)
 	return model
+end
+
+-- Wasserrutsche: Turm, zwei geschlängelte Bahnen, Becken vorne
+builders.WaterSlide = function()
+	local model = newModel("WaterSlide")
+	local cfg = SlideTrack.Config("WaterSlide")
+	local top = cfg.topY
+	local zTop = cfg.zTop
+	local colors = { C.teal, C.yellow }
+	-- Turm hinten
+	part(model, { Name = "Platform", Size = Vector3.new(14, 1, 5), CFrame = CFrame.new(0, top - 0.5, zTop - 2.5), Color = C.white })
+	for _, x in ipairs({ -6.5, 6.5 }) do
+		for _, z in ipairs({ zTop - 4.6, zTop - 0.4 }) do
+			part(model, { Size = Vector3.new(0.8, top, 0.8), CFrame = CFrame.new(x, top / 2, z), Color = C.blue })
+		end
+	end
+	part(model, { Size = Vector3.new(14, 1.1, 0.3), CFrame = CFrame.new(0, top + 0.55, zTop - 4.9), Color = C.white })
+	for _, x in ipairs({ -7, 7 }) do
+		part(model, { Size = Vector3.new(0.3, 1.1, 5), CFrame = CFrame.new(x, top + 0.55, zTop - 2.5), Color = C.white })
+	end
+	-- Sonnendach
+	for i = 0, 3 do
+		part(model, { Size = Vector3.new(3.5, 0.3, 5.4), CFrame = CFrame.new(-5.25 + i * 3.5, top + 4.5, zTop - 2.5), Color = (i % 2 == 0) and C.teal or C.white })
+	end
+	for _, x in ipairs({ -6.8, 6.8 }) do
+		part(model, { Size = Vector3.new(0.3, 4.3, 0.3), CFrame = CFrame.new(x, top + 2.3, zTop - 0.4), Color = C.white })
+	end
+	-- Bahnen (Halbröhren)
+	local steps = 30
+	for lane = 1, cfg.lanes do
+		for k = 0, steps - 1 do
+			local a = SlideTrack.Point(lane, k / steps, "WaterSlide")
+			local b = SlideTrack.Point(lane, (k + 1) / steps, "WaterSlide")
+			local len = (b - a).Magnitude + 0.3
+			local cf = CFrame.lookAt((a + b) / 2, b) * CFrame.new(0, -0.5, 0)
+			part(model, { Size = Vector3.new(3.2, 0.3, len), CFrame = cf, Color = colors[lane] })
+			part(model, { Size = Vector3.new(2.6, 0.08, len), CFrame = cf * CFrame.new(0, 0.2, 0), Color = Color3.fromRGB(120, 200, 255), Material = Enum.Material.Glass, Transparency = 0.35 })
+			for _, side in ipairs({ -1, 1 }) do
+				part(model, { Size = Vector3.new(0.3, 1.4, len), CFrame = cf * CFrame.new(side * 1.6, 0.6, 0) * CFrame.Angles(0, 0, side * math.rad(-18)), Color = colors[lane] })
+			end
+			if k % 6 == 3 and a.Y > 3 then
+				part(model, { Size = Vector3.new(0.5, a.Y - 0.8, 0.5), CFrame = CFrame.new(a.X, (a.Y - 0.8) / 2, a.Z), Color = C.white })
+			end
+		end
+		-- Schwimmreifen mit Sitz
+		local start = SlideTrack.CFrameAt(lane, 0, "WaterSlide")
+		local mat = subModel(model, "Mat" .. lane, start)
+		cylinder(mat, start * CFrame.new(0, -0.1, 0), 2.8, 0.6, (lane == 1) and C.red or C.orange, { CanCollide = false })
+		seat(mat, start * CFrame.new(0, 0.3, 0), C.white)
+	end
+	-- Becken vorne
+	local pz = cfg.poolZ
+	part(model, { Size = Vector3.new(15, 0.4, 9), CFrame = CFrame.new(0, 0.2, pz), Color = C.white })
+	part(model, { Name = "PoolWater", Size = Vector3.new(14, 0.9, 8), CFrame = CFrame.new(0, 0.75, pz), Color = Color3.fromRGB(70, 170, 240), Material = Enum.Material.Glass, Transparency = 0.3, CanCollide = false })
+	for _, side in ipairs({ -1, 1 }) do
+		part(model, { Size = Vector3.new(0.6, 1.6, 9), CFrame = CFrame.new(side * 7.3, 0.8, pz), Color = C.white })
+	end
+	part(model, { Size = Vector3.new(15, 1.6, 0.6), CFrame = CFrame.new(0, 0.8, pz + 4.3), Color = C.white })
+	local splashPart = part(model, { Name = "SplashPoint", Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(0, 1.4, pz - 2), Transparency = 1, CanCollide = false, CanQuery = false })
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Name = "Splash"
+	emitter.Color = ColorSequence.new(Color3.fromRGB(200, 235, 255))
+	emitter.Size = NumberSequence.new(0.8, 0.2)
+	emitter.Transparency = NumberSequence.new(0.1, 1)
+	emitter.Lifetime = NumberRange.new(0.6, 1)
+	emitter.Speed = NumberRange.new(10, 16)
+	emitter.SpreadAngle = Vector2.new(50, 50)
+	emitter.Acceleration = Vector3.new(0, -30, 0)
+	emitter.Rate = 0
+	emitter.EmissionDirection = Enum.NormalId.Top
+	emitter.Parent = splashPart
+	local sign = part(model, { Name = "Sign", Size = Vector3.new(8, 1.6, 0.3), CFrame = CFrame.new(0, top + 6, zTop - 2.5), Color = C.blue })
+	nameGui(sign)
+	iconBillboard(sign, "🌊", 2.6)
+	entrancePost(model, 6.8, 19.2, "🌊", C.teal)
+	return model
+end
+
+-- Wildwasserbahn: Kanal (FlumeTrack), Station, Lifthügel mit Felsen, Boote
+builders.LogFlume = function()
+	local model = newModel("LogFlume")
+	local samples = FlumeTrack.Samples()
+	local n = #samples
+	for i = 1, n, 2 do
+		local a = samples[i].pos
+		local b = samples[(i + 1) % n + 1].pos
+		local len = (b - a).Magnitude + 0.4
+		local cf = CFrame.lookAt((a + b) / 2, b)
+		part(model, { Size = Vector3.new(5, 0.4, len), CFrame = cf * CFrame.new(0, -0.9, 0), Color = C.wood, Material = Enum.Material.WoodPlanks })
+		part(model, { Size = Vector3.new(4.2, 0.3, len), CFrame = cf * CFrame.new(0, -0.45, 0), Color = Color3.fromRGB(60, 160, 230), Material = Enum.Material.Glass, Transparency = 0.25, CanCollide = false })
+		for _, side in ipairs({ -1, 1 }) do
+			part(model, { Size = Vector3.new(0.4, 1.6, len), CFrame = cf * CFrame.new(side * 2.5, -0.2, 0), Color = C.brown, Material = Enum.Material.WoodPlanks })
+		end
+		if i % 6 == 1 and a.Y > 2.5 then
+			part(model, { Size = Vector3.new(0.7, a.Y - 1.1, 0.7), CFrame = CFrame.new(a.X, (a.Y - 1.1) / 2, a.Z), Color = C.brown })
+		end
+	end
+	-- Felsenberg unter dem Lift
+	for _, r in ipairs({ { -6, -16, 9 }, { 2, -17, 11 }, { 10, -15, 9 }, { -12, -10, 6 }, { 15, -8, 8 } }) do
+		ball(model, Vector3.new(r[1], r[3] / 2 - 1, r[2]), r[3], C.rock, { Material = Enum.Material.Slate })
+	end
+	ball(model, Vector3.new(0, 7, -21), 6, C.green)
+	ball(model, Vector3.new(-17, 3, -18), 5, C.darkGreen)
+	-- Station mit Holzsteg
+	part(model, { Name = "Station", Size = Vector3.new(4, 1, 12), CFrame = CFrame.new(-8, 0.9, 16), Color = C.wood, Material = Enum.Material.WoodPlanks })
+	part(model, { Size = Vector3.new(6, 0.4, 13), CFrame = CFrame.new(-10, 6, 16), Color = C.red })
+	for _, z in ipairs({ 10.5, 21.5 }) do
+		part(model, { Size = Vector3.new(0.4, 5, 0.4), CFrame = CFrame.new(-7.5, 3.5, z), Color = C.white })
+	end
+	-- Platsch-Punkt
+	local sp = FlumeTrack.CONTROL[FlumeTrack.SPLASH_INDEX]
+	local splashPart = part(model, { Name = "SplashPoint", Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(sp + Vector3.new(0, 1, 0)), Transparency = 1, CanCollide = false, CanQuery = false })
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Name = "Splash"
+	emitter.Color = ColorSequence.new(Color3.fromRGB(200, 235, 255))
+	emitter.Size = NumberSequence.new(1.2, 0.3)
+	emitter.Transparency = NumberSequence.new(0.1, 1)
+	emitter.Lifetime = NumberRange.new(0.7, 1.2)
+	emitter.Speed = NumberRange.new(14, 22)
+	emitter.SpreadAngle = Vector2.new(60, 60)
+	emitter.Acceleration = Vector3.new(0, -35, 0)
+	emitter.Rate = 0
+	emitter.EmissionDirection = Enum.NormalId.Top
+	emitter.Parent = splashPart
+	-- Boote (Baumstämme mit 2 Sitzen)
+	for k = 1, FlumeTrack.BOATS do
+		local cf = FlumeTrack.CFrameAt(-(k - 1) * FlumeTrack.BOAT_SPACING)
+		local boat = subModel(model, "Boat" .. k, cf)
+		cylinder(boat, cf * CFrame.new(0, 0, 0) * CFrame.Angles(math.pi / 2, 0, 0), 3.2, 6, C.brown, { CanCollide = false })
+		part(boat, { Size = Vector3.new(2.6, 0.5, 4.6), CFrame = cf * CFrame.new(0, 0.9, 0), Color = C.wood, CanCollide = false })
+		seat(boat, cf * CFrame.new(0, 1.3, -1), C.red)
+		seat(boat, cf * CFrame.new(0, 1.3, 1.2), C.red)
+	end
+	local sign = part(model, { Name = "Sign", Size = Vector3.new(10, 2, 0.3), CFrame = CFrame.new(0, 17, -19), Color = C.brown })
+	nameGui(sign)
+	iconBillboard(sign, "🛶", 3)
+	entrancePost(model, -5.5, 22.5, "🛶", C.brown)
+	return model
+end
+
+-- Restaurant: begehbar, Theke hinten, 4 Tische mit je 2 Stühlen
+builders.Restaurant = function()
+	local model = newModel("Restaurant")
+	local h = 7
+	part(model, { Name = "Floor", Size = Vector3.new(19.6, 0.4, 19.6), CFrame = CFrame.new(0, 0.2, 0), Color = C.wood, Material = Enum.Material.WoodPlanks })
+	local wall = Color3.fromRGB(255, 225, 190)
+	part(model, { Size = Vector3.new(19.6, h, 0.5), CFrame = CFrame.new(0, h / 2 + 0.4, -9.55), Color = wall })
+	for _, x in ipairs({ -9.55, 9.55 }) do
+		part(model, { Size = Vector3.new(0.5, h, 19.6), CFrame = CFrame.new(x, h / 2 + 0.4, 0), Color = wall })
+		-- Fenster
+		for _, z in ipairs({ -3, 4 }) do
+			part(model, { Size = Vector3.new(0.6, 2.4, 3.2), CFrame = CFrame.new(x, 4, z), Color = Color3.fromRGB(200, 235, 255), Material = Enum.Material.Glass, Transparency = 0.3 })
+		end
+	end
+	-- Vorderwand mit Tür in der Mitte
+	for _, x in ipairs({ -6, 6 }) do
+		part(model, { Size = Vector3.new(7.6, h, 0.5), CFrame = CFrame.new(x, h / 2 + 0.4, 9.55), Color = wall })
+		part(model, { Size = Vector3.new(4, 2.6, 0.6), CFrame = CFrame.new(x, 4, 9.6), Color = Color3.fromRGB(200, 235, 255), Material = Enum.Material.Glass, Transparency = 0.3 })
+	end
+	part(model, { Size = Vector3.new(4.4, 2, 0.5), CFrame = CFrame.new(0, h - 0.6, 9.55), Color = wall })
+	-- Dach mit Streifen-Markise vorne
+	part(model, { Size = Vector3.new(20.4, 0.6, 20.4), CFrame = CFrame.new(0, h + 0.7, 0), Color = C.red })
+	for i = 0, 7 do
+		local awning = part(model, { Size = Vector3.new(2.5, 0.25, 3), Color = (i % 2 == 0) and C.red or C.white })
+		awning.CFrame = CFrame.new(-8.75 + i * 2.5, h - 0.2, 11) * CFrame.Angles(math.rad(-18), 0, 0)
+	end
+	-- Theke und Küche hinten (dort steht der Koch)
+	part(model, { Name = "StallFloor", Size = Vector3.new(12, 0.2, 3), CFrame = CFrame.new(0, 0.5, -7.6), Color = C.white })
+	part(model, { Name = "Counter", Size = Vector3.new(12, 0.4, 1.4), CFrame = CFrame.new(0, 3.2, -5.6), Color = C.white })
+	part(model, { Size = Vector3.new(12, 2.8, 1), CFrame = CFrame.new(0, 1.8, -5.6), Color = C.brown })
+	part(model, { Size = Vector3.new(10, 0.3, 0.8), CFrame = CFrame.new(0, 5, -9.1), Color = C.wood })
+	for i = 0, 3 do
+		ball(model, Vector3.new(-3.6 + i * 2.4, 5.5, -9.1), 0.8, RAINBOW[i + 1])
+	end
+	-- Tische und Stühle
+	for _, t in ipairs({ { -5, -1 }, { 5, -1 }, { -5, 5 }, { 5, 5 } }) do
+		local tx, tz = t[1], t[2]
+		cylinder(model, CFrame.new(tx, 2.6, tz), 3.2, 0.25, C.white)
+		cylinder(model, CFrame.new(tx, 1.4, tz), 0.4, 2.2, C.dark)
+		part(model, { Size = Vector3.new(2.6, 0.05, 2.6), CFrame = CFrame.new(tx, 2.75, tz) * CFrame.Angles(0, math.pi / 4, 0), Color = C.red })
+		for _, side in ipairs({ -1, 1 }) do
+			local cf = CFrame.lookAt(Vector3.new(tx + side * 2.6, 1.5, tz), Vector3.new(tx, 1.5, tz))
+			local chair = part(model, { Class = "Seat", Name = "DineSeat", Size = Vector3.new(1.8, 0.4, 1.8), CFrame = cf, Color = C.orange })
+			chair:SetAttribute("DineSeat", true)
+			part(model, { Size = Vector3.new(1.8, 2, 0.3), CFrame = cf * CFrame.new(0, 1.1, 0.85), Color = C.orange })
+			for _, lx in ipairs({ -0.7, 0.7 }) do
+				for _, lz in ipairs({ -0.7, 0.7 }) do
+					part(model, { Size = Vector3.new(0.2, 1.3, 0.2), CFrame = cf * CFrame.new(lx, -0.8, lz), Color = C.dark })
+				end
+			end
+		end
+	end
+	-- Lampen
+	for _, p in ipairs({ { -5, 2 }, { 5, 2 } }) do
+		local bulb = ball(model, Vector3.new(p[1], h - 0.6, p[2]), 1, C.yellow, { Material = Enum.Material.Neon })
+		local light = Instance.new("PointLight")
+		light.Range = 16
+		light.Brightness = 1
+		light.Color = Color3.fromRGB(255, 220, 160)
+		light.Parent = bulb
+	end
+	local sign = part(model, { Name = "Sign", Size = Vector3.new(9, 1.8, 0.3), CFrame = CFrame.new(0, h + 2, 9.8), Color = C.red })
+	nameGui(sign)
+	iconBillboard(sign, "🍝", 2.6)
+	return model
+end
+
+-- Bowlingbahn: 2 Bahnen, Pins/Kugeln/Anzeigetafeln bleiben Platzhalter (werden bewegt)
+builders.BowlingAlley = function()
+	local model = newModel("BowlingAlley")
+	part(model, { Size = Vector3.new(23.6, 0.4, 39.6), CFrame = CFrame.new(0, 0.2, 0), Color = Color3.fromRGB(90, 70, 140) })
+	-- Seiten- und Rückwand, buntes Dach
+	for _, x in ipairs({ -11.6, 11.6 }) do
+		part(model, { Size = Vector3.new(0.4, 6, 39.6), CFrame = CFrame.new(x, 3.4, 0), Color = C.purple })
+		part(model, { Size = Vector3.new(0.5, 0.4, 39.6), CFrame = CFrame.new(x, 6.5, 0), Color = C.pink, Material = Enum.Material.Neon })
+	end
+	part(model, { Size = Vector3.new(23.6, 9, 0.4), CFrame = CFrame.new(0, 4.9, -19.6), Color = C.dark })
+	part(model, { Size = Vector3.new(24.4, 0.5, 30), CFrame = CFrame.new(0, 9.6, -5), Color = C.purple })
+	for i = 0, 5 do
+		part(model, { Size = Vector3.new(24.4, 0.2, 0.6), CFrame = CFrame.new(0, 9.3, -18 + i * 5.5), Color = RAINBOW[i + 1], Material = Enum.Material.Neon })
+	end
+	for _, laneX in ipairs({ -5.5, 5.5 }) do
+		local lane = (laneX < 0) and 1 or 2
+		-- Bahn mit Rinnen
+		part(model, { Name = "LaneFloor", Size = Vector3.new(4, 0.2, 30), CFrame = CFrame.new(laneX, 0.5, -1.5), Color = Color3.fromRGB(230, 190, 130), Material = Enum.Material.Wood })
+		for _, side in ipairs({ -1, 1 }) do
+			part(model, { Size = Vector3.new(0.8, 0.15, 30), CFrame = CFrame.new(laneX + side * 2.4, 0.42, -1.5), Color = C.grey })
+			part(model, { Size = Vector3.new(0.3, 0.8, 30), CFrame = CFrame.new(laneX + side * 3, 0.8, -1.5), Color = C.white })
+		end
+		part(model, { Size = Vector3.new(4.6, 0.25, 0.25), CFrame = CFrame.new(laneX, 0.62, 13), Color = C.red })
+		-- Pins (Dreieck, Kopfpin vorne)
+		local index = 0
+		for row = 0, 3 do
+			for k = 0, row do
+				index = index + 1
+				local px = laneX + (k - row / 2) * 0.95
+				local pz = -12.5 - row * 0.85
+				local pin = part(model, {
+					Class = "Part", Name = "BowlingPin", Shape = Enum.PartType.Cylinder,
+					Size = Vector3.new(1.5, 0.5, 0.5), CFrame = upright(px, 1.35, pz), Color = C.white, CanCollide = false,
+				})
+				pin:SetAttribute("Lane", lane)
+				pin:SetAttribute("Index", index)
+			end
+		end
+		-- Kugel
+		local ball_ = part(model, { Name = "BowlingBall", Shape = Enum.PartType.Ball, Size = Vector3.new(1.1, 1.1, 1.1), CFrame = CFrame.new(laneX, 1.15, 15.5), Color = (lane == 1) and C.blue or C.pink, CanCollide = false })
+		ball_:SetAttribute("Lane", lane)
+		-- Startfeld (dort erscheinen die Knöpfe)
+		local start = part(model, { Name = "LaneStart" .. lane, Size = Vector3.new(4, 0.2, 3), CFrame = CFrame.new(laneX, 0.5, 16.5), Color = C.yellow })
+		start:SetAttribute("Lane", lane)
+		-- Anzeigetafel
+		local board = part(model, { Name = "ScoreBoard", Size = Vector3.new(7, 4, 0.3), CFrame = CFrame.new(laneX, 7, -19.2), Color = C.black })
+		board:SetAttribute("Lane", lane)
+		local gui = Instance.new("SurfaceGui")
+		gui.Name = "Score"
+		gui.Face = Enum.NormalId.Back
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 40
+		gui.LightInfluence = 0
+		local text = Instance.new("TextLabel")
+		text.Name = "Label"
+		text.BackgroundTransparency = 1
+		text.Size = UDim2.new(1, -16, 1, -12)
+		text.Position = UDim2.new(0, 8, 0, 6)
+		text.TextScaled = true
+		text.Font = Enum.Font.FredokaOne
+		text.TextColor3 = Color3.fromRGB(255, 240, 120)
+		text.Text = "🎳"
+		text.Parent = gui
+		gui.Parent = board
+	end
+	-- Kugelrückgabe und Bänke
+	part(model, { Size = Vector3.new(2, 1.2, 4), CFrame = CFrame.new(0, 1, 16), Color = C.dark })
+	for _, x in ipairs({ -8, 8 }) do
+		part(model, { Size = Vector3.new(4, 1, 1.6), CFrame = CFrame.new(x, 0.9, 18.6), Color = C.orange })
+	end
+	local sign = part(model, { Name = "Sign", Size = Vector3.new(10, 2, 0.3), CFrame = CFrame.new(0, 11, 14), Color = C.pink })
+	nameGui(sign)
+	iconBillboard(sign, "🎳", 3)
+	return model
+end
+
+builders.Cafe = function()
+	return buildStall("Cafe", C.brown, C.cream, "☕", function(model)
+		cylinder(model, CFrame.new(-1.8, 7.5, -1), 1.8, 1.6, C.white)
+		cylinder(model, CFrame.new(-1.8, 8.35, -1), 1.6, 0.15, C.brown)
+		part(model, { Size = Vector3.new(0.3, 1, 0.9), CFrame = CFrame.new(-0.75, 7.5, -1), Color = C.white })
+		ball(model, Vector3.new(-1.8, 9.2, -1), 0.6, C.white, { Transparency = 0.4 })
+	end)
 end
 
 builders.FerrisWheel = function()

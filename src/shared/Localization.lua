@@ -145,6 +145,7 @@ local STRINGS = {
 	sub_fountains = { de = "Brunnen", en = "Fountains" },
 	sub_food = { de = "Essen", en = "Food" },
 	sub_drinks = { de = "Getränke", en = "Drinks" },
+	sub_dining = { de = "Restaurant", en = "Dining" },
 	sub_facilities = { de = "Toiletten & Sauberkeit", en = "Restrooms & Cleanliness" },
 	sub_rides_small = { de = "Klein", en = "Small" },
 	sub_rides_medium = { de = "Mittel", en = "Medium" },
