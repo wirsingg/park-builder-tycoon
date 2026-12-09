@@ -108,6 +108,60 @@ def clean_key(key):
     return key
 
 
+def import_old_ids(state):
+    """Sucht neben diesem Ordner (Desktop, Downloads, Dokumente ...) nach alten Projekt-Kopien
+    und übernimmt deren hochgeladene IDs, damit nichts doppelt hochgeladen wird."""
+    roots = set()
+    here = os.path.abspath(ROOT)
+    for up in (os.path.dirname(here), os.path.dirname(os.path.dirname(here))):
+        roots.add(up)
+    home = os.path.expanduser("~")
+    for sub in ("Desktop", "Downloads", "Documents", "Dokumente", os.path.join("OneDrive", "Desktop"), os.path.join("OneDrive", "Dokumente")):
+        roots.add(os.path.join(home, sub))
+    found = 0
+    seen = set()
+    for root in roots:
+        if not os.path.isdir(root):
+            continue
+        for dirpath, dirnames, filenames in os.walk(root):
+            depth = dirpath[len(root):].count(os.sep)
+            if depth > 4:
+                dirnames[:] = []
+                continue
+            dirnames[:] = [d for d in dirnames if not d.startswith(".") and d not in ("node_modules", "out", "AppData")]
+            if os.path.abspath(dirpath).startswith(here):
+                continue
+            for fn in filenames:
+                path = os.path.join(dirpath, fn)
+                if path in seen:
+                    continue
+                if fn == "uploaded_assets.json":
+                    seen.add(path)
+                    try:
+                        with open(path, encoding="utf-8") as f:
+                            old = json.load(f)
+                        for kind in ("models", "sounds"):
+                            for name, num in (old.get(kind) or {}).items():
+                                if int(num) > 0 and name not in state[kind]:
+                                    state[kind][name] = int(num)
+                                    found += 1
+                    except Exception:  # noqa: BLE001
+                        pass
+                elif fn == "AssetIds.lua" and dirpath.endswith(os.path.join("src", "shared")):
+                    seen.add(path)
+                    try:
+                        with open(path, encoding="utf-8") as f:
+                            lua = f.read()
+                        for name, num in re.findall(r"\n\t(\w+) = (\d+),", lua):
+                            kind = "sounds" if name in SOUND_SHEETS else "models"
+                            if int(num) > 0 and name not in state[kind]:
+                                state[kind][name] = int(num)
+                                found += 1
+                    except Exception:  # noqa: BLE001
+                        pass
+    return found
+
+
 def introspect_user(key):
     """Fragt Roblox, zu welchem Konto der Schlüssel gehört (klappt nicht immer, dann wird gefragt)."""
     try:
@@ -183,6 +237,11 @@ def main():
         if int(num) > 0:
             kind = "sounds" if name in SOUND_SHEETS else "models"
             state[kind].setdefault(name, int(num))
+    # IDs aus älteren Projekt-Ordnern übernehmen (z. B. Desktop\ParkBuilderTycoon-Projekt\...)
+    imported = import_old_ids(state)
+    if imported:
+        print("Aus einem älteren Projekt-Ordner übernommen: %d bereits hochgeladene IDs." % imported)
+        write_lua(state["models"], state["sounds"])
 
     jobs = []
     if args.only in ("all", "models") or os.path.exists(os.path.join(FBX_DIR, args.only + ".fbx")):
