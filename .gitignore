@@ -5,3 +5,8 @@
 !assets/**
 sourcemap.json
 .DS_Store
+__pycache__/
+tools/blender/out/textures/
+tools/sounds/out/preview/
+tools/uploaded_assets.json
+tools/blender/out/previews/*.png

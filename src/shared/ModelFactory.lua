@@ -6,12 +6,14 @@
 	Animierte Teile sind Unter-Modelle mit eigenem PrimaryPart "Pivot" (Drehpunkt).
 	Sitze tragen das Attribut RideSeat = true und haben CanTouch = false
 	(man setzt sich nur über das Einsteigen, nicht durch Berühren).
-	Später können diese Modelle durch echte Meshes ersetzt werden, solange die Namen gleich bleiben.
+	Sind die detaillierten Blender-Modelle hochgeladen (siehe AssetIds / MeshLibrary), werden sie
+	automatisch über die Platzhalter gelegt; die Platzhalter-Teile bleiben unsichtbar für Sitze, Kollision usw.
 ]]
 
 local Catalog = require(script.Parent.Catalog)
 local Config = require(script.Parent.Config)
 local CoasterTrack = require(script.Parent.CoasterTrack)
+local MeshLibrary = require(script.Parent.MeshLibrary)
 
 local ModelFactory = {}
 
@@ -1199,6 +1201,8 @@ function ModelFactory.Build(itemId)
 		base.Size = size
 		base.CFrame = cf
 	end
+	-- Detaillierte Blender-Modelle drüberlegen, sobald sie hochgeladen sind (sonst bleibt der Platzhalter)
+	MeshLibrary.Dress(model, itemId)
 	return model
 end
 

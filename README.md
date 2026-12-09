@@ -2,7 +2,7 @@
 
 Ein Roblox-Freizeitpark-Tycoon: Jeder Spieler baut auf einem eigenen 40 × 40-Grundstück einen Park, NPC-Gäste fahren mit, essen und zahlen Park-Coins, und man kann die Parks anderer Spieler besuchen.
 
-Dieses Repo enthält den kompletten Luau-Code im **Rojo**-Format. Alle Modelle sind vorerst Platzhalter aus einfachen Roblox-Parts (bunter Spielzeug-Look) und können später durch echte Modelle ersetzt werden.
+Dieses Repo enthält den kompletten Luau-Code im **Rojo**-Format, dazu 44 detaillierte 3D-Modelle mit Texturen (Blender) und ein Sound-Paket. Ohne hochgeladene Modelle zeigt das Spiel einfache Platzhalter aus Roblox-Parts (siehe „3D-Modelle und Sounds hochladen“).
 
 ---
 
@@ -87,6 +87,60 @@ Die Robux-Preise der Pakete stehen zusätzlich in `Config.SpecialCoinPacks`, `Co
 
 ---
 
+## 3D-Modelle und Sounds hochladen (detaillierte Optik + Geräusche)
+
+Im Repo liegen **44 detaillierte 3D-Modelle** (alle Fahrgeschäfte, Stände, Toilette, Aussichtsturm, Eingang, Bäume, Deko, Wasser, Brücken, Wege) als FBX mit eingebauten Texturen (Holz, Metall, Ziegel, Stein, Laub …) in `tools/blender/out/fbx/`, und ein **Sound-Paket** mit 51 Geräuschen und 4 Musikstücken in `tools/sounds/out/` (`Sfx.ogg`, `Loops.ogg`, `Music.ogg`).
+Solange nichts hochgeladen ist, läuft das Spiel wie bisher mit den Platzhaltern und ohne Ton. Sobald die Asset-IDs in `src/shared/AssetIds.lua` stehen, tauscht das Spiel die Optik automatisch aus und spielt die Sounds.
+
+### Weg 1 (empfohlen): Alles mit einem Befehl hochladen
+
+1. **API-Schlüssel anlegen:** <https://create.roblox.com/dashboard/credentials> → *Create API Key* → Name z. B. „ParkUpload“ → bei *Access Permissions* die API **Assets** hinzufügen, **Read** und **Write** anhaken → bei *Accepted IP Addresses* `0.0.0.0/0` eintragen → *Save & Generate Key* → Schlüssel kopieren (wird nur einmal gezeigt).
+2. **Deine Benutzer-ID:** dein Roblox-Profil öffnen, die Zahl in der Adresse `roblox.com/users/<ZAHL>/profile`.
+3. Im Repo-Ordner eine Eingabeaufforderung öffnen und ausführen (Python 3 nötig, keine Zusatzpakete):
+   ```
+   python tools/upload_assets.py --key DEIN_SCHLÜSSEL --user DEINE_ID
+   ```
+   Das dauert ein paar Minuten (47 Dateien). Die IDs landen automatisch in `src/shared/AssetIds.lua`. Bricht etwas ab: einfach nochmal starten, Fertiges wird übersprungen.
+4. `python tools/build_rbxlx.py` (oder Rojo) und in Studio auf **Play**. In der Ausgabe steht dann „[MeshLibrary] 44 detaillierte Modelle bereit“.
+
+Wichtig: Das Spiel muss **dir** gehören (oder mit `--group GRUPPEN_ID` der Gruppe), sonst darf es die Modelle nicht laden. Audio-Uploads sind bei Roblox auf 10 pro Monat begrenzt (ohne Ausweis-Verifizierung) – wir brauchen nur 3.
+
+### Weg 2: Von Hand in Studio
+
+1. *Home → Import 3D* (3D-Importer) → eine FBX-Datei aus `tools/blender/out/fbx/` wählen → *Import*. Den Namen so lassen, wie die Datei heißt (z. B. `Carousel`).
+2. Im Explorer unter **ReplicatedStorage** einen Ordner **ParkModels** anlegen und das importierte Modell hineinziehen. Fertig – das Spiel nimmt es automatisch (keine ID nötig).
+   *(Dauerhafter: Modell rechtsklicken → „Save to Roblox“ und die Asset-ID in `AssetIds.lua` eintragen. Dann übersteht es auch ein neues Erzeugen der .rbxlx-Datei.)*
+3. Sounds: *Home → Toolbox → Audio-Symbol → Import* bzw. über den *Asset Manager → Bulk Import* die drei Dateien `Sfx.ogg`, `Loops.ogg`, `Music.ogg` hochladen, jeweils Rechtsklick → *Copy Asset ID* und bei `AssetIds.SoundSheets` eintragen.
+
+### Was man hört (und wo es eingestellt wird)
+
+| Wann | Sound |
+|---|---|
+| Jeder Knopf, Fenster, Fehler-/Info-Meldung | Klick, Fehler-Ton, Hinweis-Ton |
+| Bauen / fertig / abreißen | Holz-Klopfen bzw. Plopp (Wege), Baustellenlärm während der Bauzeit, Glockenspiel wenn fertig, Krachen beim Abriss |
+| Coins bekommen, 💎, Park-Level steigt, Robux-Kauf | Münz-Klimpern, Funkeln, Fanfare, Kassenklingeln |
+| Essen/Getränk kaufen, essen, trinken | Kasse am Stand, Knuspern bzw. Schlürfen, an Pommes/Burger/Wurst/Pizza brutzelt es |
+| Toilette | Tür auf, Tür zu, Spülung, Tür auf |
+| Aussichtsturm | Aufzug-Gong unten und oben |
+| Fahrgeschäfte | Startglocke/Hupe, Motor, eigene Melodie (Karussell-Drehorgel, Teetassen-Spieluhr, Riesenrad), Bremse; Achterbahn: Kettenlift-Klacken, Rollen, **Schreie in den Abfahrten**; Inferno Drop: Lift, Auslösen, Schreie, Lava-Brodeln; Autoscooter: Summen und **Rums bei Zusammenstößen** |
+| Atmosphäre | Parkmusik, Menschenmenge (lauter je mehr Gäste), Vögel in Bäumen, Plätschern an Teichen/Brunnen |
+
+- Lautstärken, Reichweiten und Tonhöhen-Variation: `src/shared/SoundConfig.lua`.
+- Einen Sound gegen einen aus dem Creator Store tauschen: in `SoundConfig.Override` eintragen, z. B. `coin = "rbxassetid://123…"`.
+- 🔊-Knopf oben: alles an → Musik aus → alles aus.
+- Die Sounds sind zum Teil CC0-Aufnahmen von Kenney (www.kenney.nl), der Rest ist selbst erzeugt (`tools/sounds/build_soundpack.py`) – alles frei verwendbar.
+
+### Modelle ändern
+
+Die Modelle werden komplett per Skript in Blender gebaut (`tools/blender/`, Python mit `pip install bpy`):
+```
+python tools/blender/build_all.py             # alle Modelle + Vorschaubilder
+python tools/blender/build_all.py Carousel    # nur eines
+```
+Vorschaubilder landen in `tools/blender/out/previews/`. Danach die geänderten Modelle erneut hochladen (`upload_assets.py --only Carousel --force`).
+
+Technik: Der Platzhalter wird weiterhin gebaut (Sitze, Drehpunkte, Kollision, Schilder, Türen), nur unsichtbar. Die Meshes hängen an denselben beweglichen Teilen (`Rotor`, `Horse1…`, `Wheel`, `Gondola1…`, `Cup1…`, `Car…`), deshalb funktionieren alle Animationen unverändert. Drei kleine Marker-Würfel im Modell sorgen dafür, dass Lage, Drehung und Größe nach dem Import exakt stimmen.
+
 ## Projektstruktur
 
 ```
@@ -95,7 +149,12 @@ src/shared/                 → ReplicatedStorage.Shared (Server + Client)
   Config.lua                Alle Zahlen: Startgeld, Offline-Rate, Robux-IDs …
   Catalog.lua               Baukatalog: Preise, Bauzeiten, Park-Level, Tickets, Menü-Struktur, Kapazität
   Localization.lua          Alle Texte Deutsch/Englisch
-  ModelFactory.lua          Platzhalter-Modelle aus Parts
+  ModelFactory.lua          Platzhalter-Modelle aus Parts (Funktion: Sitze, Drehpunkte, Kollision)
+  MeshLibrary.lua           Legt die detaillierten Blender-Modelle über die Platzhalter
+  AssetIds.lua              Asset-IDs der hochgeladenen Modelle und Sound-Pakete
+  Audio.lua                 Sounds abspielen (3D an Objekten, 2D für den Spieler, Dauergeräusche)
+  SoundConfig.lua           Lautstärken, Reichweiten, eigene Sound-IDs
+  SoundSheet.lua            (automatisch) wo jeder Sound im Sound-Paket liegt
   CoasterTrack.lua          Streckenverlauf der Holzachterbahn
   GridUtil.lua              Raster-Mathematik
   Remotes.lua               Client-Server-Kommunikation
@@ -115,6 +174,12 @@ src/client/                 → StarterPlayerScripts.Client
   Controllers/UIController  Komplette Oberfläche
   Controllers/BuildController  Bau-Vorschau, Platzieren, Abreißen
   Controllers/RideController   Kamera, Einsteigen-Knöpfe, Baustellen-Countdown
+  Controllers/SoundController  Klicks, Münzen, Fanfare, Parkmusik, Menschenmenge, 🔊-Knopf
+tools/
+  build_rbxlx.py            .rbxlx-Datei bauen
+  upload_assets.py          Modelle + Sounds zu Roblox hochladen, IDs eintragen
+  blender/                  Blender-Skripte der 3D-Modelle (out/fbx = fertige Modelle, out/previews = Bilder)
+  sounds/                   Sound-Paket (samples = CC0-Aufnahmen, out = fertige Pakete)
 ```
 
 ## Spielstand speichern (DataStore)
@@ -134,7 +199,7 @@ Alle Preise, Bauzeiten und Park-Level-Grenzen stehen in `src/shared/Catalog.lua`
 
 ## Hinweise / bekannte Grenzen des MVP
 
-- Modelle sind Platzhalter. Neue Modelle können eingebaut werden, solange die Namen der beweglichen Teile (`Rotor`, `Horse1…`, `Wheel`, `Gondola1…`, `Car…`, `EntrancePost`) gleich bleiben.
+- Ohne hochgeladene Modelle (siehe oben) sieht man die einfachen Platzhalter. Eigene Modelle können eingebaut werden, solange die Namen der beweglichen Teile (`Rotor`, `Horse1…`, `Wheel`, `Gondola1…`, `Car…`, `EntrancePost`) gleich bleiben.
 - NPC-Gäste zahlen immer den Standard-Ticketpreis; der einstellbare Preis gilt für echte Besucher.
 - Besuchsserver und Teleports funktionieren nur im veröffentlichten Spiel, nicht in Studio.
 - Eine Besuchskopie zeigt den letzten gespeicherten Stand des Parks.

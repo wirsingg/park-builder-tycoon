@@ -12,6 +12,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Catalog = require(Shared.Catalog)
 local GridUtil = require(Shared.GridUtil)
+local Audio = require(Shared.Audio)
 
 local GuestService = {}
 
@@ -393,11 +394,26 @@ function GuestService.UseToilet(character, toiletModel, seconds)
 	end
 	character:SetAttribute("InToilet", true)
 	local outside = door.CFrame * CFrame.new(0, 1.3, 2.5) * CFrame.Angles(0, math.pi, 0)
+	Audio.PlayAt("door_open", door)
 	character:PivotTo(door.CFrame * CFrame.new(0, 0.6, -1.5))
 	GuestService.SetHidden(character, true)
 	door.Color = Color3.fromRGB(240, 80, 80) -- Tür "besetzt"
-	task.wait(seconds or Config.TOILET_SECONDS)
+	task.delay(0.4, function()
+		if door.Parent then
+			Audio.PlayAt("door_close", door)
+		end
+	end)
+	local waitTime = seconds or Config.TOILET_SECONDS
+	task.delay(math.max(0.8, waitTime - 2.2), function()
+		if door.Parent then
+			Audio.PlayAt("toilet_flush", door)
+		end
+	end)
+	task.wait(waitTime)
 	if character.Parent then
+		if door.Parent then
+			Audio.PlayAt("door_open", door)
+		end
 		character:PivotTo(outside)
 		GuestService.SetHidden(character, false)
 		character:SetAttribute("InToilet", nil)
@@ -485,6 +501,9 @@ local function visitStall(plot, guest, att)
 	end
 	if price > 0 then
 		pay(plot, price)
+		if need == "food" or need == "drink" then
+			Audio.PlayAt("cash_register", att.entry.model:FindFirstChild("Counter") or att.entry.model, 0.5)
+		end
 	end
 	bubble(guest.model, att.def.icon)
 	if need == "toilet" then
@@ -560,6 +579,7 @@ local function runGuest(plot, guest)
 			Services.EconomyService.AddReputation(plot.ownerPlayer, 1)
 			Services.EconomyService.AddSmiley(plot.ownerPlayer, true)
 			bubble(guest.model, "😊")
+			Audio.PlayAt("guest_happy", guest.model)
 		elseif guest.happiness < Config.UNHAPPY_THRESHOLD then
 			Services.EconomyService.AddSmiley(plot.ownerPlayer, false)
 			bubble(guest.model, "😞")

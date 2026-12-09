@@ -15,6 +15,7 @@ local Catalog = require(Shared.Catalog)
 local CoasterTrack = require(Shared.CoasterTrack)
 local ModelFactory = require(Shared.ModelFactory)
 local Remotes = require(Shared.Remotes)
+local Audio = require(Shared.Audio)
 
 local RideService = {}
 
@@ -438,6 +439,146 @@ function RideService.PlayerBoard(player, ride)
 	Services.EconomyService.Notify(player, "ride_boarding")
 end
 
+
+---------------------------------------------------------------------------
+-- Geräusche der Fahrgeschäfte
+---------------------------------------------------------------------------
+local RIDE_SOUNDS = {
+	-- loops: Dauergeräusche während der Fahrt (at = Unter-Modell, an dem der Sound hängt)
+	Carousel = { start = "ride_bell", stop = "ride_brake", loops = { { "loop_carousel" }, { "music_carousel" } } },
+	Teacups = { start = "ride_bell", stop = "ride_brake", loops = { { "loop_teacups" }, { "music_teacups" } } },
+	FerrisWheel = { start = "ride_bell", loops = { { "loop_ferris", "Wheel" }, { "music_ferris" } } },
+	BumperCars = { start = "ride_horn", stop = "ride_brake", loops = { { "loop_bumper" } } },
+	WoodenCoaster = { start = "ride_horn", stop = "ride_brake", loops = {} },
+	InfernoDrop = { start = "ride_bell", loops = {}, ambient = { "loop_lava" } },
+}
+
+local function soundAnchor(ride, subName)
+	if subName then
+		local sub = ride.model:FindFirstChild(subName)
+		if sub and sub:IsA("Model") and sub.PrimaryPart then
+			return sub.PrimaryPart
+		end
+	end
+	return ride.model.PrimaryPart
+end
+
+local function setupSounds(ride)
+	local cfg = RIDE_SOUNDS[ride.def.rideType]
+	local snd = { loops = {}, cfg = cfg, nextScream = 0 }
+	ride.sounds = snd
+	if not cfg then
+		return
+	end
+	for _, spec in ipairs(cfg.loops) do
+		local s = Audio.Loop(spec[1], soundAnchor(ride, spec[2]))
+		if s then
+			table.insert(snd.loops, s)
+		end
+	end
+	for _, key in ipairs(cfg.ambient or {}) do
+		Audio.SetPlaying(Audio.Loop(key, ride.model.PrimaryPart), true)
+	end
+	if ride.def.rideType == "WoodenCoaster" then
+		local car = soundAnchor(ride, "Car1")
+		snd.chain = Audio.Loop("loop_coaster_chain", car)
+		snd.roll = Audio.Loop("loop_coaster_roll", car)
+		snd.car = car
+	elseif ride.def.rideType == "InfernoDrop" then
+		local car = soundAnchor(ride, "Car")
+		snd.lift = Audio.Loop("loop_drop_lift", car)
+		snd.car = car
+	elseif ride.def.rideType == "BumperCars" then
+		-- Rums, wenn zwei Wagen zusammenstoßen
+		local lastBump = 0
+		for _, car in ipairs(ride.anim.cars or {}) do
+			car.chassis.Touched:Connect(function(other)
+				if ride.state ~= "running" then
+					return
+				end
+				local otherCar = other:FindFirstAncestorWhichIsA("Model")
+				if otherCar and otherCar ~= car.model and otherCar.Parent == ride.model and string.sub(otherCar.Name, 1, 3) == "Car" then
+					local now = os.clock()
+					local speed = car.chassis.AssemblyLinearVelocity.Magnitude
+					if now - lastBump > 0.25 and speed > 6 then
+						lastBump = now
+						Audio.PlayAt("bump", car.chassis, math.clamp(speed / 18, 0.4, 1))
+					end
+				end
+			end)
+		end
+	end
+end
+
+local function soundsStart(ride)
+	local snd = ride.sounds
+	if not snd or not snd.cfg then
+		return
+	end
+	if snd.cfg.start then
+		Audio.PlayAt(snd.cfg.start, ride.model:FindFirstChild("EntrancePost") or ride.model.PrimaryPart)
+	end
+	for _, s in ipairs(snd.loops) do
+		Audio.SetPlaying(s, true)
+	end
+	snd.phase = nil
+end
+
+local function soundsStop(ride)
+	local snd = ride.sounds
+	if not snd or not snd.cfg then
+		return
+	end
+	for _, s in ipairs(snd.loops) do
+		Audio.SetPlaying(s, false)
+	end
+	Audio.SetPlaying(snd.chain, false)
+	Audio.SetPlaying(snd.roll, false)
+	Audio.SetPlaying(snd.lift, false)
+	if snd.cfg.stop then
+		Audio.PlayAt(snd.cfg.stop, ride.model.PrimaryPart)
+	end
+end
+
+-- Jede Frame: Achterbahn-Kette/Rollen/Schreie, Freifall-Turm
+local function soundsUpdate(ride)
+	local snd = ride.sounds
+	if not snd then
+		return
+	end
+	local rideType = ride.def.rideType
+	if rideType == "WoodenCoaster" and ride.anim.s then
+		local _, dir, sample = CoasterTrack.At(ride.anim.s)
+		local onLift = sample and sample.lift
+		Audio.SetPlaying(snd.chain, onLift == true)
+		Audio.SetPlaying(snd.roll, not onLift)
+		if snd.roll then
+			local v = CoasterTrack.Speed(ride.anim.s)
+			snd.roll.Volume = math.clamp(v / 40, 0.15, 1) * 0.6
+			snd.roll.PlaybackSpeed = 0.85 + math.clamp(v / 60, 0, 0.5)
+		end
+		-- Schreie in steilen Abfahrten
+		if dir.Y < -0.4 and ride.t > snd.nextScream then
+			snd.nextScream = ride.t + 4
+			Audio.PlayAt((math.random() < 0.5) and "scream_coaster" or "scream_coaster2", snd.car)
+			Audio.PlayAt("ride_whoosh", snd.car, 0.7)
+		end
+	elseif rideType == "InfernoDrop" then
+		local t = ride.t
+		local phase = (t >= 2 and t < 10) and "lift" or (t >= 13 and t < 14.4) and "fall" or (t >= 14.4 and t < 16.5) and "brake" or "idle"
+		if phase ~= snd.phase then
+			Audio.SetPlaying(snd.lift, phase == "lift")
+			if phase == "fall" then
+				Audio.PlayAt("drop_release", snd.car)
+				Audio.PlayAt("scream_drop", snd.car)
+			elseif phase == "brake" then
+				Audio.PlayAt("ride_brake", snd.car)
+			end
+			snd.phase = phase
+		end
+	end
+end
+
 ---------------------------------------------------------------------------
 -- Fahrtzyklus
 ---------------------------------------------------------------------------
@@ -453,11 +594,13 @@ local function startRun(ride)
 	if ride.animator.start then
 		ride.animator.start(ride)
 	end
+	soundsStart(ride)
 	running[ride] = true
 end
 
 local function endRun(ride)
 	running[ride] = nil
+	soundsStop(ride)
 	if ride.animator.stop then
 		ride.animator.stop(ride)
 	end
@@ -535,6 +678,10 @@ function RideService.Register(plot, entry)
 	if ride.animator and ride.animator.setup then
 		ride.animator.setup(ride)
 	end
+	local okSounds, soundErr = pcall(setupSounds, ride)
+	if not okSounds then
+		warn("[RideService] Sounds:", soundErr)
+	end
 
 	local post = model:FindFirstChild("EntrancePost")
 	if post then
@@ -588,6 +735,9 @@ function RideService.Start()
 			if ride.alive and ride.model.Parent then
 				ride.t = ride.t + dt
 				local ok, err = pcall(ride.animator.update, ride, dt)
+				if ok then
+					pcall(soundsUpdate, ride)
+				end
 				if not ok then
 					warn("[RideService] Animationsfehler", ride.def.rideType, err)
 					running[ride] = nil
