@@ -38,6 +38,20 @@ function RideController.ToggleCamera()
 end
 
 local function localizePrompt(prompt)
+	if prompt.Name == "StallPrompt" then
+		local stallId = prompt:GetAttribute("ItemId")
+		local stallDef = stallId and Catalog.Get(stallId)
+		if stallDef then
+			local price = prompt:GetAttribute("Price") or stallDef.price
+			if prompt:GetAttribute("Owner") == player.UserId then
+				prompt.ActionText = State.T("stall_prompt")
+			else
+				prompt.ActionText = State.T("stall_prompt_paid", price)
+			end
+			prompt.ObjectText = stallDef.icon .. " " .. Catalog.Name(stallId, State.Lang())
+		end
+		return
+	end
 	if prompt.Name ~= "RidePrompt" then
 		return
 	end

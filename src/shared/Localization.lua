@@ -68,6 +68,13 @@ local STRINGS = {
 	ride_camera = { de = "Kamera", en = "Camera" },
 	paid_ticket = { de = "Ticket bezahlt: {1} Coins", en = "Ticket paid: {1} coins" },
 
+	-- Stände
+	stall_prompt = { de = "Kaufen", en = "Buy" },
+	stall_prompt_paid = { de = "Kaufen ({1} Coins)", en = "Buy ({1} coins)" },
+	msg_bought_food = { de = "Guten Appetit! Klicke zum Essen.", en = "Enjoy! Click to eat." },
+	msg_hands_full = { de = "Du hast schon genug in der Hand.", en = "Your hands are full." },
+	msg_yum = { de = "Mmmh, lecker!", en = "Yum!" },
+
 	-- Besuchen
 	visit_title = { de = "Parks besuchen", en = "Visit parks" },
 	visit_here = { de = "Auf diesem Server", en = "On this server" },

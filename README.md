@@ -10,10 +10,10 @@ Dieses Repo enthält den kompletten Luau-Code im **Rojo**-Format. Alle Modelle s
 
 | Bereich | Inhalt |
 |---|---|
-| Welt | Zentraler Platz mit Brunnen, 6 Grundstücke pro Server (2 Reihen à 3), Eingang jeweils zum Platz hin |
+| Welt | Zentraler Platz mit Brunnen und Blumen, 6 Grundstücke pro Server (2 Reihen à 3). Zu jedem Park führt eine Allee mit großen Bäumen, Blumen, Hecken, Laternen und Blumenbogen; zwischen den Parks Baumreihen, außen herum Wald |
 | Wege | Pflasterweg, Kiesweg, Holzbohlen (gedrückt halten und ziehen zum Malen) |
 | Deko | Eiche, Kiefer, Palme, Kirschblütenbaum, Hecke, Blumenbeet, Sitzbank, Mülleimer, Laterne, Springbrunnen |
-| Stände | Limonadenstand, Pommesbude, Eisstand |
+| Stände | Limonadenstand, Pommesbude, Eisstand. Spieler kaufen an der Theke („Kaufen“) Essen, halten es in der Hand und essen es per Klick. Besucher zahlen an den Parkbesitzer |
 | Fahrgeschäfte | Kinderkarussell, Teetassenfahrt, Riesenrad, Autoscooter-Arena, Holzachterbahn, **Inferno Drop** (Robux-Special) |
 | Fahren | Echte Sitze, Einsteigen per Knopf („E“ oder antippen), Kamera-Umschalter. Autoscooter selbst steuerbar (Physik), alle anderen als Animation |
 | NPC-Gäste | Kommen durch den Eingang, laufen nur über Wege, fahren mit, kaufen Essen, zahlen Coins, bringen Ruf |
@@ -99,6 +99,7 @@ src/server/                 → ServerScriptService.Server
   Services/PlotService      Welt, Grundstücke, Wegenetz
   Services/BuildService     Bauen, Abreißen, Bau-Timer, Ticketpreise
   Services/RideService      Fahrgeschäfte: Einsteigen, Fahrtzyklus, Animationen
+  Services/StallService     Essen kaufen an Ständen
   Services/GuestService     NPC-Gäste
   Services/EconomyService   Coins, Ruf, Offline-Einkommen
   Services/VisitService     Besuchen, Favoriten, Teleports

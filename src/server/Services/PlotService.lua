@@ -72,6 +72,174 @@ local function plotCFrame(index)
 	return CFrame.new(x, 0, z) * CFrame.Angles(0, math.pi, 0)
 end
 
+---------------------------------------------------------------------------
+-- Natur: geschmückte Alleen zu jedem Park, Baumreihen zwischen den Grundstücken, Wald außen herum
+---------------------------------------------------------------------------
+local decoRandom = Random.new(20261209)
+
+local function placeDeco(parent, itemId, cf, scale)
+	local model = ModelFactory.Build(itemId)
+	if model.PrimaryPart then
+		model.PrimaryPart.CanQuery = false
+	end
+	if scale and scale ~= 1 then
+		model:ScaleTo(scale)
+	end
+	model:PivotTo(cf)
+	model.Parent = parent
+	return model
+end
+
+local function randomYaw()
+	return CFrame.Angles(0, decoRandom:NextNumber(0, math.pi * 2), 0)
+end
+
+local function rock(parent, cf, size)
+	makePart(parent, {
+		Name = "Rock",
+		Size = Vector3.new(size * 1.4, size, size * 1.1),
+		CFrame = cf * CFrame.new(0, size * 0.3, 0) * CFrame.Angles(decoRandom:NextNumber(-0.3, 0.3), decoRandom:NextNumber(0, 6), decoRandom:NextNumber(-0.3, 0.3)),
+		Color = Color3.fromRGB(150, 150, 160),
+	})
+end
+
+-- Allee vom Platz zum Parkeingang
+local function decorateAvenue(parent, plot)
+	local half = PLOT_SIZE / 2
+	local e = Config.ENTRANCE
+	local walkX = ((e.x + e.w / 2) * Config.CELL) - half
+	local length = Config.PLAZA_DEPTH / 2 - 20 -- Mitte des Platzes (Brunnen) bleibt frei
+	local cf = plot.cframe
+	local walkHalf = e.w * Config.CELL / 2
+	for _, side in ipairs({ -1, 1 }) do
+		-- Grünstreifen
+		makePart(parent, {
+			Name = "AvenueGrass",
+			Size = Vector3.new(12, 0.2, length),
+			CFrame = cf * CFrame.new(walkX + side * (walkHalf + 6.5), 0.08, half + length / 2),
+			Color = Color3.fromRGB(110, 195, 90),
+			Material = Enum.Material.Grass,
+			CanCollide = false,
+		})
+		-- Große Alleebäume
+		local index = 0
+		for z = half + 6, half + length - 4, 11 do
+			index = index + 1
+			local treeId = (index % 2 == 1) and "TreeOak" or "TreeCherry"
+			local pos = cf * CFrame.new(walkX + side * (walkHalf + 7), 0, z)
+			placeDeco(parent, treeId, pos * randomYaw(), decoRandom:NextNumber(2.2, 2.7))
+			-- Blumen zwischen den Bäumen
+			placeDeco(parent, "FlowerBed", cf * CFrame.new(walkX + side * (walkHalf + 4), 0, z + 5.5), 1.2)
+			-- Hecke am äußeren Rand
+			placeDeco(parent, "Hedge", cf * CFrame.new(walkX + side * (walkHalf + 11.5), 0, z + 2.5), 1)
+			if decoRandom:NextNumber() < 0.5 then
+				rock(parent, cf * CFrame.new(walkX + side * (walkHalf + 10), 0, z + 6), decoRandom:NextNumber(1, 1.8))
+			end
+		end
+		-- Laternen am Wegrand
+		for z = half + 12, half + length - 4, 22 do
+			placeDeco(parent, "Lamp", cf * CFrame.new(walkX + side * (walkHalf + 1.2), 0, z), 1.3)
+		end
+		-- Bank in der Mitte der Allee
+		local benchCF = cf * CFrame.new(walkX + side * (walkHalf + 2.2), 0, half + length / 2)
+			* CFrame.Angles(0, -side * math.pi / 2, 0)
+		placeDeco(parent, "Bench", benchCF, 1.2)
+	end
+	-- Blumenbogen am Anfang der Allee (Platz-Seite)
+	local archZ = half + length - 1
+	for _, side in ipairs({ -1, 1 }) do
+		placeDeco(parent, "Hedge", cf * CFrame.new(walkX + side * (walkHalf + 1), 0, archZ), 1.4)
+	end
+	makePart(parent, {
+		Name = "AvenueArch",
+		Size = Vector3.new(walkHalf * 2 + 6, 1.4, 2),
+		CFrame = cf * CFrame.new(walkX, 9, archZ),
+		Color = Color3.fromRGB(70, 150, 70),
+		Material = Enum.Material.Grass,
+	})
+	for i = -3, 3 do
+		local color = ({ ModelFactory.Colors.pink, ModelFactory.Colors.yellow, ModelFactory.Colors.white })[(i + 4) % 3 + 1]
+		makePart(parent, {
+			Name = "ArchFlower",
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.new(1.2, 1.2, 1.2),
+			CFrame = cf * CFrame.new(walkX + i * 3, 9.8, archZ + 0.6),
+			Color = color,
+		})
+	end
+	for _, side in ipairs({ -1, 1 }) do
+		makePart(parent, {
+			Name = "ArchPost",
+			Size = Vector3.new(1, 9, 1),
+			CFrame = cf * CFrame.new(walkX + side * (walkHalf + 2.5), 4.5, archZ),
+			Color = Color3.fromRGB(70, 150, 70),
+			Material = Enum.Material.Grass,
+		})
+	end
+end
+
+local function decorateWorld()
+	local parent = Instance.new("Folder")
+	parent.Name = "Nature"
+	parent.Parent = workspace:FindFirstChild("World") or workspace
+	local half = PLOT_SIZE / 2
+
+	for _, plot in ipairs(PlotService.Plots) do
+		decorateAvenue(parent, plot)
+	end
+
+	-- Baumreihen in den Lücken zwischen den Grundstücken (doppelte Positionen vermeiden)
+	local used = {}
+	for _, plot in ipairs(PlotService.Plots) do
+		for _, side in ipairs({ -1, 1 }) do
+			for z = -half + 10, half - 10, 20 do
+				local world = plot.cframe * Vector3.new(side * (half + Config.PLOT_GAP / 2), 0, z)
+				local key = math.floor(world.X / 4 + 0.5) .. ":" .. math.floor(world.Z / 4 + 0.5)
+				if not used[key] then
+					used[key] = true
+					local id = (decoRandom:NextNumber() < 0.6) and "TreePine" or "TreeOak"
+					placeDeco(parent, id, CFrame.new(world) * randomYaw(), decoRandom:NextNumber(2, 2.8))
+				end
+			end
+		end
+	end
+
+	-- Wald und Felsen rund um die ganze Anlage
+	local perRow = math.ceil(Config.PLOT_COUNT / 2)
+	local halfW = (perRow * PLOT_SIZE + (perRow - 1) * Config.PLOT_GAP) / 2
+	local halfD = PLOT_SIZE + Config.PLAZA_DEPTH / 2
+	local trees = { "TreePine", "TreePine", "TreeOak", "TreeCherry", "TreeOak" }
+	for _ = 1, 140 do
+		local x, z
+		local band = decoRandom:NextNumber(14, 80)
+		if decoRandom:NextNumber() < 0.5 then
+			x = decoRandom:NextNumber(-halfW - 80, halfW + 80)
+			z = (decoRandom:NextNumber() < 0.5) and (-halfD - band) or (halfD + band)
+		else
+			z = decoRandom:NextNumber(-halfD - 80, halfD + 80)
+			x = (decoRandom:NextNumber() < 0.5) and (-halfW - band) or (halfW + band)
+		end
+		local pos = CFrame.new(x, -0.2, z)
+		if decoRandom:NextNumber() < 0.12 then
+			rock(parent, pos, decoRandom:NextNumber(2, 5))
+		else
+			placeDeco(parent, trees[decoRandom:NextInteger(1, #trees)], pos * randomYaw(), decoRandom:NextNumber(2, 3.4))
+		end
+	end
+
+	-- Blumenring und Kirschbäume um den Brunnen auf dem Platz
+	for i = 0, 11 do
+		local a = i / 12 * math.pi * 2
+		placeDeco(parent, "FlowerBed", CFrame.new(math.cos(a) * 15, 0, math.sin(a) * 15), 1.3)
+	end
+	for _, x in ipairs({ -60, 60 }) do
+		for _, z in ipairs({ -22, 22 }) do
+			placeDeco(parent, "TreeCherry", CFrame.new(x, 0, z) * randomYaw(), 2.4)
+			placeDeco(parent, "Bench", CFrame.new(x + 6, 0, z) * CFrame.Angles(0, -math.pi / 2, 0), 1.2)
+		end
+	end
+end
+
 local function buildWorld()
 	-- Standard-Baseplate/Spawn aus der Vorlage entfernen
 	for _, name in ipairs({ "Baseplate", "SpawnLocation" }) do
@@ -162,8 +330,8 @@ local function buildWorld()
 		-- Weg vom Platz zum Eingang
 		makePart(model, {
 			Name = "EntryWalk",
-			Size = Vector3.new(e.w * Config.CELL, 0.3, Config.PLAZA_DEPTH / 2 - 4),
-			CFrame = cf * CFrame.new((gapStart + gapEnd) / 2, 0.05, half + Config.PLAZA_DEPTH / 4 - 2),
+			Size = Vector3.new(e.w * Config.CELL, 0.3, Config.PLAZA_DEPTH / 2 - 20),
+			CFrame = cf * CFrame.new((gapStart + gapEnd) / 2, 0.05, half + (Config.PLAZA_DEPTH / 2 - 20) / 2),
 			Color = Color3.fromRGB(205, 190, 175),
 			CanCollide = false,
 		})
@@ -385,6 +553,8 @@ function PlotService.RenderItem(plot, data)
 	local def = Catalog.Get(data.id)
 	if complete and def.category == "ride" then
 		entry.ride = Services.RideService.Register(plot, entry)
+	elseif complete and def.category == "stall" then
+		Services.StallService.Register(plot, entry)
 	end
 	return entry
 end
@@ -509,6 +679,7 @@ function PlotService.Init(services)
 	Services = services
 	setupLighting()
 	buildWorld()
+	decorateWorld()
 end
 
 function PlotService.Start() end

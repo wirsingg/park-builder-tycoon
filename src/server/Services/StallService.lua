@@ -1,0 +1,239 @@
+--[[
+	Essens- und Getränkestände für echte Spieler:
+	"Kaufen"-Knopf an der Theke -> Spieler bekommt Essen als Werkzeug in die Hand und kann es essen.
+	Besucher zahlen den Standpreis an den Parkbesitzer, der Besitzer isst im eigenen Park gratis.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Catalog = require(Shared.Catalog)
+
+local StallService = {}
+
+local Services
+local MAX_FOOD = 3
+local BITES = 3
+
+local function newPart(parent, props)
+	local p = Instance.new("Part")
+	p.Material = Enum.Material.SmoothPlastic
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.CanCollide = false
+	p.Massless = true
+	if props.Shape then
+		p.Shape = props.Shape
+	end
+	for k, v in pairs(props) do
+		if k ~= "Shape" then
+			p[k] = v
+		end
+	end
+	p.Parent = parent
+	return p
+end
+
+local function weld(handle, part)
+	local w = Instance.new("Weld")
+	w.Part0 = handle
+	w.Part1 = part
+	w.C0 = handle.CFrame:Inverse() * part.CFrame
+	w.Parent = part
+end
+
+-- Unsichtbarer Griff im Ursprung (lokale Y-Achse = oben), sichtbare Teile werden angeschweißt
+local function makeHandle(tool)
+	return newPart(tool, { Name = "Handle", Size = Vector3.new(0.4, 0.4, 0.4), Transparency = 1, CFrame = CFrame.new() })
+end
+
+local function upCylinder(tool, handle, y, length, diameter, color, extra)
+	local props = {
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(length, diameter, diameter),
+		CFrame = CFrame.new(0, y, 0) * CFrame.Angles(0, 0, math.pi / 2),
+		Color = color,
+	}
+	for k, v in pairs(extra or {}) do
+		props[k] = v
+	end
+	local p = newPart(tool, props)
+	weld(handle, p)
+	return p
+end
+
+local function ballAt(tool, handle, pos, diameter, color)
+	local p = newPart(tool, { Shape = Enum.PartType.Ball, Size = Vector3.new(diameter, diameter, diameter), CFrame = CFrame.new(pos), Color = color })
+	weld(handle, p)
+	return p
+end
+
+-- Essen-Modelle
+local FOOD = {
+	SnackStall = function(tool)
+		local handle = makeHandle(tool)
+		local box = newPart(tool, { Size = Vector3.new(0.8, 0.9, 0.5), CFrame = CFrame.new(0, 0.3, 0), Color = Color3.fromRGB(239, 71, 76) })
+		weld(handle, box)
+		for i = 0, 3 do
+			local stick = newPart(tool, {
+				Size = Vector3.new(0.15, 0.7, 0.15),
+				Color = Color3.fromRGB(255, 214, 72),
+				CFrame = CFrame.new(-0.27 + i * 0.18, 0.9, 0) * CFrame.Angles(0, 0, math.rad((i - 1.5) * 8)),
+			})
+			weld(handle, stick)
+		end
+		return "🍟"
+	end,
+	IceCream = function(tool)
+		local handle = makeHandle(tool)
+		upCylinder(tool, handle, 0.2, 1, 0.45, Color3.fromRGB(210, 160, 100))
+		ballAt(tool, handle, Vector3.new(0, 0.95, 0), 0.7, Color3.fromRGB(255, 160, 205))
+		ballAt(tool, handle, Vector3.new(0, 1.4, 0), 0.55, Color3.fromRGB(255, 240, 210))
+		return "🍦"
+	end,
+	Lemonade = function(tool)
+		local handle = makeHandle(tool)
+		upCylinder(tool, handle, 0.3, 1, 0.6, Color3.fromRGB(255, 230, 100), { Transparency = 0.15 })
+		local straw = newPart(tool, {
+			Size = Vector3.new(0.1, 0.8, 0.1),
+			Color = Color3.fromRGB(255, 110, 170),
+			CFrame = CFrame.new(0.1, 1, 0) * CFrame.Angles(0, 0, math.rad(-12)),
+		})
+		weld(handle, straw)
+		ballAt(tool, handle, Vector3.new(-0.3, 0.8, 0), 0.35, Color3.fromRGB(150, 220, 90))
+		return "🍋"
+	end,
+}
+
+local function bubble(character, text)
+	local head = character and character:FindFirstChild("Head")
+	if not head then
+		return
+	end
+	local bb = Instance.new("BillboardGui")
+	bb.Size = UDim2.new(2, 0, 2, 0)
+	bb.StudsOffset = Vector3.new(0, 2.4, 0)
+	bb.MaxDistance = 80
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.new(1, 0, 1, 0)
+	label.TextScaled = true
+	label.Text = text
+	label.Parent = bb
+	bb.Parent = head
+	task.delay(1.5, function()
+		bb:Destroy()
+	end)
+end
+
+local function foodCount(player)
+	local n = 0
+	local containers = { player:FindFirstChild("Backpack"), player.Character }
+	for _, container in ipairs(containers) do
+		if container then
+			for _, child in ipairs(container:GetChildren()) do
+				if child:IsA("Tool") and child:GetAttribute("Food") then
+					n = n + 1
+				end
+			end
+		end
+	end
+	return n
+end
+
+local function createFood(itemId, lang)
+	local builder = FOOD[itemId]
+	if not builder then
+		return nil
+	end
+	local tool = Instance.new("Tool")
+	tool.Name = Catalog.Name(itemId, lang)
+	tool.CanBeDropped = false
+	tool.RequiresHandle = true
+	tool:SetAttribute("Food", itemId)
+	local icon = builder(tool)
+	tool.Grip = CFrame.new(0, 0, 0)
+	tool.ToolTip = icon
+	local bites = BITES
+	local busy = false
+	tool.Activated:Connect(function()
+		if busy then
+			return
+		end
+		busy = true
+		local character = tool.Parent
+		bites = bites - 1
+		bubble(character, (bites > 0) and "😋" or "😄")
+		task.wait(0.8)
+		busy = false
+		if bites <= 0 then
+			local player = Players:GetPlayerFromCharacter(character)
+			if player then
+				Services.EconomyService.Notify(player, "msg_yum")
+			end
+			tool:Destroy()
+		end
+	end)
+	return tool
+end
+
+function StallService.Buy(player, plot, entry)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not humanoid or humanoid.Health <= 0 or not entry.model.Parent then
+		return
+	end
+	if foodCount(player) >= MAX_FOOD then
+		Services.EconomyService.Notify(player, "msg_hands_full")
+		return
+	end
+	local def = Catalog.Get(entry.data.id)
+	local price = (plot.ownerUserId == player.UserId) and 0 or def.price
+	if price > 0 then
+		if not Services.EconomyService.TrySpend(player, price) then
+			Services.EconomyService.Notify(player, "msg_not_enough_coins")
+			return
+		end
+		Services.EconomyService.CreditOwner(plot, price, true)
+	end
+	local data = Services.DataService.Get(player)
+	local tool = createFood(entry.data.id, data and data.lang or "de")
+	if not tool then
+		return
+	end
+	tool.Parent = player:FindFirstChild("Backpack") or character
+	humanoid:EquipTool(tool)
+	Services.EconomyService.Notify(player, "msg_bought_food")
+end
+
+function StallService.Register(plot, entry)
+	local model = entry.model
+	local counter = model:FindFirstChild("Counter")
+	if not counter then
+		return
+	end
+	local def = Catalog.Get(entry.data.id)
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "StallPrompt"
+	prompt.ActionText = def.icon
+	prompt.ObjectText = def.icon .. " " .. def.name.de
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = 10
+	prompt.RequiresLineOfSight = false
+	prompt:SetAttribute("ItemId", entry.data.id)
+	prompt:SetAttribute("Owner", plot.ownerUserId)
+	prompt:SetAttribute("Price", def.price)
+	prompt.Parent = counter
+	prompt.Triggered:Connect(function(player)
+		StallService.Buy(player, plot, entry)
+	end)
+end
+
+function StallService.Init(services)
+	Services = services
+end
+
+function StallService.Start() end
+
+return StallService

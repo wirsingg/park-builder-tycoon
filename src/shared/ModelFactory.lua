@@ -348,7 +348,7 @@ local function buildStall(itemId, main, stripe, icon, propBuilder)
 	-- Bude
 	part(model, { Size = Vector3.new(6, 3, 4.4), CFrame = CFrame.new(0, 1.5, -1), Color = main })
 	-- Theke
-	part(model, { Size = Vector3.new(6.4, 0.4, 1.4), CFrame = CFrame.new(0, 3.1, 1.6), Color = C.white })
+	part(model, { Name = "Counter", Size = Vector3.new(6.4, 0.4, 1.4), CFrame = CFrame.new(0, 3.1, 1.6), Color = C.white })
 	part(model, { Size = Vector3.new(6, 2.9, 0.3), CFrame = CFrame.new(0, 1.45, 1.2), Color = main })
 	-- Pfosten
 	for _, x in ipairs({ -2.9, 2.9 }) do
