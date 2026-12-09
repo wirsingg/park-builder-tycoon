@@ -166,6 +166,7 @@ def main():
             jobs.append(("sounds", sheet, os.path.join(SOUND_DIR, sheet + ".ogg"), "Audio", "audio/ogg"))
 
     errors = 0
+    first_error = None
     for kind, name, path, asset_type, ctype in jobs:
         if not os.path.exists(path):
             print("  fehlt:", path)
@@ -180,6 +181,7 @@ def main():
         except Exception as e:  # noqa: BLE001
             print(" FEHLER:", e)
             errors += 1
+            first_error = first_error or str(e)
             continue
         state[kind][name] = asset_id
         print(" ok ->", asset_id)
@@ -189,9 +191,6 @@ def main():
 
     write_lua(state["models"], state["sounds"])
     print()
-    print("Fertig. %d Modelle und %d Sound-Pakete stehen jetzt in src/shared/AssetIds.lua." % (len(state["models"]), len(state["sounds"])))
-    if errors:
-        print("%d Fehler - Skript einfach nochmal starten, fertige Dateien werden übersprungen." % errors)
     if not args.no_build:
         import subprocess
         out = os.path.join(ROOT, "ParkBuilderTycoon.rbxlx")
@@ -200,6 +199,25 @@ def main():
         print("NEUE SPIELDATEI: " + out)
         print("Diese Datei jetzt in Roblox Studio öffnen (Doppelklick) und auf Play drücken.")
 
+    ok = len(state["models"]) > 0 and errors == 0
+    print("=" * 60)
+    if ok:
+        print("  ALLES HOCHGELADEN: %d Modelle, %d Sound-Pakete" % (len(state["models"]), len(state["sounds"])))
+    else:
+        print("  !!! HAT NICHT GEKLAPPT !!!  (%d Fehler, %d Modelle hochgeladen)" % (errors, len(state["models"])))
+        if first_error:
+            print("  Erster Fehler: " + first_error[:300])
+            if "401" in first_error:
+                print("  -> Der API-Schlüssel ist falsch oder abgelaufen. Neuen Schlüssel anlegen.")
+            elif "403" in first_error:
+                print("  -> Dem Schlüssel fehlt 'Assets' mit Read + Write, oder bei den IP-Adressen")
+                print("     steht nicht 0.0.0.0/0. Beides im Creator Dashboard prüfen.")
+            elif "400" in first_error:
+                print("  -> Benutzer-ID falsch? Es muss die Zahl aus deiner Profiladresse sein.")
+        print("  Bitte einen Screenshot von diesem Fenster an Claude schicken.")
+    print("=" * 60)
+    if errors:
+        print("Tipp: Skript einfach nochmal starten, Fertiges wird übersprungen.")
 
 if __name__ == "__main__":
     main()
