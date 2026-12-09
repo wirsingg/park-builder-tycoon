@@ -203,6 +203,64 @@ function GuestService.CreateVendor()
 	return model
 end
 
+-- Hausmeister: orange Weste, grüne Mütze, Besen in der Hand. Läuft (JanitorService steuert ihn).
+function GuestService.CreateJanitor()
+	local model, humanoid = createGuestModel()
+	model.Name = "Janitor"
+	local vest = Color3.fromRGB(255, 140, 40)
+	for _, p in ipairs(model:GetDescendants()) do
+		if p:IsA("BasePart") then
+			local n = p.Name
+			if string.find(n, "Torso") then
+				p.Color = vest
+			elseif string.find(n, "Leg") or string.find(n, "Foot") then
+				p.Color = Color3.fromRGB(60, 90, 160)
+			end
+		end
+	end
+	local oldCap = model:FindFirstChild("Cap")
+	if oldCap then
+		oldCap:Destroy()
+	end
+	local function attach(to, props, offset)
+		local part = Instance.new("Part")
+		part.Material = Enum.Material.SmoothPlastic
+		part.CanCollide = false
+		part.CanQuery = false
+		part.Massless = true
+		part.CollisionGroup = "Guests"
+		for k, v in pairs(props) do
+			part[k] = v
+		end
+		part.CFrame = to.CFrame * offset
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = to
+		weld.Part1 = part
+		weld.Parent = part
+		part.Parent = model
+		return part
+	end
+	local head = model:FindFirstChild("Head")
+	if head then
+		attach(head, { Name = "Cap", Size = Vector3.new(1.3, 0.4, 1.4), Color = Color3.fromRGB(76, 175, 80) }, CFrame.new(0, 0.6, 0))
+		attach(head, { Name = "CapBrim", Size = Vector3.new(1.2, 0.12, 0.6), Color = Color3.fromRGB(76, 175, 80) }, CFrame.new(0, 0.45, -0.85))
+	end
+	local hand = model:FindFirstChild("LeftHand") or model:FindFirstChild("Left Arm")
+	if hand then
+		-- Besen: Stiel + Borsten
+		attach(hand, { Name = "BroomStick", Size = Vector3.new(0.15, 4.2, 0.15), Color = Color3.fromRGB(181, 128, 80) }, CFrame.new(0, -0.6, -0.3) * CFrame.Angles(math.rad(-20), 0, 0))
+		attach(hand, { Name = "BroomHead", Size = Vector3.new(1.2, 0.5, 0.4), Color = Color3.fromRGB(255, 214, 72) }, CFrame.new(0, -2.6, -1.0) * CFrame.Angles(math.rad(-20), 0, 0))
+	end
+	local torso = model:FindFirstChild("UpperTorso") or model:FindFirstChild("Torso")
+	if torso then
+		-- Reflektorstreifen
+		attach(torso, { Name = "Stripe", Size = Vector3.new(torso.Size.X + 0.05, 0.25, torso.Size.Z + 0.05), Color = Color3.fromRGB(250, 250, 250), Material = Enum.Material.Neon }, CFrame.new(0, -0.2, 0))
+	end
+	humanoid.WalkSpeed = Config.JANITOR_WALKSPEED
+	setupAnimations(humanoid)
+	return model, humanoid
+end
+
 function GuestService.AnimateIdle(model)
 	local humanoid = model:FindFirstChildOfClass("Humanoid")
 	if humanoid then
@@ -237,6 +295,7 @@ local function bubble(model, text)
 		bb:Destroy()
 	end)
 end
+GuestService.Bubble = bubble
 
 ---------------------------------------------------------------------------
 -- Verhalten
@@ -293,9 +352,11 @@ local function walkPath(plot, guest, path, decay)
 		-- Müll in der Hand: Eimer in der Nähe benutzen, sonst irgendwann fallen lassen
 		if guest.trash then
 			local cx, cz = GridUtil.KeyToCell(path[i])
-			if Services.LitterService.BinNear(plot, cx, cz) then
+			local bin = Services.LitterService.NearestBin(plot, cx, cz)
+			if bin then
 				guest.trash = false
 				bubble(guest.model, "🗑️")
+				Services.LitterService.OpenBin(bin.model)
 			else
 				guest.trashSteps = guest.trashSteps - 1
 				if guest.trashSteps <= 0 then
@@ -658,6 +719,9 @@ local function runGuest(plot, guest)
 	local benches, bins, green = countComfort(plot)
 	local decay = 0.35 * (1 - math.min(0.6, benches * 0.06)) * (1 - math.min(0.3, bins * 0.05))
 	guest.happiness = 50 + math.min(15, green * 0.5) + plot.rating * 0.15
+	-- Wohlfühl im Park (Deko, Sauberkeit) wirkt direkt auf die Laune: 100 = +12, 50 = 0, 0 = −12
+	local wellbeing = plot.model:GetAttribute("Wellbeing") or 60
+	guest.happiness = guest.happiness + (wellbeing - 50) * 0.24
 	guest.noBins = bins == 0
 	local entryKeys = Services.PlotService.EntryKeys(plot)
 	guest.cell = pick(entryKeys)

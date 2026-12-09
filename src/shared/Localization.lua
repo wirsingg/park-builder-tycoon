@@ -333,6 +333,32 @@ local STRINGS = {
 	quiz_reward_balloon = { de = "einen 🎈 Luftballon!", en = "a 🎈 balloon!" },
 	quiz_reward_candy = { de = "eine 🍭 Zuckerwatte!", en = "some 🍭 cotton candy!" },
 	quiz_reward_coins = { de = "{1} 🪙 Coins!", en = "{1} 🪙 coins!" },
+	-- Hausmeister
+	janitor_staff = { de = "👷 Hausmeister hier: {1} / {2}", en = "👷 Janitors here: {1} / {2}" },
+	janitor_need_more = {
+		de = "Dein Park ist gewachsen: {1} von {2} nötigen Hausmeistern. Stell einen weiteren ein, sonst bleibt Müll liegen!",
+		en = "Your park has grown: {1} of {2} needed janitors. Hire another one or litter piles up!",
+	},
+	janitor_enough = { de = "Genug Hausmeister im Park ({1} / {2} nötig).", en = "Enough janitors in the park ({1} / {2} needed)." },
+	janitor_hire = { de = "👷 + Hausmeister einstellen (🪙 {1})", en = "👷 + Hire janitor (🪙 {1})" },
+	janitor_hut_full = { de = "Häuschen ist voll – baue ein weiteres", en = "Hut is full – build another one" },
+	msg_janitor_hired = { de = "👷 Neuer Hausmeister! Jetzt {1} in diesem Häuschen.", en = "👷 New janitor! Now {1} in this hut." },
+	msg_janitor_full = { de = "Hier passen keine weiteren Hausmeister rein.", en = "No room for more janitors here." },
+
+	-- Wohlfühl-Fenster
+	wb_title = { de = "Wohlfühlen im Park", en = "Park Wellbeing" },
+	wb_total = { de = "Gesamt: {1} %", en = "Total: {1} %" },
+	wb_deco = { de = "🌷 Deko: {1} / {2} Punkte  (+{3} von {4})", en = "🌷 Decoration: {1} / {2} points  (+{3} of {4})" },
+	wb_litter = { de = "Müll: {1} Stück (−{2})", en = "Litter: {1} pieces (−{2})" },
+	wb_janitors = { de = "Hausmeister: {1} / {2} nötig", en = "Janitors: {1} / {2} needed" },
+	wb_toilets = { de = "Toiletten: {1}", en = "Restrooms: {1}" },
+	wb_bins = { de = "Mülleimer: {1}", en = "Trash cans: {1}" },
+	wb_tip = {
+		de = "Tipp: Bäume, Blumenbeete, Brunnen, Teiche, Bänke und Laternen bringen Deko-Punkte. Großer Park = mehr Deko nötig. Hohes 💚 macht Gäste glücklicher.",
+		en = "Tip: trees, flower beds, fountains, ponds, benches and lamps give decoration points. Bigger park = more decoration needed. High 💚 makes guests happier.",
+	},
+	wb_up = { de = "💚 Wohlfühlen +{1} (jetzt {2} %)", en = "💚 Wellbeing +{1} (now {2} %)" },
+	mascot_quiz_hint = { de = "Läuft durch deinen Park – sprich es an für ein Quiz!", en = "Walks through your park – talk to it for a quiz!" },
 	msg_quiz_cooldown = { de = "⏳ Nächste Frage in {1} Sek.", en = "⏳ Next question in {1} s" },
 
 	-- Parkwelt & Grundstücke

@@ -77,7 +77,7 @@ end
 local function idle(state, seconds, doWave)
 	local t = 0
 	local base = state.cf
-	while t < seconds and active[state.plot] == state do
+	while t < seconds and state.running do
 		local wave = doWave and (math.sin(t * 8) * 0.35 + 0.01) or 0
 		pose(state, base * CFrame.new(0, math.abs(math.sin(t * 2)) * 0.1, 0), 0, doWave and wave or 0)
 		t = t + task.wait(FPS)
@@ -95,7 +95,7 @@ local function walkTo(state, targetCF)
 	local rotation = look - look.Position
 	local t = 0
 	local duration = dist / WALK_SPEED
-	while t < duration and active[state.plot] == state do
+	while t < duration and state.running do
 		-- Pause, wenn gerade jemand mit dem Maskottchen spricht
 		if os.clock() < state.pauseUntil then
 			local who = state.lookAt
@@ -133,7 +133,7 @@ local function walkLoop(plot, state)
 	state.cf = cellCFrame(plot, state.cell)
 	pose(state, state.cf, 0, 0)
 	local lastCheer = 0
-	while active[plot] == state do
+	while state.running do
 		local keys = pathKeys(plot)
 		local target = (#keys > 0) and keys[math.random(1, #keys)] or state.cell
 		local path = Services.PlotService.FindPath(plot, state.cell, { target })
@@ -146,7 +146,7 @@ local function walkLoop(plot, state)
 			idle(state, 2.5, true)
 		else
 			for i = 2, math.min(#path, 14) do
-				if active[plot] ~= state or not plot.paths[path[i]] then
+				if not state.running or not plot.paths[path[i]] then
 					break
 				end
 				walkTo(state, cellCFrame(plot, path[i]))
@@ -220,19 +220,43 @@ end
 -- Maskottchen im Park
 ---------------------------------------------------------------------------
 function MascotService.StopPlot(plot)
-	local state = active[plot]
+	local list = active[plot]
 	active[plot] = nil
-	if state and state.model then
-		state.model:Destroy()
+	for _, state in ipairs(list or {}) do
+		state.running = false
+		if state.model then
+			state.model:Destroy()
+		end
 	end
 end
 
+local spawnMascot
+
+-- Alle freigeschalteten Maskottchen laufen gleichzeitig durch den Park
 function MascotService.StartPlot(plot)
 	MascotService.StopPlot(plot)
-	local id = plot.data and plot.data.activeMascot
-	if not isMascot(id) then
+	local owned = plot.data and plot.data.mascots
+	if type(owned) ~= "table" then
 		return
 	end
+	local list = {}
+	active[plot] = list
+	for i, info in ipairs(Config.Mascots) do
+		if owned[info.id] and isMascot(info.id) then
+			-- leicht versetzt starten, damit sie nicht alle auf einem Haufen loslaufen
+			task.delay((i - 1) * 2, function()
+				if active[plot] == list then
+					local state = spawnMascot(plot, info.id)
+					if state then
+						table.insert(list, state)
+					end
+				end
+			end)
+		end
+	end
+end
+
+spawnMascot = function(plot, id)
 	local ok, model = pcall(ModelFactory.Build, id)
 	if not ok or not model then
 		warn("[MascotService] Modell fehlt:", id, model)
@@ -279,18 +303,19 @@ function MascotService.StartPlot(plot)
 	prompt:SetAttribute("TextKey", "mascot_talk")
 	prompt.Parent = anchor
 	prompt.Triggered:Connect(function(player)
-		if active[plot] == state then
+		if state.running then
 			startQuiz(player, plot, state)
 		end
 	end)
 	model.Parent = plot.guestsFolder
-	active[plot] = state
+	state.running = true
 	task.spawn(function()
 		local okLoop, err = pcall(walkLoop, plot, state)
 		if not okLoop then
 			warn("[MascotService] Lauf-Fehler:", err)
 		end
 	end)
+	return state
 end
 
 -- Besitzer hat Maskottchen gewechselt

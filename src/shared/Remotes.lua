@@ -38,6 +38,7 @@ Remotes.Functions = {
 	"MascotUnlock", -- (mascotId, useRobux) -> ok
 	"MascotSelect", -- (mascotId | "") -> ok
 	"QuizAnswer", -- (choiceIndex) -> { correct, answer, reward }
+	"HireJanitor", -- (uid des Hausmeister-Häuschens) -> ok
 	"ClaimPlot", -- (plotIndex, keepPark) -> { ok, message, needBuy = tier } (Grundstück nehmen / umziehen)
 	"BuyPlotTier", -- (tier, "coins"|"robux", plotIndex?, keepPark) -> { ok, message }
 	"SavedPark", -- ("load"|"delete", id, force?) -> { ok, message, missing, total } (gespeicherte Parks)
