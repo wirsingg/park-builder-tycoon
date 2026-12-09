@@ -65,7 +65,12 @@ end
 local function localizePrompt(prompt)
 	local textKey = prompt:GetAttribute("TextKey")
 	if textKey then
-		prompt.ActionText = State.T(textKey)
+		local price = prompt:GetAttribute("Price")
+		if price ~= nil and (price <= 0 or prompt:GetAttribute("Owner") == player.UserId) then
+			prompt.ActionText = State.T(textKey .. "_free")
+		else
+			prompt.ActionText = State.T(textKey, price)
+		end
 		local model = prompt.Parent and prompt.Parent.Parent
 		local id = model and model:GetAttribute("ItemId")
 		if id then

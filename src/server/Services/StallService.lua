@@ -158,6 +158,23 @@ local FOOD = {
 		end
 		return "🍩"
 	end,
+	Cafe = function(tool)
+		local handle = makeHandle(tool)
+		upCylinder(tool, handle, 0.35, 0.7, 0.65, Color3.fromRGB(250, 250, 250))
+		upCylinder(tool, handle, 0.71, 0.05, 0.55, Color3.fromRGB(120, 75, 45))
+		local grip = newPart(tool, { Size = Vector3.new(0.12, 0.4, 0.3), CFrame = CFrame.new(0.4, 0.4, 0), Color = Color3.fromRGB(250, 250, 250) })
+		weld(handle, grip)
+		ballAt(tool, handle, Vector3.new(0, 0.95, 0), 0.25, Color3.fromRGB(255, 255, 255))
+		return "☕"
+	end,
+	Restaurant = function(tool)
+		local handle = makeHandle(tool)
+		upCylinder(tool, handle, 0.2, 0.1, 1.2, Color3.fromRGB(250, 250, 250))
+		ballAt(tool, handle, Vector3.new(0, 0.4, 0), 0.75, Color3.fromRGB(255, 220, 120))
+		ballAt(tool, handle, Vector3.new(0, 0.6, 0), 0.45, Color3.fromRGB(210, 50, 40))
+		ballAt(tool, handle, Vector3.new(0.15, 0.75, 0.1), 0.2, Color3.fromRGB(120, 70, 40))
+		return "🍝"
+	end,
 	Milkshake = function(tool)
 		local handle = makeHandle(tool)
 		upCylinder(tool, handle, 0.35, 1, 0.6, Color3.fromRGB(255, 160, 205))

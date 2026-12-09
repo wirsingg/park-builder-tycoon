@@ -345,7 +345,7 @@ local function chooseAttraction(plot, guest)
 	local total = 0
 	local options = {}
 	for uid, att in pairs(plot.attractions) do
-		if #att.access > 0 and not guest.unreachable[uid] then
+		if #att.access > 0 and not guest.unreachable[uid] and not att.def.noGuests then
 			local weight
 			local need = att.def.need
 			if att.def.category == "ride" then
@@ -518,6 +518,36 @@ local function visitStall(plot, guest, att)
 	end
 	if need == "toilet" and att.entry.model then
 		GuestService.UseToilet(guest.model, att.entry.model, Config.TOILET_SECONDS)
+	elseif att.def.seating and att.entry.model then
+		-- Restaurant: hineingehen, an einen freien Tisch setzen, essen
+		local chair
+		for _, d in ipairs(att.entry.model:GetDescendants()) do
+			if d:IsA("Seat") and d:GetAttribute("DineSeat") and d.Occupant == nil and not d:GetAttribute("Reserved") then
+				chair = d
+				break
+			end
+		end
+		if chair then
+			chair:SetAttribute("Reserved", true)
+			guest.model:PivotTo(chair.CFrame * CFrame.new(0, 2.5, 0))
+			task.wait(0.1)
+			chair:Sit(guest.humanoid)
+			task.wait(1)
+			bubble(guest.model, "🍝")
+			task.wait(5 + math.random() * 4)
+			bubble(guest.model, "😋")
+			guest.humanoid.Sit = false
+			local weld = chair:FindFirstChild("SeatWeld")
+			if weld then
+				weld:Destroy()
+			end
+			chair:SetAttribute("Reserved", nil)
+			task.wait(0.2)
+			guest.model:PivotTo(CFrame.new(cellPosition(plot, guest.cell) + Vector3.new(0, 2, 0)))
+			guest.happiness = guest.happiness + 6 -- gemütlich sitzen
+		else
+			task.wait(2 + math.random())
+		end
 	else
 		task.wait((need == "view") and (3 + math.random() * 2) or (1.5 + math.random()))
 	end
@@ -546,6 +576,9 @@ local function visitStall(plot, guest, att)
 		guest.happiness = guest.happiness + 8
 		guest.trash = true
 		guest.trashSteps = math.random(3, 8)
+	end
+	if att.def.seating then
+		guest.trash = false -- im Restaurant wird abgeräumt
 	end
 	task.wait(1)
 	return true
