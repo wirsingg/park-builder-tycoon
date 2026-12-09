@@ -192,6 +192,37 @@ Catalog.Order = {
 	ride = { "Carousel", "Teacups", "ViewTower", "FerrisWheel", "BumperCars", "WoodenCoaster", "InfernoDrop" },
 }
 
+-- Aufbau des Baumenüs: Hauptkategorie -> Unterkategorie -> Bauteile
+Catalog.Menu = {
+	{ id = "path", icon = "🛤️", subs = {
+		{ id = "ways", icon = "🟫", items = { "PathPaved", "PathGravel", "PathCobble", "PathWood" } },
+		{ id = "tiles", icon = "🏁", items = { "PathBrick", "PathChecker", "PathRainbow", "PathStar", "PathMarble", "PathCandy" } },
+		{ id = "bridges", icon = "🌉", items = { "BridgeWood", "BridgeStone" } },
+	} },
+	{ id = "water", icon = "💧", subs = {
+		{ id = "ponds", icon = "🪷", items = { "PondSmall", "PondLarge" } },
+		{ id = "paint_water", icon = "💧", items = { "Water" } },
+		{ id = "bridges", icon = "🌉", items = { "BridgeWood", "BridgeStone" } },
+	} },
+	{ id = "nature", icon = "🌳", subs = {
+		{ id = "trees", icon = "🌲", items = { "TreeOak", "TreePine", "TreePalm", "TreeCherry", "TreeGiant" } },
+		{ id = "plants", icon = "🌷", items = { "FlowerBed", "Hedge" } },
+		{ id = "furniture", icon = "🪑", items = { "Bench", "Bin", "Lamp" } },
+		{ id = "fountains", icon = "⛲", items = { "Fountain" } },
+	} },
+	{ id = "service", icon = "🍟", subs = {
+		{ id = "food", icon = "🍦", items = { "Lemonade", "SnackStall", "IceCream" } },
+		{ id = "facilities", icon = "🚻", items = { "Toilet", "Bin", "Bench" } },
+	} },
+	{ id = "rides", icon = "🎢", subs = {
+		{ id = "rides_small", icon = "🎠", items = { "Carousel", "Teacups" } },
+		{ id = "rides_medium", icon = "🎡", items = { "FerrisWheel", "BumperCars" } },
+		{ id = "rides_large", icon = "🎢", items = { "WoodenCoaster" } },
+		{ id = "attractions", icon = "🗼", items = { "ViewTower" } },
+		{ id = "specials", icon = "🌋", items = { "InfernoDrop" } },
+	} },
+}
+
 -- Eingangsportal (wird automatisch platziert, nicht kaufbar)
 Catalog.Items.Entrance = {
 	category = "system", name = { de = "Eingang", en = "Entrance" },

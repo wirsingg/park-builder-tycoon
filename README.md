@@ -19,11 +19,12 @@ Dieses Repo enthält den kompletten Luau-Code im **Rojo**-Format. Alle Modelle s
 | Stände | Limonadenstand, Pommesbude, Eisstand, jeweils mit Verkäufer hinter der Theke. Spieler kaufen an der Theke („Kaufen“) Essen, halten es in der Hand und essen es per Klick. Besucher zahlen an den Parkbesitzer |
 | Fahrgeschäfte | Kinderkarussell, Teetassenfahrt, Riesenrad, Autoscooter-Arena, Holzachterbahn, **Inferno Drop** (Robux-Special) |
 | Fahren | Echte Sitze, Einsteigen per Knopf („E“ oder antippen), Kamera-Umschalter. Autoscooter selbst steuerbar (Physik), alle anderen als Animation |
-| NPC-Gäste | Kommen durch den Eingang, laufen nur über Wege, fahren mit, kaufen Essen, zahlen Coins, bringen Ruf |
+| NPC-Gäste | Kommen durch den Eingang, laufen nur über Wege, fahren mit, kaufen Essen, zahlen Coins, zufriedene Gäste erhöhen das Park-Level |
 | Währungen | 🪙 Park-Coins (Spielgeld zum Bauen), 💎 Special Coins (Start 10, Aufladen mit ➕ im Shop, damit Baustellen sofort fertigstellen). ℹ️ oben erklärt alle Anzeigen |
 | Smileys | Zufriedene Gäste geben 😊, unzufriedene 😞. 100 😊 = +0,5 💎, 100 😞 = −1 💎 |
 | Wirtschaft | 5.000 Start-Coins, Bauzeiten laufen auch offline weiter, Offline-Einkommen beim Login (50 %, max. 8 Std.) |
-| Ruf | Schaltet neue Baupläne frei (z. B. Riesenrad ab 40 Ruf) |
+| Park-Level 🏅 | Steigt durch zufriedene Gäste, wird nie ausgegeben und schaltet neue Baupläne frei (z. B. Riesenrad ab Park-Level 40). Jede Baukarte zeigt Preis in 🪙, benötigtes Level und warum etwas gerade nicht baubar ist |
+| Baumenü | Übersicht mit großen Kacheln (Wege & Böden, Wasser, Natur & Deko, Essen & Service, Fahrgeschäfte, Abreißen) → Unterkategorien (z. B. Wege · Fliesen & Muster · Brücken) mit „◀ Zurück“ und Pfad-Anzeige |
 | Besuchen | Parks auf dem Server, Favoriten, „Zufälliger Park“. Ist der Besitzer offline, wird eine Besuchskopie geladen; Ticket-Coins von Besuchern bekommt der Besitzer trotzdem |
 | Ticketpreise | Besitzer stellt den Preis pro Fahrgeschäft für echte Besucher ein (0 = gratis, bis 3× Standard) |
 | Robux | Inferno Drop (399 R$), Special-Coins-Pakete (10/30/80), Offline-Tresor (24 Std.) |
@@ -63,7 +64,7 @@ Das erzeugt `ParkBuilderTycoon.rbxlx`. Diese Datei per Doppelklick in Roblox Stu
 
 ## So spielt man (Test-Checkliste)
 
-1. Nach dem Start stehst du vor deinem Grundstück. Oben siehst du 🪙 Coins, ⭐ Ruf, 🙂 Gäste, 🏆 Bewertung.
+1. Nach dem Start stehst du vor deinem Grundstück. Beim ersten Start erklärt ein Fenster die Währungen. Oben siehst du 🪙 Park-Coins, 💎 Special Coins, 🏅 Park-Level, 👥 Gäste, 🏆 Bewertung und 😊/😞 Smileys; ℹ️ erklärt alles nochmal.
 2. **🔨 Bauen → Fahrgeschäfte → Kinderkarussell** wählen und platzieren. Über dem Objekt schweben Knöpfe: ⟲ ⟳ drehen, ✔ platzieren, ✖ abbrechen. Handy: Objekt mit dem Finger ziehen oder auf den Boden tippen. PC: Maus bewegen, Klick, R = drehen, Q = beenden. Im Baumenü wischen oder mit ◀ ▶ blättern.
 3. **Wege** vom Eingang (die Startwege sind schon da) bis direkt an das Karussell legen. Ohne Weg kommen keine Gäste hin.
 4. Nach 45 Sekunden ist das Karussell fertig, kurz danach kommen die ersten NPC-Gäste und zahlen Coins.
@@ -92,7 +93,7 @@ Die Robux-Preise der Pakete stehen zusätzlich in `Config.SpecialCoinPacks` (nur
 default.project.json        Rojo-Projekt
 src/shared/                 → ReplicatedStorage.Shared (Server + Client)
   Config.lua                Alle Zahlen: Startgeld, Offline-Rate, Robux-IDs …
-  Catalog.lua               Baukatalog: Preise, Bauzeiten, Ruf, Tickets, Kapazität
+  Catalog.lua               Baukatalog: Preise, Bauzeiten, Park-Level, Tickets, Menü-Struktur, Kapazität
   Localization.lua          Alle Texte Deutsch/Englisch
   ModelFactory.lua          Platzhalter-Modelle aus Parts
   CoasterTrack.lua          Streckenverlauf der Holzachterbahn
@@ -106,7 +107,7 @@ src/server/                 → ServerScriptService.Server
   Services/RideService      Fahrgeschäfte: Einsteigen, Fahrtzyklus, Animationen
   Services/StallService     Essen kaufen an Ständen
   Services/GuestService     NPC-Gäste
-  Services/EconomyService   Coins, Ruf, Offline-Einkommen
+  Services/EconomyService   Coins, Park-Level, Special Coins, Smileys, Offline-Einkommen
   Services/VisitService     Besuchen, Favoriten, Teleports
   Services/MonetizationService  Robux-Käufe
 src/client/                 → StarterPlayerScripts.Client
@@ -118,7 +119,7 @@ src/client/                 → StarterPlayerScripts.Client
 
 ## Balancing anpassen
 
-Alle Preise, Bauzeiten und Ruf-Grenzen stehen in `src/shared/Catalog.lua`, globale Werte (Startgeld, Offline-Anteil, Obergrenze, max. Gäste) in `src/shared/Config.lua`. Das sind erste Vorschläge aus dem Baukatalog.
+Alle Preise, Bauzeiten und Park-Level-Grenzen stehen in `src/shared/Catalog.lua`, globale Werte (Startgeld, Offline-Anteil, Obergrenze, max. Gäste) in `src/shared/Config.lua`. Das sind erste Vorschläge aus dem Baukatalog.
 
 ## Hinweise / bekannte Grenzen des MVP
 

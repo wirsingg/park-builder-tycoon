@@ -156,7 +156,7 @@ end
 ---------------------------------------------------------------------------
 local gui, scale
 local hud = {}
-local buildPanel, buildTabs, buildList, currentCategory
+local buildPanel, buildList
 local arrowLeft, arrowRight, updateArrows
 local buildHud = {}
 local managePanel, manageModel
@@ -221,7 +221,7 @@ local function buildHud_()
 	}, function()
 		UI.OpenShop()
 	end)
-	hud.rep = pill(3, "⭐", "cap_rep", COLORS.orange, 120)
+	hud.rep = pill(3, "🏅", "cap_rep", COLORS.orange, 130)
 	hud.guests = pill(4, "👥", "cap_guests", COLORS.green, 130)
 	hud.rating = pill(5, "🏆", "cap_rating", COLORS.pink, 140)
 	hud.smileys = pill(6, "😊", "cap_smileys", COLORS.purple, 200)
@@ -332,11 +332,10 @@ function UI.Toast(text, color)
 end
 
 ---------------------------------------------------------------------------
--- Baumenü
+-- Baumenü: Ebene 1 = Hauptkategorien, Ebene 2 = Unterkategorien + Bauteile
 ---------------------------------------------------------------------------
-local function canAfford(def)
-	return State.data.coins >= def.cost
-end
+local menuState = { level = 1, main = nil, sub = 1 }
+local menuWidgets = {}
 
 local function itemCost(itemId, def)
 	if def.special and State.data.specials[itemId] and (State.data.specialPlacements[itemId] or 0) == 0 then
@@ -346,81 +345,147 @@ local function itemCost(itemId, def)
 end
 UI.ItemCost = itemCost
 
-local function fillBuildList()
-	for _, child in ipairs(buildList:GetChildren()) do
+local function clearChildren(frame)
+	for _, child in ipairs(frame:GetChildren()) do
 		if child:IsA("GuiObject") then
 			child:Destroy()
 		end
 	end
-	local lang = State.Lang()
-	for order, itemId in ipairs(Catalog.Order[currentCategory]) do
-		local def = Catalog.Get(itemId)
-		local locked = State.data.reputation < def.rep
-		local needsPurchase = def.special and not State.data.specials[itemId]
-		local cost = itemCost(itemId, def)
-		local card = create("TextButton", {
-			Name = itemId,
-			Size = UDim2.new(0, 150, 1, -8),
-			BackgroundColor3 = locked and COLORS.grey or COLORS.bg,
-			AutoButtonColor = not locked,
-			Text = "",
-			LayoutOrder = order,
-			Parent = buildList,
-		}, { corner(16), stroke(def.special and COLORS.orange or COLORS.purple, 3) })
-		label({ Text = def.icon, Size = UDim2.new(1, 0, 0, 52), Position = UDim2.new(0, 0, 0, 4), MaxTextSize = 44, Parent = card })
-		label({ Text = Catalog.Name(itemId, lang), Size = UDim2.new(1, -8, 0, 22), Position = UDim2.new(0, 4, 0, 58), MaxTextSize = 18, Parent = card })
-		local priceText
-		if locked then
-			priceText = "🔒 " .. State.T("needs_rep", def.rep)
-		elseif needsPurchase then
-			priceText = State.T("buy_robux", def.robux)
-		elseif cost == 0 and def.special then
-			priceText = State.T("free_place")
-		else
-			priceText = "🪙 " .. State.Num(cost)
-		end
-		label({
-			Text = priceText,
-			Size = UDim2.new(1, -8, 0, 22),
-			Position = UDim2.new(0, 4, 0, 82),
-			MaxTextSize = 18,
-			TextColor3 = (not locked and not needsPurchase and not canAfford({ cost = cost })) and COLORS.red or COLORS.text,
-			Parent = card,
-		})
-		label({
-			Text = "⏱ " .. Localization.ShortDuration(def.buildTime, lang),
-			Size = UDim2.new(1, -8, 0, 18),
-			Position = UDim2.new(0, 4, 0, 106),
-			MaxTextSize = 15,
-			TextColor3 = COLORS.muted,
-			Parent = card,
-		})
-		card.Activated:Connect(function()
-			if locked then
-				UI.Toast(State.T("msg_needs_rep", def.rep), COLORS.red)
-				return
-			end
-			if needsPurchase then
-				task.spawn(function()
-					Remotes.Get("BuySpecial"):InvokeServer(itemId)
-				end)
-				return
-			end
-			UI.CloseBuildMenu()
-			Controllers.BuildController.Enter(itemId)
-		end)
-	end
 end
 
-local function selectCategory(category)
-	if currentCategory ~= category and buildList then
-		buildList.CanvasPosition = Vector2.new(0, 0)
+local function itemCard(itemId, order)
+	local lang = State.Lang()
+	local def = Catalog.Get(itemId)
+	local locked = State.data.reputation < def.rep
+	local needsPurchase = def.special and not State.data.specials[itemId]
+	local cost = itemCost(itemId, def)
+	local affordable = State.data.coins >= cost
+	local card = create("TextButton", {
+		Name = itemId,
+		Size = UDim2.new(0, 150, 1, -8),
+		BackgroundColor3 = locked and Color3.fromRGB(225, 225, 230) or COLORS.bg,
+		AutoButtonColor = not locked,
+		Text = "",
+		LayoutOrder = order,
+		Parent = buildList,
+	}, { corner(16), stroke(def.special and COLORS.orange or COLORS.purple, 3) })
+	label({ Text = def.icon, Size = UDim2.new(1, 0, 0, 44), Position = UDim2.new(0, 0, 0, 4), MaxTextSize = 40, Parent = card })
+	label({ Text = Catalog.Name(itemId, lang), Size = UDim2.new(1, -8, 0, 22), Position = UDim2.new(0, 4, 0, 50), MaxTextSize = 17, Parent = card })
+	-- Preiszeile immer mit Währung
+	local priceText, priceColor
+	if needsPurchase then
+		priceText, priceColor = "💳 " .. def.robux .. " Robux", COLORS.orange
+	elseif cost == 0 and def.special then
+		priceText, priceColor = State.T("free_place"), COLORS.green
+	else
+		priceText = "🪙 " .. State.Num(cost)
+		priceColor = affordable and COLORS.text or COLORS.red
 	end
-	currentCategory = category
-	for name, tab in pairs(buildTabs) do
-		tab.BackgroundColor3 = (name == category) and COLORS.pink or COLORS.purple
+	-- Zeile 1: Preis in Park-Coins
+	label({ Text = State.T("cost") .. ": " .. priceText, Size = UDim2.new(1, -8, 0, 20), Position = UDim2.new(0, 4, 0, 74), MaxTextSize = 17, TextColor3 = priceColor, Parent = card })
+	-- Zeile 2: benötigtes Park-Level
+	label({
+		Text = (def.rep > 0) and State.T("level_req", def.rep) or "🏅 –",
+		Size = UDim2.new(1, -8, 0, 18), Position = UDim2.new(0, 4, 0, 96), MaxTextSize = 15,
+		TextColor3 = locked and COLORS.red or COLORS.green, Parent = card,
+	})
+	label({
+		Text = "⏱ " .. Localization.ShortDuration(def.buildTime, lang),
+		Size = UDim2.new(1, -8, 0, 16), Position = UDim2.new(0, 4, 0, 116), MaxTextSize = 14, TextColor3 = COLORS.muted, Parent = card,
+	})
+	-- Grund, warum es gerade nicht geht
+	local reason = nil
+	if locked then
+		reason = State.T("reason_level", def.rep, State.Num(State.data.reputation))
+	elseif not needsPurchase and not affordable then
+		reason = State.T("reason_coins", State.Num(cost - State.data.coins))
 	end
-	fillBuildList()
+	if reason then
+		local badge = create("Frame", {
+			Size = UDim2.new(1, -10, 0, 34), Position = UDim2.new(0, 5, 1, -38),
+			BackgroundColor3 = locked and COLORS.orange or COLORS.red, Parent = card,
+		}, { corner(10) })
+		label({ Text = reason, Size = UDim2.new(1, -8, 1, -4), Position = UDim2.new(0, 4, 0, 2), TextWrapped = true, TextColor3 = Color3.fromRGB(255, 255, 255), MaxTextSize = 14, Parent = badge })
+	end
+	card.Activated:Connect(function()
+		if locked then
+			UI.Toast(State.T("msg_needs_rep", def.rep), COLORS.red)
+			return
+		end
+		if not needsPurchase and not affordable then
+			UI.Toast(State.T("reason_coins", State.Num(cost - State.data.coins)), COLORS.red)
+			return
+		end
+		if needsPurchase then
+			task.spawn(function()
+				Remotes.Get("BuySpecial"):InvokeServer(itemId)
+			end)
+			return
+		end
+		UI.CloseBuildMenu()
+		Controllers.BuildController.Enter(itemId)
+	end)
+end
+
+local function renderMenu()
+	if not buildPanel then
+		return
+	end
+	local level2 = menuState.level == 2 and menuState.main ~= nil
+	menuWidgets.back.Visible = level2
+	menuWidgets.level1.Visible = not level2
+	menuWidgets.level2.Visible = level2
+	if not level2 then
+		menuWidgets.crumb.Text = "🔨 " .. State.T("build_root")
+		clearChildren(menuWidgets.level1)
+		for i, main in ipairs(Catalog.Menu) do
+			local tile = button({
+				Parent = menuWidgets.level1, Size = UDim2.new(0, 130, 1, 0), Color = COLORS.bg, TextColor = COLORS.text,
+				LayoutOrder = i, Radius = 18,
+			}, function()
+				menuState.level = 2
+				menuState.main = main
+				menuState.sub = 1
+				buildList.CanvasPosition = Vector2.new(0, 0)
+				renderMenu()
+			end)
+			tile:FindFirstChildOfClass("UIStroke").Color = COLORS.purple
+			tile:FindFirstChildOfClass("UIStroke").Thickness = 3
+			label({ Text = main.icon, Size = UDim2.new(1, 0, 0.55, 0), MaxTextSize = 56, Parent = tile })
+			label({ Text = State.T("menu_" .. main.id), Size = UDim2.new(1, -8, 0.35, 0), Position = UDim2.new(0, 4, 0.6, 0), MaxTextSize = 20, TextWrapped = true, Parent = tile })
+		end
+		-- Abreißen als eigene Kachel ganz rechts
+		local demolish = button({
+			Parent = menuWidgets.level1, Size = UDim2.new(0, 130, 1, 0), Color = COLORS.orange, LayoutOrder = 99, Radius = 18,
+		}, function()
+			UI.CloseBuildMenu()
+			Controllers.BuildController.EnterDemolish()
+		end)
+		label({ Text = "🗑", Size = UDim2.new(1, 0, 0.55, 0), MaxTextSize = 56, Parent = demolish })
+		label({ Text = State.T("menu_demolish"), Size = UDim2.new(1, -8, 0.35, 0), Position = UDim2.new(0, 4, 0.6, 0), MaxTextSize = 20, TextColor3 = Color3.fromRGB(255, 255, 255), Parent = demolish })
+		return
+	end
+	local main = menuState.main
+	local sub = main.subs[menuState.sub] or main.subs[1]
+	menuWidgets.crumb.Text = "🔨 " .. State.T("build_root") .. "  ›  " .. main.icon .. " " .. State.T("menu_" .. main.id)
+		.. "  ›  " .. State.T("sub_" .. sub.id)
+	clearChildren(menuWidgets.subTabs)
+	for i, entry in ipairs(main.subs) do
+		local active = (i == menuState.sub)
+		local tab = button({
+			Parent = menuWidgets.subTabs, Size = UDim2.new(0, 170, 1, 0), Color = active and COLORS.pink or COLORS.purple,
+			LayoutOrder = i, MaxTextSize = 18,
+		}, function()
+			menuState.sub = i
+			buildList.CanvasPosition = Vector2.new(0, 0)
+			renderMenu()
+		end)
+		tab.Text = entry.icon .. " " .. State.T("sub_" .. entry.id)
+	end
+	clearChildren(buildList)
+	for order, itemId in ipairs(sub.items) do
+		itemCard(itemId, order)
+	end
 	task.defer(updateArrows)
 end
 
@@ -446,77 +511,87 @@ end
 local function buildBuildMenu()
 	buildPanel = panel({
 		Name = "BuildMenu",
-		Size = UDim2.new(0, 900, 0, 260),
+		Size = UDim2.new(0, 900, 0, 320),
 		Position = UDim2.new(0.5, 0, 1, -10),
 		AnchorPoint = Vector2.new(0.5, 1),
 		Visible = false,
 		Parent = gui,
 	})
-	local tabs = create("Frame", {
-		Size = UDim2.new(1, -220, 0, 42),
-		Position = UDim2.new(0, 10, 0, 10),
-		BackgroundTransparency = 1,
-		Parent = buildPanel,
-	}, {
-		create("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+	-- Kopfzeile: Zurück · Pfad · Hilfe · Schließen (feste, getrennte Plätze)
+	menuWidgets.back = button({
+		Parent = buildPanel, Size = UDim2.new(0, 130, 0, 42), Position = UDim2.new(0, 10, 0, 10), Color = COLORS.blue, MaxTextSize = 20,
+	}, function()
+		menuState.level = 1
+		renderMenu()
+	end)
+	bindText(menuWidgets.back, function()
+		return State.T("back")
+	end)
+	menuWidgets.crumb = label({
+		Size = UDim2.new(1, -270, 0, 42), Position = UDim2.new(0, 150, 0, 10),
+		TextXAlignment = Enum.TextXAlignment.Left, MaxTextSize = 22, Parent = buildPanel,
 	})
-	buildTabs = {}
-	for i, category in ipairs(Catalog.Categories) do
-		local tab = button({ Parent = tabs, Size = UDim2.new(0, 150, 1, 0), Color = COLORS.purple, LayoutOrder = i, MaxTextSize = 20 }, function()
-			selectCategory(category)
-		end)
-		bindText(tab, function()
-			return State.T("cat_" .. category)
-		end)
-		buildTabs[category] = tab
-	end
 	button({
-		Parent = buildPanel, Text = "✖", Size = UDim2.new(0, 46, 0, 42),
+		Parent = buildPanel, Text = "?", Size = UDim2.new(0, 42, 0, 42),
+		Position = UDim2.new(1, -62, 0, 10), AnchorPoint = Vector2.new(1, 0), Color = COLORS.purple, Radius = 21,
+	}, function()
+		UI.OpenHelp()
+	end)
+	button({
+		Parent = buildPanel, Text = "✖", Size = UDim2.new(0, 42, 0, 42),
 		Position = UDim2.new(1, -10, 0, 10), AnchorPoint = Vector2.new(1, 0), Color = COLORS.red,
 	}, function()
 		UI.CloseBuildMenu()
 	end)
-	local demolish = button({
-		Parent = buildPanel, Size = UDim2.new(0, 140, 0, 42),
-		Position = UDim2.new(1, -64, 0, 10), AnchorPoint = Vector2.new(1, 0), Color = COLORS.orange, MaxTextSize = 18,
-	}, function()
-		UI.CloseBuildMenu()
-		Controllers.BuildController.EnterDemolish()
-	end)
-	bindText(demolish, function()
-		return "🗑 " .. State.T("demolish")
-	end)
-	-- Liste: wischen (Touch), Mausrad oder Pfeile
+
+	-- Ebene 1: große Kacheln
+	menuWidgets.level1 = create("Frame", {
+		Size = UDim2.new(1, -20, 1, -76), Position = UDim2.new(0, 10, 0, 64), BackgroundTransparency = 1, Parent = buildPanel,
+	}, {
+		create("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center,
+			Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+	})
+
+	-- Ebene 2: Unterkategorien + Bauteile
+	menuWidgets.level2 = create("Frame", {
+		Size = UDim2.new(1, 0, 1, -62), Position = UDim2.new(0, 0, 0, 62), BackgroundTransparency = 1, Visible = false, Parent = buildPanel,
+	})
+	menuWidgets.subTabs = create("Frame", {
+		Size = UDim2.new(1, -20, 0, 38), Position = UDim2.new(0, 10, 0, 0), BackgroundTransparency = 1, Parent = menuWidgets.level2,
+	}, {
+		create("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
 	buildList = create("ScrollingFrame", {
-		Size = UDim2.new(1, -124, 1, -68),
-		Position = UDim2.new(0, 62, 0, 60),
+		Size = UDim2.new(1, -124, 1, -54),
+		Position = UDim2.new(0, 62, 0, 46),
 		BackgroundTransparency = 1,
 		ScrollBarThickness = 0,
 		ScrollingDirection = Enum.ScrollingDirection.X,
 		AutomaticCanvasSize = Enum.AutomaticSize.X,
 		CanvasSize = UDim2.new(),
 		ElasticBehavior = Enum.ElasticBehavior.Always,
-		Parent = buildPanel,
+		Parent = menuWidgets.level2,
 	}, {
 		create("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
 		create("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4) }),
 	})
 	arrowLeft = button({
-		Parent = buildPanel, Text = "◀", Size = UDim2.new(0, 46, 1, -76),
-		Position = UDim2.new(0, 10, 0, 64), Color = COLORS.pink, MaxTextSize = 30,
+		Parent = menuWidgets.level2, Text = "◀", Size = UDim2.new(0, 46, 1, -58),
+		Position = UDim2.new(0, 10, 0, 48), Color = COLORS.pink, MaxTextSize = 30,
 	}, function()
 		scrollList(-1)
 	end)
 	arrowRight = button({
-		Parent = buildPanel, Text = "▶", Size = UDim2.new(0, 46, 1, -76),
-		Position = UDim2.new(1, -10, 0, 64), AnchorPoint = Vector2.new(1, 0), Color = COLORS.pink, MaxTextSize = 30,
+		Parent = menuWidgets.level2, Text = "▶", Size = UDim2.new(0, 46, 1, -58),
+		Position = UDim2.new(1, -10, 0, 48), AnchorPoint = Vector2.new(1, 0), Color = COLORS.pink, MaxTextSize = 30,
 	}, function()
 		scrollList(1)
 	end)
 	buildList:GetPropertyChangedSignal("CanvasPosition"):Connect(updateArrows)
 	buildList:GetPropertyChangedSignal("AbsoluteCanvasSize"):Connect(updateArrows)
 	buildList:GetPropertyChangedSignal("AbsoluteWindowSize"):Connect(updateArrows)
-	currentCategory = "ride"
 end
 
 function UI.ToggleBuildMenu()
@@ -526,7 +601,7 @@ function UI.ToggleBuildMenu()
 		UI.CloseAll()
 		Controllers.BuildController.Exit()
 		buildPanel.Visible = true
-		selectCategory(currentCategory)
+		renderMenu() -- merkt sich die letzte Kategorie, "Zurück" führt zur Übersicht
 	end
 end
 
@@ -1039,6 +1114,27 @@ function UI.OpenShop()
 	end
 end
 
+function UI.OpenWelcome()
+	UI.CloseAll()
+	if helpPanel then
+		helpPanel:Destroy()
+	end
+	helpPanel = panel({ Name = "Welcome", Size = UDim2.new(0, 620, 0, 430), Parent = gui, StrokeColor = COLORS.pink })
+	label({ Text = "🎡 " .. State.T("welcome_title"), Size = UDim2.new(1, -30, 0, 44), Position = UDim2.new(0, 15, 0, 12), MaxTextSize = 30, Parent = helpPanel })
+	local list = create("Frame", { Size = UDim2.new(1, -32, 1, -140), Position = UDim2.new(0, 16, 0, 64), BackgroundTransparency = 1, Parent = helpPanel }, {
+		create("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
+	for i, key in ipairs({ "welcome_coins", "welcome_stars", "welcome_special", "welcome_start" }) do
+		local row = create("Frame", { Size = UDim2.new(1, 0, 0, 52), BackgroundColor3 = COLORS.bg, LayoutOrder = i, Parent = list }, { corner(10) })
+		label({ Text = State.T(key), Size = UDim2.new(1, -16, 1, -6), Position = UDim2.new(0, 8, 0, 3), TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, MaxTextSize = 18, Parent = row })
+	end
+	local go = button({ Parent = helpPanel, Size = UDim2.new(0, 220, 0, 54), Position = UDim2.new(0.5, 0, 1, -16), AnchorPoint = Vector2.new(0.5, 1), Color = COLORS.green }, function()
+		helpPanel:Destroy()
+		helpPanel = nil
+	end)
+	go.Text = "🚀 " .. State.T("lets_go")
+end
+
 function UI.OpenHelp()
 	UI.CloseAll()
 	if helpPanel then
@@ -1234,7 +1330,7 @@ function UI.RefreshTexts()
 	end
 	updateHud()
 	if buildPanel.Visible then
-		fillBuildList()
+		renderMenu()
 	end
 	UI.RefreshManage()
 end
@@ -1276,13 +1372,17 @@ function UI.Init(controllers)
 		else
 			updateHud()
 			if buildPanel.Visible then
-				fillBuildList()
+				renderMenu()
 			end
 		end
 	end)
 	updateHud()
 
 	Remotes.Get("Notify").OnClientEvent:Connect(function(key, ...)
+		if key == "welcome" then
+			UI.OpenWelcome()
+			return
+		end
 		local text = State.T(key, ...)
 		local color = COLORS.purple
 		if string.find(key, "not_enough") or key == "msg_blocked" or key == "msg_needs_rep" or key == "ride_full" then
