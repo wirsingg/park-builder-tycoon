@@ -112,6 +112,30 @@ Catalog.Items = {
 		category = "stall", name = { de = "Limonadenstand", en = "Lemonade Stand" },
 		size = { 2, 2 }, cost = 400, buildTime = 20, rep = 0, icon = "🍋", price = 6, need = "drink",
 	},
+	Burger = {
+		category = "stall", name = { de = "Burgerladen", en = "Burger Shop" },
+		size = { 2, 2 }, cost = 800, buildTime = 40, rep = 5, icon = "🍔", price = 12, need = "food",
+	},
+	Currywurst = {
+		category = "stall", name = { de = "Wurstbude (Currywurst)", en = "Currywurst Stand" },
+		size = { 2, 2 }, cost = 700, buildTime = 35, rep = 5, icon = "🌭", price = 10, need = "food",
+	},
+	Pizza = {
+		category = "stall", name = { de = "Pizzastand", en = "Pizza Stand" },
+		size = { 2, 2 }, cost = 900, buildTime = 45, rep = 10, icon = "🍕", price = 12, need = "food",
+	},
+	Popcorn = {
+		category = "stall", name = { de = "Popcornwagen", en = "Popcorn Cart" },
+		size = { 2, 2 }, cost = 550, buildTime = 25, rep = 0, icon = "🍿", price = 7, need = "food",
+	},
+	Donut = {
+		category = "stall", name = { de = "Donut-Bäckerei", en = "Donut Bakery" },
+		size = { 2, 2 }, cost = 750, buildTime = 35, rep = 15, icon = "🍩", price = 9, need = "food",
+	},
+	Milkshake = {
+		category = "stall", name = { de = "Milchshake-Bar", en = "Milkshake Bar" },
+		size = { 2, 2 }, cost = 650, buildTime = 30, rep = 10, icon = "🥤", price = 9, need = "drink",
+	},
 	Toilet = {
 		category = "stall", name = { de = "Toilettenhäuschen", en = "Restroom Cottage" },
 		size = { 2, 2 }, cost = 450, buildTime = 25, rep = 0, icon = "🚻", price = 0, need = "toilet",
@@ -188,7 +212,7 @@ Catalog.Order = {
 	path = { "PathPaved", "PathGravel", "BridgeWood", "BridgeStone", "PathCobble", "PathBrick", "PathChecker", "PathWood", "PathRainbow", "PathStar", "PathMarble", "PathCandy" },
 	deco = { "TreeOak", "TreePine", "Hedge", "FlowerBed", "Bench", "Bin", "Lamp", "Fountain", "TreePalm", "TreeGiant", "TreeCherry" },
 	water = { "Water", "PondSmall", "PondLarge", "BridgeWood", "BridgeStone" },
-	stall = { "Lemonade", "SnackStall", "IceCream", "Toilet", "Bin" },
+	stall = { "Lemonade", "SnackStall", "IceCream", "Popcorn", "Currywurst", "Burger", "Milkshake", "Donut", "Pizza", "Toilet", "Bin" },
 	ride = { "Carousel", "Teacups", "ViewTower", "FerrisWheel", "BumperCars", "WoodenCoaster", "InfernoDrop" },
 }
 
@@ -211,7 +235,8 @@ Catalog.Menu = {
 		{ id = "fountains", icon = "⛲", items = { "Fountain" } },
 	} },
 	{ id = "service", icon = "🍟", subs = {
-		{ id = "food", icon = "🍦", items = { "Lemonade", "SnackStall", "IceCream" } },
+		{ id = "food", icon = "🍔", items = { "SnackStall", "Popcorn", "Currywurst", "Burger", "Donut", "Pizza", "IceCream" } },
+		{ id = "drinks", icon = "🥤", items = { "Lemonade", "Milkshake" } },
 		{ id = "facilities", icon = "🚻", items = { "Toilet", "Bin", "Bench" } },
 	} },
 	{ id = "rides", icon = "🎢", subs = {
@@ -242,6 +267,33 @@ function Catalog.Name(id, lang)
 end
 
 -- Ebene für die Belegung: 1 = Boden/Wasser/Gebäude, 2 = Brücken, 3 = Möbel auf Wegen
+-- Standardpreis (Ticket bei Fahrgeschäften, Verkaufspreis bei Ständen)
+function Catalog.BasePrice(def)
+	if not def then
+		return 0
+	end
+	return def.ticket or def.price or 0
+end
+
+-- Höchster Preis, den der Besitzer einstellen darf
+function Catalog.MaxPrice(def, factor)
+	return math.max(Catalog.BasePrice(def) * (factor or 3), 5)
+end
+
+-- Aktueller Preis eines platzierten Items (eigener Preis oder Standard)
+function Catalog.PriceOf(data)
+	local def = Catalog.Get(data.id)
+	if type(data.ticket) == "number" and data.ticket >= 0 then
+		return data.ticket
+	end
+	return Catalog.BasePrice(def)
+end
+
+-- Kann der Besitzer hier einen Preis setzen?
+function Catalog.HasPrice(def)
+	return def ~= nil and (def.category == "ride" or (def.category == "stall" and def.price ~= nil))
+end
+
 function Catalog.Layer(id)
 	local item = Catalog.Items[id]
 	if not item then

@@ -757,7 +757,7 @@ local manageWidgets = {}
 local function buildManagePanel()
 	managePanel = panel({
 		Name = "Manage",
-		Size = UDim2.new(0, 340, 0, 360),
+		Size = UDim2.new(0, 340, 0, 400),
 		Position = UDim2.new(1, -170, 0.5, 0),
 		AnchorPoint = Vector2.new(1, 0.5),
 		Visible = false,
@@ -769,12 +769,14 @@ local function buildManagePanel()
 	end)
 	manageWidgets.status = label({ Size = UDim2.new(1, -28, 0, 26), Position = UDim2.new(0, 14, 0, 54), TextXAlignment = Enum.TextXAlignment.Left, MaxTextSize = 20, TextColor3 = COLORS.muted, Parent = managePanel })
 
-	local ticketFrame = create("Frame", { Size = UDim2.new(1, -28, 0, 80), Position = UDim2.new(0, 14, 0, 86), BackgroundTransparency = 1, Parent = managePanel })
+	local ticketFrame = create("Frame", { Size = UDim2.new(1, -28, 0, 104), Position = UDim2.new(0, 14, 0, 86), BackgroundTransparency = 1, Parent = managePanel })
 	manageWidgets.ticketFrame = ticketFrame
 	local ticketLabel = label({ Size = UDim2.new(1, 0, 0, 24), TextXAlignment = Enum.TextXAlignment.Left, MaxTextSize = 18, Parent = ticketFrame })
-	bindText(ticketLabel, function()
-		return "🎟️ " .. State.T("ticket_price")
-	end)
+	manageWidgets.ticketLabel = ticketLabel
+	manageWidgets.priceHint = label({
+		Size = UDim2.new(1, 0, 0, 22), Position = UDim2.new(0, 0, 0, 80), MaxTextSize = 15,
+		TextColor3 = COLORS.muted, Parent = ticketFrame,
+	})
 	manageWidgets.ticketValue = label({ Size = UDim2.new(0, 120, 0, 44), Position = UDim2.new(0.5, 0, 0, 30), AnchorPoint = Vector2.new(0.5, 0), Parent = ticketFrame })
 	local function changeTicket(delta)
 		if not manageModel then
@@ -784,23 +786,24 @@ local function buildManagePanel()
 		local def = Catalog.Get(manageModel:GetAttribute("ItemId"))
 		local current = manageModel:GetAttribute("Ticket")
 		if current == nil or current < 0 then
-			current = def.ticket
+			current = Catalog.BasePrice(def)
 		end
-		local newPrice = math.clamp(current + delta, 0, def.ticket * Config.TICKET_MAX_FACTOR)
+		local step = (Catalog.BasePrice(def) >= 20) and 5 or 1
+		local newPrice = math.clamp(current + delta * step, 0, Catalog.MaxPrice(def, Config.TICKET_MAX_FACTOR))
 		task.spawn(function()
 			Remotes.Get("SetTicket"):InvokeServer(uid, newPrice)
 			task.wait(0.2)
 			UI.RefreshManage()
 		end)
 	end
-	button({ Parent = ticketFrame, Text = "−5", Size = UDim2.new(0, 60, 0, 44), Position = UDim2.new(0, 0, 0, 30), Color = COLORS.orange }, function()
-		changeTicket(-5)
+	button({ Parent = ticketFrame, Text = "−", Size = UDim2.new(0, 60, 0, 44), Position = UDim2.new(0, 0, 0, 30), Color = COLORS.orange, MaxTextSize = 30 }, function()
+		changeTicket(-1)
 	end)
-	button({ Parent = ticketFrame, Text = "+5", Size = UDim2.new(0, 60, 0, 44), Position = UDim2.new(1, 0, 0, 30), AnchorPoint = Vector2.new(1, 0), Color = COLORS.green }, function()
-		changeTicket(5)
+	button({ Parent = ticketFrame, Text = "+", Size = UDim2.new(0, 60, 0, 44), Position = UDim2.new(1, 0, 0, 30), AnchorPoint = Vector2.new(1, 0), Color = COLORS.green, MaxTextSize = 30 }, function()
+		changeTicket(1)
 	end)
 
-	manageWidgets.rename = button({ Parent = managePanel, Size = UDim2.new(1, -28, 0, 46), Position = UDim2.new(0, 14, 0, 172), Color = COLORS.pink }, function()
+	manageWidgets.rename = button({ Parent = managePanel, Size = UDim2.new(1, -28, 0, 46), Position = UDim2.new(0, 14, 0, 196), Color = COLORS.pink }, function()
 		if manageModel then
 			local uid = manageModel:GetAttribute("Uid")
 			local current = manageModel:GetAttribute("CustomName") or ""
@@ -874,13 +877,28 @@ function UI.RefreshManage()
 	if custom and custom ~= "" then
 		manageWidgets.title.Text = def.icon .. " " .. custom
 	end
-	manageWidgets.ticketFrame.Visible = def.category == "ride" and not building
-	if def.category == "ride" then
+	local hasPrice = Catalog.HasPrice(def)
+	manageWidgets.ticketFrame.Visible = hasPrice and not building
+	if hasPrice then
+		local base = Catalog.BasePrice(def)
 		local ticket = manageModel:GetAttribute("Ticket")
 		if ticket == nil or ticket < 0 then
-			ticket = def.ticket
+			ticket = base
 		end
+		manageWidgets.ticketLabel.Text = (def.category == "ride" and "🎟️ " .. State.T("ticket_price") or def.icon .. " " .. State.T("sell_price"))
+			.. "  ·  " .. State.T("price_default", base)
 		manageWidgets.ticketValue.Text = (ticket == 0) and State.T("free_ride") or ("🪙 " .. ticket)
+		local ratio = (base > 0) and (ticket / base) or (1 + ticket / 3)
+		if ratio > Config.PRICE_TOO_HIGH then
+			manageWidgets.priceHint.Text = State.T("price_hint_high")
+			manageWidgets.priceHint.TextColor3 = COLORS.red
+		elseif ratio < 0.8 then
+			manageWidgets.priceHint.Text = State.T("price_hint_low")
+			manageWidgets.priceHint.TextColor3 = COLORS.green
+		else
+			manageWidgets.priceHint.Text = State.T("price_hint_ok")
+			manageWidgets.priceHint.TextColor3 = COLORS.muted
+		end
 	end
 	local refund = math.floor(def.cost * Config.SELL_REFUND)
 	if def.special then

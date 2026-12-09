@@ -27,7 +27,10 @@ Config.STARTER_PATHS = {
 -- Wirtschaft
 Config.START_COINS = 5000
 Config.SELL_REFUND = 0.5 -- Anteil der Kosten beim Abreißen
-Config.TICKET_MAX_FACTOR = 3 -- Besitzer darf Ticketpreis bis zum 3-fachen Standardpreis setzen
+Config.TICKET_MAX_FACTOR = 3 -- Besitzer darf Preise bis zum 3-fachen Standardpreis setzen (mind. 5)
+Config.COINS_PER_LEVEL = 250 -- je 250 eingenommene Coins (Tickets + Essen) = +1 Park-Level
+Config.PRICE_TOO_HIGH = 1.5 -- ab 1,5-fachem Standardpreis lassen manche Gäste es aus
+Config.TOILET_SECONDS = 3 -- so lange ist man in der Toilette verschwunden
 Config.OFFLINE_RATE = 0.5 -- Offline-Einkommen = 50 % der geschätzten Online-Rate
 Config.OFFLINE_CAP_HOURS = 8
 Config.OFFLINE_CAP_HOURS_VAULT = 24 -- mit Gamepass "Offline-Tresor"

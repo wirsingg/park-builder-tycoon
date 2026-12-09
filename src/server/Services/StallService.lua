@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Catalog = require(Shared.Catalog)
+local Config = require(Shared.Config)
 local Remotes = require(Shared.Remotes)
 
 local StallService = {}
@@ -104,6 +105,65 @@ local FOOD = {
 		weld(handle, straw)
 		ballAt(tool, handle, Vector3.new(-0.3, 0.8, 0), 0.35, Color3.fromRGB(150, 220, 90))
 		return "🍋"
+	end,
+	Burger = function(tool)
+		local handle = makeHandle(tool)
+		upCylinder(tool, handle, 0.15, 0.25, 0.9, Color3.fromRGB(210, 150, 80))
+		upCylinder(tool, handle, 0.33, 0.12, 0.95, Color3.fromRGB(90, 190, 80))
+		upCylinder(tool, handle, 0.48, 0.2, 0.9, Color3.fromRGB(120, 70, 40))
+		upCylinder(tool, handle, 0.62, 0.08, 0.95, Color3.fromRGB(255, 210, 60))
+		ballAt(tool, handle, Vector3.new(0, 0.8, 0), 0.9, Color3.fromRGB(215, 155, 85))
+		return "🍔"
+	end,
+	Currywurst = function(tool)
+		local handle = makeHandle(tool)
+		local tray = newPart(tool, { Size = Vector3.new(1, 0.25, 0.6), CFrame = CFrame.new(0, 0.2, 0), Color = Color3.fromRGB(250, 250, 250) })
+		weld(handle, tray)
+		for i = 0, 3 do
+			local piece = newPart(tool, { Size = Vector3.new(0.2, 0.2, 0.4), CFrame = CFrame.new(-0.33 + i * 0.22, 0.4, 0), Color = Color3.fromRGB(150, 85, 50) })
+			weld(handle, piece)
+		end
+		local sauce = newPart(tool, { Size = Vector3.new(0.9, 0.06, 0.35), CFrame = CFrame.new(0, 0.52, 0), Color = Color3.fromRGB(200, 50, 20) })
+		weld(handle, sauce)
+		local fork = newPart(tool, { Size = Vector3.new(0.05, 0.5, 0.05), CFrame = CFrame.new(0.3, 0.7, 0) * CFrame.Angles(0, 0, math.rad(-20)), Color = Color3.fromRGB(240, 70, 70) })
+		weld(handle, fork)
+		return "🌭"
+	end,
+	Pizza = function(tool)
+		local handle = makeHandle(tool)
+		local slice = newPart(tool, { Size = Vector3.new(0.8, 1.1, 0.12), CFrame = CFrame.new(0, 0.6, 0), Color = Color3.fromRGB(255, 205, 90) })
+		weld(handle, slice)
+		local crust = newPart(tool, { Size = Vector3.new(0.85, 0.18, 0.2), CFrame = CFrame.new(0, 1.15, 0), Color = Color3.fromRGB(200, 140, 70) })
+		weld(handle, crust)
+		ballAt(tool, handle, Vector3.new(-0.15, 0.7, -0.07), 0.2, Color3.fromRGB(210, 50, 40))
+		ballAt(tool, handle, Vector3.new(0.15, 0.45, -0.07), 0.2, Color3.fromRGB(210, 50, 40))
+		return "🍕"
+	end,
+	Popcorn = function(tool)
+		local handle = makeHandle(tool)
+		upCylinder(tool, handle, 0.4, 0.9, 0.7, Color3.fromRGB(239, 71, 76))
+		for i = 0, 4 do
+			local a = i / 5 * math.pi * 2
+			ballAt(tool, handle, Vector3.new(math.cos(a) * 0.2, 0.95 + (i % 2) * 0.1, math.sin(a) * 0.2), 0.3, Color3.fromRGB(255, 245, 215))
+		end
+		return "🍿"
+	end,
+	Donut = function(tool)
+		local handle = makeHandle(tool)
+		for i = 0, 7 do
+			local a = i / 8 * math.pi * 2
+			ballAt(tool, handle, Vector3.new(math.cos(a) * 0.3, 0.6 + math.sin(a) * 0.3, 0), 0.32, (i % 2 == 0) and Color3.fromRGB(255, 130, 190) or Color3.fromRGB(205, 150, 90))
+		end
+		return "🍩"
+	end,
+	Milkshake = function(tool)
+		local handle = makeHandle(tool)
+		upCylinder(tool, handle, 0.35, 1, 0.6, Color3.fromRGB(255, 160, 205))
+		ballAt(tool, handle, Vector3.new(0, 0.9, 0), 0.6, Color3.fromRGB(255, 255, 255))
+		ballAt(tool, handle, Vector3.new(0, 1.2, 0), 0.2, Color3.fromRGB(220, 40, 60))
+		local straw = newPart(tool, { Size = Vector3.new(0.08, 0.8, 0.08), CFrame = CFrame.new(0.12, 1.15, 0) * CFrame.Angles(0, 0, math.rad(-12)), Color = Color3.fromRGB(255, 214, 72) })
+		weld(handle, straw)
+		return "🥤"
 	end,
 }
 
@@ -236,7 +296,7 @@ function StallService.Buy(player, plot, entry)
 		return
 	end
 	local def = Catalog.Get(entry.data.id)
-	local price = (plot.ownerUserId == player.UserId) and 0 or def.price
+	local price = (plot.ownerUserId == player.UserId) and 0 or Catalog.PriceOf(entry.data)
 	if price > 0 then
 		if not Services.EconomyService.TrySpend(player, price) then
 			Services.EconomyService.Notify(player, "msg_not_enough_coins")
@@ -304,7 +364,7 @@ function StallService.Register(plot, entry)
 			prompt.RequiresLineOfSight = false
 			prompt:SetAttribute("ItemId", entry.data.id)
 			prompt:SetAttribute("Owner", plot.ownerUserId)
-			prompt:SetAttribute("Price", def.price)
+			prompt:SetAttribute("Price", Catalog.PriceOf(entry.data))
 			prompt.Parent = counter
 			prompt.Triggered:Connect(function(player)
 				StallService.Buy(player, plot, entry)
@@ -336,7 +396,23 @@ function StallService.Register(plot, entry)
 		if door then
 			local use = simplePrompt(door, "ToiletPrompt", "toilet_use", "🚻", 8)
 			use.Triggered:Connect(function(player)
-				Services.EconomyService.Notify(player, "msg_toilet")
+				local character = player.Character
+				if not character or character:GetAttribute("InToilet") then
+					return
+				end
+				local price = (plot.ownerUserId == player.UserId) and 0 or Catalog.PriceOf(entry.data)
+				if price > 0 then
+					if not Services.EconomyService.TrySpend(player, price) then
+						Services.EconomyService.Notify(player, "msg_not_enough_coins")
+						return
+					end
+					Services.EconomyService.CreditOwner(plot, price, true)
+					Services.EconomyService.Notify(player, "msg_toilet_paid", price)
+				end
+				task.spawn(function()
+					Services.GuestService.UseToilet(character, model, Config.TOILET_SECONDS)
+					Services.EconomyService.Notify(player, "msg_toilet")
+				end)
 			end)
 		end
 	end

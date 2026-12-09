@@ -46,6 +46,7 @@ local function defaultProfile(player)
 		smileysGood = 0,
 		smileysBad = 0,
 		reputation = 0,
+		levelProgress = 0, -- Coins bis zum nächsten Park-Level aus Einnahmen
 		items = items,
 		nextUid = uid,
 		specials = {}, -- [itemId] = true (Baurecht gekauft)

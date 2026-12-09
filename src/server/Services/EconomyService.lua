@@ -29,6 +29,7 @@ function EconomyService.BuildState(player)
 		smileysGood = data.smileysGood,
 		smileysBad = data.smileysBad,
 		reputation = data.reputation,
+		levelProgress = data.levelProgress or 0,
 		lang = data.lang,
 		plotIndex = plot and plot.index or 0,
 		specials = data.specials,
@@ -121,6 +122,25 @@ function EconomyService.AddSmiley(player, good)
 	EconomyService.MarkDirty(player)
 end
 
+-- Einnahmen aus Tickets und Essen bringen Park-Level-Fortschritt
+function EconomyService.AddLevelProgress(player, coins)
+	local data = Services.DataService.Get(player)
+	if not data or coins <= 0 then
+		return
+	end
+	data.levelProgress = (data.levelProgress or 0) + coins
+	local gained = 0
+	while data.levelProgress >= Config.COINS_PER_LEVEL do
+		data.levelProgress = data.levelProgress - Config.COINS_PER_LEVEL
+		gained = gained + 1
+	end
+	if gained > 0 then
+		data.reputation = data.reputation + gained
+		EconomyService.Notify(player, "msg_rep_up", gained)
+	end
+	EconomyService.MarkDirty(player)
+end
+
 function EconomyService.AddReputation(player, amount)
 	local data = Services.DataService.Get(player)
 	if not data then
@@ -138,6 +158,7 @@ function EconomyService.CreditOwner(plot, amount, fromVisitor)
 	if plot.ownerPlayer and plot.ownerPlayer.Parent then
 		amount = math.floor(amount * Services.MonetizationService.IncomeMultiplier(plot.ownerPlayer) + 0.5)
 		EconomyService.AddCoins(plot.ownerPlayer, amount)
+		EconomyService.AddLevelProgress(plot.ownerPlayer, amount)
 		if fromVisitor then
 			EconomyService.Notify(plot.ownerPlayer, "msg_visitor_paid", amount)
 		end
@@ -149,6 +170,7 @@ function EconomyService.CreditOwner(plot, amount, fromVisitor)
 		if owner then
 			amount = math.floor(amount * Services.MonetizationService.IncomeMultiplier(owner) + 0.5)
 			EconomyService.AddCoins(owner, amount)
+			EconomyService.AddLevelProgress(owner, amount)
 			EconomyService.Notify(owner, "msg_visitor_paid", amount)
 		else
 			pendingCredits[plot.ownerUserId] = (pendingCredits[plot.ownerUserId] or 0) + amount

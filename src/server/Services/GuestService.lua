@@ -353,6 +353,78 @@ local function chooseAttraction(plot, guest)
 	return options[#options].att
 end
 
+-- Figur kurz unsichtbar machen (Toilette): alle Teile, Gesichter und Namensschilder
+function GuestService.SetHidden(model, hidden)
+	if not model then
+		return
+	end
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") or d:IsA("Decal") then
+			if hidden then
+				if d:GetAttribute("OrigTransparency") == nil then
+					d:SetAttribute("OrigTransparency", d.Transparency)
+				end
+				d.Transparency = 1
+			else
+				local orig = d:GetAttribute("OrigTransparency")
+				if orig ~= nil then
+					d.Transparency = orig
+					d:SetAttribute("OrigTransparency", nil)
+				end
+			end
+		elseif d:IsA("BillboardGui") then
+			d.Enabled = not hidden
+		end
+	end
+	local root = model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart
+	if root then
+		root.Anchored = hidden
+	end
+end
+
+-- In die Toilette gehen: an die Tür, verschwinden, nach ein paar Sekunden wieder heraus
+function GuestService.UseToilet(character, toiletModel, seconds)
+	local door = toiletModel and toiletModel:FindFirstChild("Door")
+	if not character or not door then
+		return
+	end
+	if character:GetAttribute("InToilet") then
+		return
+	end
+	character:SetAttribute("InToilet", true)
+	local outside = door.CFrame * CFrame.new(0, 1.3, 2.5) * CFrame.Angles(0, math.pi, 0)
+	character:PivotTo(door.CFrame * CFrame.new(0, 0.6, -1.5))
+	GuestService.SetHidden(character, true)
+	door.Color = Color3.fromRGB(240, 80, 80) -- Tür "besetzt"
+	task.wait(seconds or Config.TOILET_SECONDS)
+	if character.Parent then
+		character:PivotTo(outside)
+		GuestService.SetHidden(character, false)
+		character:SetAttribute("InToilet", nil)
+	end
+	if door.Parent then
+		door.Color = Color3.fromRGB(181, 128, 80)
+	end
+end
+
+-- Preisreaktion: wie viel teurer als Standard? true = Gast zahlt, false = zu teuer
+local function priceCheck(guest, price, base)
+	local ratio
+	if base > 0 then
+		ratio = price / base
+	else
+		ratio = 1 + price / 3
+	end
+	if ratio > Config.PRICE_TOO_HIGH and math.random() < math.min(0.9, (ratio - Config.PRICE_TOO_HIGH) * 0.7) then
+		guest.happiness = guest.happiness - 8
+		bubble(guest.model, "💸")
+		return false
+	end
+	-- Günstig = etwas glücklicher, teuer = etwas unglücklicher
+	guest.happiness = guest.happiness + math.clamp((1 - ratio) * 6, -6, 4)
+	return true
+end
+
 local function pay(plot, amount)
 	if plot.isCopy then
 		return -- Besuchskopien: NPC-Einnahmen zählen nicht (Besitzer erhält Offline-Einkommen)
@@ -365,11 +437,15 @@ local function visitRide(plot, guest, att)
 	if not ride then
 		return false
 	end
+	local price = Catalog.PriceOf(att.entry.data)
+	if not priceCheck(guest, price, Catalog.BasePrice(att.def)) then
+		return false
+	end
 	local waited = 0
 	while waited < 25 and guest.alive do
 		local ok = Services.RideService.TryBoard(ride, guest.humanoid, nil)
 		if ok then
-			pay(plot, att.def.ticket)
+			pay(plot, price)
 			bubble(guest.model, "🎟️")
 			local rideTime = 0
 			while guest.alive and Services.RideService.IsRiding(ride, guest.humanoid) and rideTime < 150 do
@@ -395,12 +471,20 @@ end
 
 local function visitStall(plot, guest, att)
 	local need = att.def.need
-	task.wait((need == "view" or need == "toilet") and (3 + math.random() * 2) or (1.5 + math.random()))
+	local price = Catalog.PriceOf(att.entry.data)
+	if not priceCheck(guest, price, Catalog.BasePrice(att.def)) then
+		return false
+	end
+	if need == "toilet" and att.entry.model then
+		GuestService.UseToilet(guest.model, att.entry.model, Config.TOILET_SECONDS)
+	else
+		task.wait((need == "view") and (3 + math.random() * 2) or (1.5 + math.random()))
+	end
 	if not guest.alive or not plot.attractions[att.uid] then
 		return false
 	end
-	if (att.def.price or 0) > 0 then
-		pay(plot, att.def.price)
+	if price > 0 then
+		pay(plot, price)
 	end
 	bubble(guest.model, att.def.icon)
 	if need == "toilet" then

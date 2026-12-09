@@ -136,12 +136,18 @@ function BuildService.SetTicket(player, uid, price)
 		return false
 	end
 	local def = Catalog.Get(entry.data.id)
-	if def.category ~= "ride" then
+	if not Catalog.HasPrice(def) then
 		return false
 	end
-	price = math.clamp(math.floor(price), 0, def.ticket * Config.TICKET_MAX_FACTOR)
+	price = math.clamp(math.floor(price), 0, Catalog.MaxPrice(def, Config.TICKET_MAX_FACTOR))
 	entry.data.ticket = price
 	entry.model:SetAttribute("Ticket", price)
+	for _, d in ipairs(entry.model:GetDescendants()) do
+		if d:IsA("ProximityPrompt") and d.Name == "StallPrompt" then
+			d:SetAttribute("Price", price)
+		end
+	end
+	Services.EconomyService.MarkDirty(player)
 	if entry.ride then
 		Services.RideService.RefreshPrompt(entry.ride)
 	end

@@ -55,7 +55,13 @@ local STRINGS = {
 	open = { de = "Geöffnet", en = "Open" },
 	instant_finish = { de = "Sofort fertig ({1} R$)", en = "Finish now ({1} R$)" },
 	sell_for = { de = "Abreißen (+{1})", en = "Demolish (+{1})" },
-	ticket_price = { de = "Ticketpreis für Besucher", en = "Ticket price for visitors" },
+	ticket_price = { de = "Ticketpreis (Gäste + Besucher)", en = "Ticket price (guests + visitors)" },
+	sell_price = { de = "Verkaufspreis (Gäste + Besucher)", en = "Selling price (guests + visitors)" },
+	price_default = { de = "Standard: {1}", en = "Default: {1}" },
+	price_hint_high = { de = "😟 Zu teuer – manche Gäste gehen weiter", en = "😟 Too expensive – some guests walk away" },
+	price_hint_low = { de = "😄 Günstig – Gäste freuen sich", en = "😄 Cheap – guests are happy" },
+	price_hint_ok = { de = "🙂 Fairer Preis", en = "🙂 Fair price" },
+	toilet_busy = { de = "🚻 Besetzt…", en = "🚻 Occupied…" },
 	free_ride = { de = "Gratis", en = "Free" },
 	construction = { de = "Baustelle", en = "Construction" },
 
@@ -94,6 +100,7 @@ local STRINGS = {
 	tower_down = { de = "Aufzug nach unten", en = "Elevator down" },
 	toilet_use = { de = "Benutzen", en = "Use" },
 	msg_toilet = { de = "Ahh, erleichtert! 🧻", en = "Ahh, relieved! 🧻" },
+	msg_toilet_paid = { de = "Toilette: {1} Coins bezahlt", en = "Restroom: paid {1} coins" },
 
 	-- Baumenü
 	back = { de = "◀ Zurück", en = "◀ Back" },
@@ -118,7 +125,8 @@ local STRINGS = {
 	sub_plants = { de = "Blumen & Hecken", en = "Flowers & Hedges" },
 	sub_furniture = { de = "Bänke & Licht", en = "Benches & Lights" },
 	sub_fountains = { de = "Brunnen", en = "Fountains" },
-	sub_food = { de = "Essen & Trinken", en = "Food & Drinks" },
+	sub_food = { de = "Essen", en = "Food" },
+	sub_drinks = { de = "Getränke", en = "Drinks" },
 	sub_facilities = { de = "Toiletten & Sauberkeit", en = "Restrooms & Cleanliness" },
 	sub_rides_small = { de = "Klein", en = "Small" },
 	sub_rides_medium = { de = "Mittel", en = "Medium" },

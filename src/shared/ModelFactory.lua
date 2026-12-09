@@ -549,6 +549,69 @@ builders.Lemonade = function()
 end
 
 
+builders.Burger = function()
+	return buildStall("Burger", C.orange, C.red, "🍔", function(model)
+		-- Riesen-Burger auf dem Dach
+		cylinder(model, CFrame.new(-1.8, 7.0, -1), 2.4, 0.5, C.wood)
+		cylinder(model, CFrame.new(-1.8, 7.4, -1), 2.6, 0.3, C.green)
+		cylinder(model, CFrame.new(-1.8, 7.75, -1), 2.4, 0.45, C.brown)
+		cylinder(model, CFrame.new(-1.8, 8.05, -1), 2.5, 0.2, C.yellow)
+		ball(model, Vector3.new(-1.8, 8.4, -1), 2.4, C.wood)
+	end)
+end
+
+builders.Currywurst = function()
+	return buildStall("Currywurst", C.red, C.yellow, "🌭", function(model)
+		-- Schale mit Currywurst und Pommespiekser
+		part(model, { Size = Vector3.new(2.6, 0.5, 1.4), CFrame = CFrame.new(-1.8, 6.9, -1), Color = C.white })
+		for i = 0, 3 do
+			part(model, { Size = Vector3.new(0.5, 0.45, 0.8), CFrame = CFrame.new(-2.7 + i * 0.6, 7.35, -1), Color = C.brown })
+		end
+		part(model, { Size = Vector3.new(2.2, 0.15, 0.7), CFrame = CFrame.new(-1.8, 7.6, -1), Color = C.lava })
+		part(model, { Size = Vector3.new(0.1, 0.9, 0.1), CFrame = CFrame.new(-1, 7.9, -1) * CFrame.Angles(0, 0, math.rad(-20)), Color = C.red })
+	end)
+end
+
+builders.Pizza = function()
+	return buildStall("Pizza", C.green, C.red, "🍕", function(model)
+		local slice = part(model, { Class = "WedgePart", Size = Vector3.new(0.3, 2.4, 2.6), Color = C.yellow })
+		slice.CFrame = CFrame.new(-1.8, 8.1, -1) * CFrame.Angles(0, math.pi / 2, 0)
+		for _, off in ipairs({ { 0.1, 0.4 }, { 0.15, -0.3 }, { 0.15, 0.1 } }) do
+			cylinder(model, CFrame.new(-1.8 + off[2], 7.7 + off[1] * 4, -0.85) * CFrame.Angles(math.pi / 2, 0, 0), 0.45, 0.1, C.red)
+		end
+	end)
+end
+
+builders.Popcorn = function()
+	return buildStall("Popcorn", C.red, C.white, "🍿", function(model)
+		cylinder(model, CFrame.new(-1.8, 7.6, -1), 1.8, 1.8, C.red)
+		for i = 0, 6 do
+			local a = i / 7 * math.pi * 2
+			ball(model, Vector3.new(-1.8 + math.cos(a) * 0.55, 8.7 + (i % 2) * 0.2, -1 + math.sin(a) * 0.55), 0.8, C.cream)
+		end
+		ball(model, Vector3.new(-1.8, 9.0, -1), 0.9, C.yellow)
+	end)
+end
+
+builders.Donut = function()
+	return buildStall("Donut", C.pink, C.purple, "🍩", function(model)
+		-- Donut als Ring aus Kugeln
+		for i = 0, 9 do
+			local a = i / 10 * math.pi * 2
+			ball(model, Vector3.new(-1.8 + math.cos(a) * 1.0, 8.0 + math.sin(a) * 1.0, -1), 0.9, (i % 2 == 0) and C.pink or C.wood)
+		end
+	end)
+end
+
+builders.Milkshake = function()
+	return buildStall("Milkshake", C.teal, C.pink, "🥤", function(model)
+		cylinder(model, CFrame.new(-1.8, 7.7, -1), 1.4, 2, C.pink, { Transparency = 0.1 })
+		ball(model, Vector3.new(-1.8, 8.8, -1), 1.5, C.white)
+		ball(model, Vector3.new(-1.8, 9.5, -1), 0.5, C.red)
+		part(model, { Size = Vector3.new(0.2, 1.6, 0.2), CFrame = CFrame.new(-1.5, 9.4, -1) * CFrame.Angles(0, 0, math.rad(-15)), Color = C.yellow })
+	end)
+end
+
 ---------------------------------------------------------------------------
 -- Service: Toilettenhäuschen, Aussichtsturm
 ---------------------------------------------------------------------------
