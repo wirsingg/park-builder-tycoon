@@ -128,7 +128,7 @@ local function pathKeys(plot)
 end
 
 local function walkLoop(plot, state)
-	local entry = Services.PlotService.EntryKeys()
+	local entry = Services.PlotService.EntryKeys(plot)
 	state.cell = entry[math.random(1, #entry)]
 	state.cf = cellCFrame(plot, state.cell)
 	pose(state, state.cf, 0, 0)

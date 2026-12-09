@@ -1,12 +1,13 @@
 --[[
-	Grundstücke: Welt aufbauen (zentraler Platz + 6 Grundstücke), Parks laden/entladen,
+	Grundstücke: bauen (Formen aus WorldLayout/PlotShapes, Boden, Metallzaun, Tor, Verkaufsschild),
+	Parks laden/entladen (inkl. Umrechnung auf eine andere Grundstücksform),
 	Bauteile darstellen, Belegung und Wegenetz für die NPC-Gäste pflegen.
+	Die Welt drumherum (Straßen, Platz, Natur) baut WorldService.
 ]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
-local Lighting = game:GetService("Lighting")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
@@ -17,361 +18,225 @@ local Audio = require(Shared.Audio)
 local SoundConfig = require(Shared.SoundConfig)
 local addAmbientSound -- unten definiert
 local Localization = require(Shared.Localization)
+local WorldLayout = require(Shared.WorldLayout)
+local WorldModels = require(Shared.WorldModels)
+local PlotShapes = require(Shared.PlotShapes)
 
 local PlotService = {}
 PlotService.Plots = {}
 
 local Services -- wird in Init gesetzt (Zugriff auf andere Services)
 
-local PLOT_SIZE = Config.GRID * Config.CELL
+local function WorldService()
+	return Services.WorldService
+end
+
+local function formatNum(n)
+	local s = tostring(math.floor(n))
+	local out = s:reverse():gsub("(%d%d%d)", "%1."):reverse()
+	return (out:gsub("^%.", ""))
+end
+PlotService.FormatNum = formatNum
 
 ---------------------------------------------------------------------------
--- Welt
+-- Hilfen
 ---------------------------------------------------------------------------
 local function makePart(parent, props)
 	local p = Instance.new("Part")
+	if props.Shape then
+		p.Shape = props.Shape
+	end
 	p.Anchored = true
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
 	p.Material = Enum.Material.SmoothPlastic
 	for k, v in pairs(props) do
-		p[k] = v
+		if k ~= "Shape" then
+			p[k] = v
+		end
 	end
 	p.Parent = parent
 	return p
 end
 
-local function setupLighting()
-	Lighting.ClockTime = 14
-	Lighting.Brightness = 2.2
-	Lighting.Ambient = Color3.fromRGB(120, 120, 140)
-	Lighting.OutdoorAmbient = Color3.fromRGB(150, 150, 165)
-	Lighting.GlobalShadows = true
-	if not Lighting:FindFirstChildOfClass("Atmosphere") then
-		local atmosphere = Instance.new("Atmosphere")
-		atmosphere.Density = 0.25
-		atmosphere.Color = Color3.fromRGB(200, 225, 255)
-		atmosphere.Decay = Color3.fromRGB(150, 190, 255)
-		atmosphere.Parent = Lighting
-	end
-	if not Lighting:FindFirstChildOfClass("ColorCorrectionEffect") then
-		local cc = Instance.new("ColorCorrectionEffect")
-		cc.Saturation = 0.15
-		cc.Contrast = 0.05
-		cc.Parent = Lighting
-	end
-end
-
-local function plotCFrame(index)
-	local perRow = math.ceil(Config.PLOT_COUNT / 2)
-	local row = (index <= perRow) and 0 or 1
-	local col = (index - 1) % perRow
-	local x = (col - (perRow - 1) / 2) * (PLOT_SIZE + Config.PLOT_GAP)
-	local z = Config.PLAZA_DEPTH / 2 + PLOT_SIZE / 2
-	if row == 0 then
-		-- Nördliche Reihe: lokale +Z zeigt zum Platz (Welt +Z)
-		return CFrame.new(x, 0, -z)
-	end
-	-- Südliche Reihe: um 180 Grad gedreht
-	return CFrame.new(x, 0, z) * CFrame.Angles(0, math.pi, 0)
-end
-
 ---------------------------------------------------------------------------
--- Natur: geschmückte Alleen zu jedem Park, Baumreihen zwischen den Grundstücken, Wald außen herum
+-- Grundstücke bauen (Form, Boden, Metallzaun, Eingangstor, "Zu verkaufen"-Schild)
 ---------------------------------------------------------------------------
-local decoRandom = Random.new(20261209)
+local TIER_INFO = Config.PlotTiers
 
-local function placeDeco(parent, itemId, cf, scale)
-	local model = ModelFactory.Build(itemId)
-	if model.PrimaryPart then
-		model.PrimaryPart.CanQuery = false
+local function signedArea(poly)
+	local a = 0
+	for i = 1, #poly do
+		local p, q = poly[i], poly[(i % #poly) + 1]
+		a = a + (p[1] * q[2] - q[1] * p[2])
 	end
-	if scale and scale ~= 1 then
-		model:ScaleTo(scale)
-	end
-	model:PivotTo(cf)
-	model.Parent = parent
-	if string.sub(itemId, 1, 4) == "Tree" and decoRandom:NextNumber() < 0.2 then
-		Audio.SetPlaying(Audio.Loop("loop_birds", model.PrimaryPart), true)
-	end
-	return model
+	return a / 2
 end
 
-local function randomYaw()
-	return CFrame.Angles(0, decoRandom:NextNumber(0, math.pi * 2), 0)
-end
-
-local function rock(parent, cf, size)
-	makePart(parent, {
-		Name = "Rock",
-		Size = Vector3.new(size * 1.4, size, size * 1.1),
-		CFrame = cf * CFrame.new(0, size * 0.3, 0) * CFrame.Angles(decoRandom:NextNumber(-0.3, 0.3), decoRandom:NextNumber(0, 6), decoRandom:NextNumber(-0.3, 0.3)),
-		Color = Color3.fromRGB(150, 150, 160),
-	})
-end
-
--- Allee vom Platz zum Parkeingang
-local function decorateAvenue(parent, plot)
-	local half = PLOT_SIZE / 2
-	local e = Config.ENTRANCE
-	local walkX = ((e.x + e.w / 2) * Config.CELL) - half
-	local length = Config.PLAZA_DEPTH / 2 - 20 -- Mitte des Platzes (Brunnen) bleibt frei
-	local cf = plot.cframe
-	local walkHalf = e.w * Config.CELL / 2
-	for _, side in ipairs({ -1, 1 }) do
-		-- Grünstreifen
-		makePart(parent, {
-			Name = "AvenueGrass",
-			Size = Vector3.new(12, 0.2, length),
-			CFrame = cf * CFrame.new(walkX + side * (walkHalf + 6.5), 0.08, half + length / 2),
-			Color = Color3.fromRGB(110, 195, 90),
-			Material = Enum.Material.Grass,
-			CanCollide = false,
-		})
-		-- Große Alleebäume
-		local index = 0
-		for z = half + 6, half + length - 4, 11 do
-			index = index + 1
-			local treeId = (index % 2 == 1) and "TreeOak" or "TreeCherry"
-			local pos = cf * CFrame.new(walkX + side * (walkHalf + 7), 0, z)
-			placeDeco(parent, treeId, pos * randomYaw(), decoRandom:NextNumber(2.2, 2.7))
-			-- Blumen zwischen den Bäumen
-			placeDeco(parent, "FlowerBed", cf * CFrame.new(walkX + side * (walkHalf + 4), 0, z + 5.5), 1.2)
-			-- Hecke am äußeren Rand
-			placeDeco(parent, "Hedge", cf * CFrame.new(walkX + side * (walkHalf + 11.5), 0, z + 2.5), 1)
-			if decoRandom:NextNumber() < 0.5 then
-				rock(parent, cf * CFrame.new(walkX + side * (walkHalf + 10), 0, z + 6), decoRandom:NextNumber(1, 1.8))
-			end
-		end
-		-- Laternen am Wegrand
-		for z = half + 12, half + length - 4, 22 do
-			placeDeco(parent, "Lamp", cf * CFrame.new(walkX + side * (walkHalf + 1.2), 0, z), 1.3)
-		end
-		-- Bank in der Mitte der Allee
-		local benchCF = cf * CFrame.new(walkX + side * (walkHalf + 2.2), 0, half + length / 2)
-			* CFrame.Angles(0, -side * math.pi / 2, 0)
-		placeDeco(parent, "Bench", benchCF, 1.2)
+-- Zaunfeld von a nach b (lokale Studs ab Rasterecke), Pfosten am Anfang
+local function fenceRun(parent, origin, a, b, withEndPost)
+	local dir = b - a
+	local length = dir.Magnitude
+	if length < 0.5 then
+		return
 	end
-	-- Blumenbogen am Anfang der Allee (Platz-Seite)
-	local archZ = half + length - 1
-	for _, side in ipairs({ -1, 1 }) do
-		placeDeco(parent, "Hedge", cf * CFrame.new(walkX + side * (walkHalf + 1), 0, archZ), 1.4)
+	dir = dir.Unit
+	local count = math.max(1, math.floor(length / WorldModels.FENCE_LEN + 0.5))
+	local seg = length / count
+	for i = 0, count - 1 do
+		local s = a + dir * (seg * (i + 0.5))
+		local fence = WorldModels.Build("MetalFence")
+		WorldModels.StretchX(fence, seg / WorldModels.FENCE_LEN)
+		fence:PivotTo(origin * CFrame.fromMatrix(s, dir, Vector3.yAxis))
+		fence.Parent = parent
 	end
-	makePart(parent, {
-		Name = "AvenueArch",
-		Size = Vector3.new(walkHalf * 2 + 6, 1.4, 2),
-		CFrame = cf * CFrame.new(walkX, 9, archZ),
-		Color = Color3.fromRGB(70, 150, 70),
-		Material = Enum.Material.Grass,
-	})
-	for i = -3, 3 do
-		local color = ({ ModelFactory.Colors.pink, ModelFactory.Colors.yellow, ModelFactory.Colors.white })[(i + 4) % 3 + 1]
-		makePart(parent, {
-			Name = "ArchFlower",
-			Shape = Enum.PartType.Ball,
-			Size = Vector3.new(1.2, 1.2, 1.2),
-			CFrame = cf * CFrame.new(walkX + i * 3, 9.8, archZ + 0.6),
-			Color = color,
-		})
-	end
-	for _, side in ipairs({ -1, 1 }) do
-		makePart(parent, {
-			Name = "ArchPost",
-			Size = Vector3.new(1, 9, 1),
-			CFrame = cf * CFrame.new(walkX + side * (walkHalf + 2.5), 4.5, archZ),
-			Color = Color3.fromRGB(70, 150, 70),
-			Material = Enum.Material.Grass,
-		})
+	if withEndPost then
+		local post = WorldModels.Build("MetalFencePost")
+		post:PivotTo(origin * CFrame.new(b))
+		post.Parent = parent
 	end
 end
 
-local function decorateWorld()
-	local parent = Instance.new("Folder")
-	parent.Name = "Nature"
-	parent.Parent = workspace:FindFirstChild("World") or workspace
-	local half = PLOT_SIZE / 2
-
-	for _, plot in ipairs(PlotService.Plots) do
-		decorateAvenue(parent, plot)
-	end
-
-	-- Baumreihen in den Lücken zwischen den Grundstücken (doppelte Positionen vermeiden)
-	local used = {}
-	for _, plot in ipairs(PlotService.Plots) do
-		for _, side in ipairs({ -1, 1 }) do
-			for z = -half + 10, half - 10, 20 do
-				local world = plot.cframe * Vector3.new(side * (half + Config.PLOT_GAP / 2), 0, z)
-				local key = math.floor(world.X / 4 + 0.5) .. ":" .. math.floor(world.Z / 4 + 0.5)
-				if not used[key] then
-					used[key] = true
-					local id = (decoRandom:NextNumber() < 0.6) and "TreePine" or "TreeOak"
-					placeDeco(parent, id, CFrame.new(world) * randomYaw(), decoRandom:NextNumber(2, 2.8))
+local function buildFence(model, plot)
+	local shape = plot.fullShape
+	local fenceFolder = Instance.new("Model")
+	fenceFolder.Name = "Fence"
+	fenceFolder.Parent = model
+	local poly = shape.outline
+	local outward = (signedArea(poly) > 0) and -1 or 1
+	local D = shape.d * Config.CELL
+	local gate1 = shape.entrance.x * Config.CELL
+	local gate2 = (shape.entrance.x + shape.entrance.w) * Config.CELL
+	local OFF = 0.4 -- Zaun knapp außerhalb der Baufläche
+	for i = 1, #poly do
+		local p, q = poly[i], poly[(i % #poly) + 1]
+		local a = Vector3.new(p[1] * Config.CELL, 0, p[2] * Config.CELL)
+		local b = Vector3.new(q[1] * Config.CELL, 0, q[2] * Config.CELL)
+		local dir = (b - a).Unit
+		-- Normale (nach außen)
+		local n = Vector3.new(-dir.Z, 0, dir.X) * outward
+		a = a + n * OFF
+		b = b + n * OFF
+		local onFront = math.abs(p[2] * Config.CELL - D) < 0.01 and math.abs(q[2] * Config.CELL - D) < 0.01
+		if onFront then
+			-- Vorderkante: Lücke fürs Eingangstor
+			local lo, hi = math.min(a.X, b.X), math.max(a.X, b.X)
+			if gate1 < hi and gate2 > lo then
+				local g1 = Vector3.new(gate1, 0, a.Z)
+				local g2 = Vector3.new(gate2, 0, a.Z)
+				if a.X < b.X then
+					fenceRun(fenceFolder, plot.origin, a, g1, true)
+					fenceRun(fenceFolder, plot.origin, g2, b, false)
+					local post = WorldModels.Build("MetalFencePost")
+					post:PivotTo(plot.origin * CFrame.new(g2))
+					post.Parent = fenceFolder
+				else
+					fenceRun(fenceFolder, plot.origin, a, g2, true)
+					fenceRun(fenceFolder, plot.origin, g1, b, false)
+					local post = WorldModels.Build("MetalFencePost")
+					post:PivotTo(plot.origin * CFrame.new(g1))
+					post.Parent = fenceFolder
 				end
+			else
+				fenceRun(fenceFolder, plot.origin, a, b, false)
 			end
-		end
-	end
-
-	-- Wald und Felsen rund um die ganze Anlage
-	local perRow = math.ceil(Config.PLOT_COUNT / 2)
-	local halfW = (perRow * PLOT_SIZE + (perRow - 1) * Config.PLOT_GAP) / 2
-	local halfD = PLOT_SIZE + Config.PLAZA_DEPTH / 2
-	local trees = { "TreePine", "TreePine", "TreeOak", "TreeCherry", "TreeOak" }
-	for _ = 1, 140 do
-		local x, z
-		local band = decoRandom:NextNumber(14, 80)
-		if decoRandom:NextNumber() < 0.5 then
-			x = decoRandom:NextNumber(-halfW - 80, halfW + 80)
-			z = (decoRandom:NextNumber() < 0.5) and (-halfD - band) or (halfD + band)
 		else
-			z = decoRandom:NextNumber(-halfD - 80, halfD + 80)
-			x = (decoRandom:NextNumber() < 0.5) and (-halfW - band) or (halfW + band)
-		end
-		local pos = CFrame.new(x, -0.2, z)
-		if decoRandom:NextNumber() < 0.12 then
-			rock(parent, pos, decoRandom:NextNumber(2, 5))
-		else
-			placeDeco(parent, trees[decoRandom:NextInteger(1, #trees)], pos * randomYaw(), decoRandom:NextNumber(2, 3.4))
-		end
-	end
-
-	-- Blumenring und Kirschbäume um den Brunnen auf dem Platz
-	for i = 0, 11 do
-		local a = i / 12 * math.pi * 2
-		placeDeco(parent, "FlowerBed", CFrame.new(math.cos(a) * 15, 0, math.sin(a) * 15), 1.3)
-	end
-	for _, x in ipairs({ -60, 60 }) do
-		for _, z in ipairs({ -22, 22 }) do
-			placeDeco(parent, "TreeCherry", CFrame.new(x, 0, z) * randomYaw(), 2.4)
-			placeDeco(parent, "Bench", CFrame.new(x + 6, 0, z) * CFrame.Angles(0, -math.pi / 2, 0), 1.2)
+			fenceRun(fenceFolder, plot.origin, a, b, false)
 		end
 	end
 end
 
-local function buildWorld()
-	-- Standard-Baseplate/Spawn aus der Vorlage entfernen
-	for _, name in ipairs({ "Baseplate", "SpawnLocation" }) do
-		local existing = workspace:FindFirstChild(name)
-		if existing and existing:IsA("BasePart") then
-			existing:Destroy()
-		end
-	end
-
-	local world = Instance.new("Folder")
-	world.Name = "World"
-	world.Parent = workspace
-
-	local perRow = math.ceil(Config.PLOT_COUNT / 2)
-	local totalW = perRow * PLOT_SIZE + (perRow - 1) * Config.PLOT_GAP
-
-	makePart(world, {
-		Name = "Ground",
-		Size = Vector3.new(totalW + 400, 1, 2 * PLOT_SIZE + Config.PLAZA_DEPTH + 400),
-		CFrame = CFrame.new(0, -0.7, 0),
-		Color = Color3.fromRGB(110, 190, 90),
-		Material = Enum.Material.Grass,
-	})
-	makePart(world, {
-		Name = "Plaza",
-		Size = Vector3.new(totalW, 1, Config.PLAZA_DEPTH),
-		CFrame = CFrame.new(0, -0.5, 0),
-		Color = Color3.fromRGB(235, 220, 200),
-	})
-	-- Bunte Streifen auf dem Platz
-	local stripeColors = { ModelFactory.Colors.pink, ModelFactory.Colors.yellow, ModelFactory.Colors.teal }
-	for i = -6, 6 do
-		makePart(world, {
-			Name = "PlazaStripe",
-			Size = Vector3.new(6, 0.1, Config.PLAZA_DEPTH - 10),
-			CFrame = CFrame.new(i * 40, 0.02, 0),
-			Color = stripeColors[(math.abs(i) % 3) + 1],
-			CanCollide = false,
+local function buildFloor(model, plot)
+	local shape = plot.fullShape
+	local floorModel = Instance.new("Model")
+	floorModel.Name = "Floor"
+	local CELL = Config.CELL
+	local color = Color3.fromRGB(130, 210, 100)
+	for _, r in ipairs(PlotShapes.Rects(shape)) do
+		local w = (r.x2 - r.x1) * CELL
+		local d = (r.z2 - r.z1) * CELL
+		makePart(floorModel, {
+			Name = "FloorPart",
+			Size = Vector3.new(w, 1, d),
+			CFrame = plot.origin * CFrame.new(r.x1 * CELL + w / 2, -0.5, r.z1 * CELL + d / 2),
+			Color = color,
+			Material = Enum.Material.Grass,
 		})
 	end
-	-- Brunnen in der Mitte
-	local fountain = ModelFactory.Build("Fountain")
-	fountain:ScaleTo(2.5)
-	fountain:PivotTo(CFrame.new(0, 0, 0))
-	fountain.Parent = world
-	Audio.SetPlaying(Audio.Loop("loop_fountain", fountain.PrimaryPart), true)
+	-- Runde Ecken: Scheiben füllen die Rundung bis zum Zaun
+	for _, arc in ipairs(WorldLayout.Shapes[plot.tier].arcs) do
+		local diameter = arc[3] * 2 * CELL
+		makePart(floorModel, {
+			Name = "FloorRound",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(1, diameter, diameter),
+			CFrame = plot.origin * CFrame.new(arc[1] * CELL, -0.501, arc[2] * CELL) * CFrame.Angles(0, 0, math.pi / 2),
+			Color = color,
+			Material = Enum.Material.Grass,
+		})
+	end
+	floorModel.Parent = model
+	return floorModel
+end
 
-	local spawn = Instance.new("SpawnLocation")
-	spawn.Name = "PlazaSpawn"
-	spawn.Anchored = true
-	spawn.Size = Vector3.new(12, 0.4, 12)
-	spawn.CFrame = CFrame.new(0, 0.2, 30)
-	spawn.Color = ModelFactory.Colors.purple
-	spawn.Material = Enum.Material.SmoothPlastic
-	spawn.TopSurface = Enum.SurfaceType.Smooth
-	spawn.Duration = 0
-	spawn.Neutral = true
-	spawn.Parent = world
+-- Text auf dem "Zu verkaufen"-Schild
+local function forSaleText(plot)
+	local info = TIER_INFO[plot.tier]
+	local name = Localization.Get("tier_" .. plot.tier, "de")
+	if info.coins == 0 then
+		return ("🏷️ %s\nFREI · GRATIS"):format(name)
+	end
+	return ("🏷️ %s\n%s 🪙 / %d R$"):format(name, formatNum(info.coins), info.robux)
+end
 
+-- Zustand der Grundstücke für alle Spieler (auch ohne Streaming der Grundstücke selbst)
+local statusFolder
+
+local function syncStatus(plot)
+	local s = plot.status
+	s:SetAttribute("OwnerUserId", plot.ownerUserId)
+	s:SetAttribute("OwnerName", plot.ownerName)
+	s:SetAttribute("IsCopy", plot.isCopy)
+	s:SetAttribute("ParkName", plot.model:GetAttribute("ParkName") or "")
+	s:SetAttribute("Rating", plot.rating or 0)
+	-- Verkaufsschild nur bei freien Grundstücken
+	if plot.sign then
+		plot.sign.Parent = (plot.ownerUserId == 0) and plot.model or nil
+	end
+end
+PlotService.SyncStatus = syncStatus
+
+local function buildPlots()
 	local plotsFolder = Instance.new("Folder")
 	plotsFolder.Name = "Plots"
 	plotsFolder.Parent = workspace
 
-	for index = 1, Config.PLOT_COUNT do
-		local cf = plotCFrame(index)
+	statusFolder = Instance.new("Folder")
+	statusFolder.Name = "PlotStatus"
+	statusFolder.Parent = ReplicatedStorage
+
+	local CELL = Config.CELL
+	local HALF = Config.GRID * CELL / 2
+	for _, layout in ipairs(WorldLayout.Plots) do
+		local index = layout.index
+		local tier = layout.tier
+		local shape = PlotShapes.Get(tier)
+		local W, D = shape.w * CELL, shape.d * CELL
+		local center = CFrame.new(layout.cx, 0, layout.cz) * CFrame.Angles(0, layout.q * math.pi / 2, 0)
+		-- "virtueller" Mittelpunkt: Feld (0,0) liegt bei cframe * (-HALF, 0, -HALF) wie beim Standard-Grundstück
+		local cf = center * CFrame.new(HALF - W / 2, 0, HALF - D / 2)
+		local origin = cf * CFrame.new(-HALF, 0, -HALF)
+
 		local model = Instance.new("Model")
 		model.Name = "Plot" .. index
-		local floor = makePart(model, {
-			Name = "Floor",
-			Size = Vector3.new(PLOT_SIZE, 1, PLOT_SIZE),
-			CFrame = cf * CFrame.new(0, -0.5, 0),
-			Color = Color3.fromRGB(130, 210, 100),
-			Material = Enum.Material.Grass,
-		})
-		model.PrimaryPart = floor
-		-- Bordsteinkante (Eingangsbereich bleibt offen)
-		local half = PLOT_SIZE / 2
-		local e = Config.ENTRANCE
-		local gapStart = e.x * Config.CELL - half
-		local gapEnd = (e.x + e.w) * Config.CELL - half
-		local curbColor = Color3.fromRGB(240, 235, 225)
-		makePart(model, { Name = "Curb", Size = Vector3.new(PLOT_SIZE, 0.8, 1), CFrame = cf * CFrame.new(0, 0.4, -half - 0.5), Color = curbColor })
-		makePart(model, { Name = "Curb", Size = Vector3.new(1, 0.8, PLOT_SIZE), CFrame = cf * CFrame.new(-half - 0.5, 0.4, 0), Color = curbColor })
-		makePart(model, { Name = "Curb", Size = Vector3.new(1, 0.8, PLOT_SIZE), CFrame = cf * CFrame.new(half + 0.5, 0.4, 0), Color = curbColor })
-		local leftLen = gapStart + half
-		local rightLen = half - gapEnd
-		makePart(model, { Name = "Curb", Size = Vector3.new(leftLen, 0.8, 1), CFrame = cf * CFrame.new(-half + leftLen / 2, 0.4, half + 0.5), Color = curbColor })
-		makePart(model, { Name = "Curb", Size = Vector3.new(rightLen, 0.8, 1), CFrame = cf * CFrame.new(half - rightLen / 2, 0.4, half + 0.5), Color = curbColor })
-		-- Weg vom Platz zum Eingang
-		makePart(model, {
-			Name = "EntryWalk",
-			Size = Vector3.new(e.w * Config.CELL, 0.3, Config.PLAZA_DEPTH / 2 - 20),
-			CFrame = cf * CFrame.new((gapStart + gapEnd) / 2, 0.05, half + (Config.PLAZA_DEPTH / 2 - 20) / 2),
-			Color = Color3.fromRGB(205, 190, 175),
-			CanCollide = false,
-		})
-		local items = Instance.new("Folder")
-		items.Name = "Items"
-		items.Parent = model
-		local guests = Instance.new("Folder")
-		guests.Name = "Guests"
-		guests.Parent = model
-		model:SetAttribute("Index", index)
-		model:SetAttribute("OwnerUserId", 0)
-		model:SetAttribute("OwnerName", "")
-		model:SetAttribute("IsCopy", false)
-		model:SetAttribute("Rating", 0)
-		model:SetAttribute("GuestCount", 0)
-		model.Parent = plotsFolder
-
-		-- Eingangsportal
-		local entrance = ModelFactory.Build("Entrance")
-		entrance:PivotTo(GridUtil.ItemCFrame(cf, "Entrance", e.x, e.z, 0))
-		entrance.Parent = model
-
-		local spawnPoint = cf * CFrame.new((gapStart + gapEnd) / 2, 3, half + 10)
-
-		PlotService.Plots[index] = {
+		local plot = {
 			index = index,
+			tier = tier,
+			fullShape = shape,
+			shape = shape,
 			model = model,
 			cframe = cf,
-			itemsFolder = items,
-			guestsFolder = guests,
-			entrance = entrance,
-			spawnCFrame = spawnPoint, -- Blick ins Grundstück
+			origin = origin,
 			ownerUserId = 0,
 			ownerName = "",
 			ownerPlayer = nil,
@@ -383,6 +248,69 @@ local function buildWorld()
 			attractions = {},
 			rating = 0,
 		}
+		local floorModel = buildFloor(model, plot)
+		model.PrimaryPart = floorModel:FindFirstChild("FloorPart")
+		buildFence(model, plot)
+
+		local items = Instance.new("Folder")
+		items.Name = "Items"
+		items.Parent = model
+		local guests = Instance.new("Folder")
+		guests.Name = "Guests"
+		guests.Parent = model
+		model:SetAttribute("Index", index)
+		model:SetAttribute("Tier", tier)
+		model:SetAttribute("BuildTier", tier)
+		model:SetAttribute("GridW", shape.w)
+		model:SetAttribute("GridD", shape.d)
+		model:SetAttribute("GridCFrame", cf)
+		model:SetAttribute("OwnerUserId", 0)
+		model:SetAttribute("OwnerName", "")
+		model:SetAttribute("IsCopy", false)
+		model:SetAttribute("Rating", 0)
+		model:SetAttribute("GuestCount", 0)
+		model.Parent = plotsFolder
+
+		-- Eingangsportal
+		local e = shape.entrance
+		local entrance = ModelFactory.Build("Entrance")
+		entrance:PivotTo(GridUtil.ItemCFrame(cf, "Entrance", e.x, e.z, 0))
+		entrance.Parent = model
+
+		local gateX = (e.x + e.w / 2) * CELL
+		-- Gehweg vor dem Tor, Blick ins Grundstück
+		local spawnPoint = origin * CFrame.new(gateX, 3.5, D + 3)
+
+		-- "Zu verkaufen"-Schild neben dem Tor auf dem Gehweg
+		local sign = WorldModels.Build("ForSaleSign")
+		sign:PivotTo(origin * CFrame.new(gateX + 14, 0.45, D + 2.5) * CFrame.Angles(0, math.pi, 0))
+		sign:SetAttribute("PlotIndex", index)
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.Name = "PlotPrompt"
+		prompt.ActionText = "Ansehen"
+		prompt.ObjectText = "Grundstück " .. index
+		prompt.HoldDuration = 0
+		prompt.MaxActivationDistance = 14
+		prompt.RequiresLineOfSight = false
+		prompt:SetAttribute("PlotIndex", index)
+		prompt.Parent = sign.PrimaryPart
+		WorldService().SignText(sign, "Board", "", Color3.fromRGB(60, 50, 40))
+
+		local status = Instance.new("Configuration")
+		status.Name = "P" .. index
+		status:SetAttribute("Index", index)
+		status:SetAttribute("Tier", tier)
+		status.Parent = statusFolder
+
+		plot.itemsFolder = items
+		plot.guestsFolder = guests
+		plot.entrance = entrance
+		plot.spawnCFrame = spawnPoint
+		plot.sign = sign
+		plot.status = status
+		PlotService.Plots[index] = plot
+		WorldService().SignText(sign, "Board", forSaleText(plot), Color3.fromRGB(60, 50, 40))
+		syncStatus(plot)
 	end
 end
 
@@ -491,6 +419,9 @@ function PlotService.Rebuild(plot)
 	end
 	plot.rating = PlotService.ComputeRating(plot)
 	plot.model:SetAttribute("Rating", plot.rating)
+	if plot.status then
+		plot.status:SetAttribute("Rating", plot.rating)
+	end
 end
 
 -- Breitensuche über Wegfelder. Liefert Liste von Feld-Keys (inkl. Start und Ziel) oder nil.
@@ -530,9 +461,11 @@ function PlotService.FindPath(plot, startKey, targetKeys)
 	return nil
 end
 
-function PlotService.EntryKeys()
+-- Felder direkt hinter dem Eingang (je nach Grundstücksform verschieden)
+function PlotService.EntryKeys(plot)
 	local keys = {}
-	for _, cell in ipairs(Config.ENTRY_CELLS) do
+	local cells = plot and plot.fullShape and plot.fullShape.entryCells or Config.ENTRY_CELLS
+	for _, cell in ipairs(cells) do
 		table.insert(keys, GridUtil.Key(cell[1], cell[2]))
 	end
 	return keys
@@ -689,16 +622,43 @@ end
 ---------------------------------------------------------------------------
 -- Parks laden / entladen
 ---------------------------------------------------------------------------
-function PlotService.FreePlot()
+-- Freies Grundstück (optional nur einer bestimmten Größe)
+function PlotService.FreePlot(tier)
 	for _, plot in ipairs(PlotService.Plots) do
-		if plot.ownerUserId == 0 then
+		if plot.ownerUserId == 0 and (tier == nil or plot.tier == tier) then
 			return plot
 		end
 	end
 	return nil
 end
 
+--[[
+	Park auf ein Grundstück laden. data.items sind im Raster von data.plotTier gespeichert;
+	steht der Park jetzt auf einer anderen Form, werden die Bauteile über den Eingang
+	ausgerichtet umgerechnet (was keinen Platz hat, kommt ins Lager data.stash).
+	buildTier: höchste Grundstücksgröße, die der Besitzer gekauft hat (kleiner = nur Teilfläche bebaubar).
+	Rückgabe: Anzahl eingelagerter und zurückgeholter Bauteile.
+]]
 function PlotService.LoadPark(plot, userId, name, data, ownerPlayer, isCopy)
+	local buildTier = PlotShapes.Normalize(data.maxTier or "S")
+	if PlotShapes.Rank(buildTier) > PlotShapes.Rank(plot.tier) then
+		buildTier = plot.tier
+	end
+	plot.shape = PlotShapes.ForPlot(plot.tier, buildTier)
+	plot.model:SetAttribute("BuildTier", buildTier)
+	local stored, restored = 0, 0
+	local fromTier = PlotShapes.Normalize(data.plotTier)
+	if fromTier ~= plot.tier or plot.shape.restricted or (type(data.stash) == "table" and #data.stash > 0) then
+		local items, stash
+		items, stash, stored, restored = PlotShapes.Convert(data.items, data.stash or {}, fromTier, plot.shape)
+		if isCopy then
+			-- Besuchskopie: gespeicherte Daten nicht verändern
+			data = table.clone(data)
+		end
+		data.items = items
+		data.stash = stash
+		data.plotTier = plot.tier
+	end
 	plot.ownerUserId = userId
 	plot.ownerName = name
 	plot.ownerPlayer = ownerPlayer
@@ -716,6 +676,8 @@ function PlotService.LoadPark(plot, userId, name, data, ownerPlayer, isCopy)
 	if Services.MascotService then
 		Services.MascotService.StartPlot(plot)
 	end
+	syncStatus(plot)
+	return stored, restored
 end
 
 function PlotService.ParkName(plot)
@@ -731,6 +693,7 @@ function PlotService.RefreshParkName(plot)
 	-- Hat der Besitzer selbst einen Namen vergeben? (dann gibt es oben keinen Umbenennen-Knopf mehr)
 	plot.model:SetAttribute("CustomName", plot.data ~= nil and type(plot.data.parkName) == "string" and plot.data.parkName ~= "")
 	setOwnerSign(plot, name)
+	syncStatus(plot)
 end
 
 function PlotService.ClearPlot(plot)
@@ -760,7 +723,10 @@ function PlotService.ClearPlot(plot)
 	plot.model:SetAttribute("CustomName", false)
 	plot.model:SetAttribute("Rating", 0)
 	plot.model:SetAttribute("GuestCount", 0)
+	plot.model:SetAttribute("BuildTier", plot.tier)
+	plot.shape = plot.fullShape
 	setOwnerSign(plot, "PARK")
+	syncStatus(plot)
 end
 
 function PlotService.GetPlotOfOwner(userId)
@@ -783,14 +749,22 @@ end
 
 -- Auf welchem Grundstück steht diese Position?
 function PlotService.GetPlotAt(position)
-	local half = PLOT_SIZE / 2
 	for _, plot in ipairs(PlotService.Plots) do
-		local p = plot.cframe:PointToObjectSpace(position)
-		if math.abs(p.X) <= half and math.abs(p.Z) <= half + 6 then
+		local x, z = GridUtil.WorldToCell(plot.cframe, position)
+		local shape = plot.fullShape
+		if PlotShapes.Contains(shape, x, z) then
+			return plot
+		end
+		-- Gehweg direkt vor dem Tor gehört noch dazu
+		if z >= shape.d and z < shape.d + 2 and x >= shape.entrance.x - 1 and x <= shape.entrance.x + shape.entrance.w then
 			return plot
 		end
 	end
 	return nil
+end
+
+function PlotService.GetPlotByIndex(index)
+	return PlotService.Plots[index]
 end
 
 function PlotService.TeleportToPlot(player, plot)
@@ -803,9 +777,7 @@ end
 ---------------------------------------------------------------------------
 function PlotService.Init(services)
 	Services = services
-	setupLighting()
-	buildWorld()
-	decorateWorld()
+	buildPlots()
 end
 
 function PlotService.Start() end

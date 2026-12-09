@@ -59,6 +59,11 @@ local function defaultProfile(player)
 		boostUntil = 0, -- os.time() bis wann 2x Einnahmen
 		lastVipBonus = 0, -- Tag (os.time()//86400) des letzten VIP-Tagesbonus
 		parkName = "",
+		-- Grundstück: plotTier = Raster, in dem items gespeichert sind ("" = noch keins ausgesucht, wie Standard)
+		plotTier = "",
+		maxTier = "S", -- größte gekaufte Grundstücksgröße (S, L, XL)
+		stash = {}, -- Lager: Bauteile, die beim Umzug keinen Platz hatten (Koordinaten relativ zum Kern)
+		lastPlot = 0, -- zuletzt benutztes Grundstück (wird bevorzugt, wenn frei)
 		lang = lang,
 		lastOnline = 0,
 		createdAt = os.time(),
@@ -70,6 +75,10 @@ end
 
 -- Fehlende Felder bei älteren Profilen ergänzen
 local function reconcile(data, player)
+	-- Spielstände von vor der Parkwelt: Park stand auf einem Standard-Grundstück
+	if data.plotTier == nil then
+		data.plotTier = "S"
+	end
 	local template = defaultProfile(player)
 	for key, value in pairs(template) do
 		if data[key] == nil then

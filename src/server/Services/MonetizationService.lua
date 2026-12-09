@@ -138,6 +138,14 @@ local function grant(player, key)
 			return true
 		end
 	end
+	for tier, info in pairs(Config.PlotTiers) do
+		if info.product == key then
+			if Services.LandService then
+				Services.LandService.GrantTier(player, tier)
+			end
+			return true
+		end
+	end
 	for _, u in ipairs(Config.UnlockProducts) do
 		if u.product == key then
 			local itemId = pendingUnlock[player]
@@ -202,6 +210,15 @@ end
 
 function MonetizationService.PromptMascot(player, mascotId)
 	local info = Config.MascotInfo(mascotId)
+	if not info or not info.product then
+		return false
+	end
+	return prompt(player, info.product)
+end
+
+-- Grundstücksgröße (Groß/Riesig) mit Robux kaufen
+function MonetizationService.PromptPlotTier(player, tier)
+	local info = Config.PlotTiers[tier]
 	if not info or not info.product then
 		return false
 	end

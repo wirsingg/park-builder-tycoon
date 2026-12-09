@@ -24,6 +24,8 @@ end
 local ServicesFolder = script.Parent:WaitForChild("Services")
 local Services = {
 	DataService = require(ServicesFolder.DataService),
+	WorldService = require(ServicesFolder.WorldService),
+	LandService = require(ServicesFolder.LandService),
 	PlotService = require(ServicesFolder.PlotService),
 	EconomyService = require(ServicesFolder.EconomyService),
 	MonetizationService = require(ServicesFolder.MonetizationService),
@@ -38,7 +40,7 @@ local Services = {
 }
 
 local ORDER = {
-	"DataService", "PlotService", "EconomyService", "MonetizationService",
+	"DataService", "WorldService", "PlotService", "LandService", "EconomyService", "MonetizationService",
 	"BuildService", "RideService", "StallService", "GuestService", "VisitService", "LitterService", "BowlingService", "MascotService",
 }
 
@@ -54,26 +56,6 @@ local PlotService = Services.PlotService
 local EconomyService = Services.EconomyService
 local VisitService = Services.VisitService
 
-local function findPlotFor(player)
-	-- Eine alte Besuchskopie des eigenen Parks wird durch das Original ersetzt
-	local existing = PlotService.GetPlotOfOwner(player.UserId)
-	if existing and existing.isCopy then
-		PlotService.ClearPlot(existing)
-	end
-	local plot = PlotService.FreePlot()
-	if plot then
-		return plot
-	end
-	-- Notfalls eine Besuchskopie räumen
-	for _, candidate in ipairs(PlotService.Plots) do
-		if candidate.isCopy then
-			PlotService.ClearPlot(candidate)
-			return candidate
-		end
-	end
-	return nil
-end
-
 local function onPlayerAdded(player)
 	local data = DataService.Load(player)
 	if not data then
@@ -85,13 +67,21 @@ local function onPlayerAdded(player)
 		return
 	end
 
-	local plot = findPlotFor(player)
+	-- Neue Spieler suchen sich ihr Grundstück selbst aus (Karte / Erkundungstour), alle anderen
+	-- bekommen automatisch ein freies Grundstück ihrer Größe.
+	local LandService = Services.LandService
+	local plot = nil
 	local report = nil
-	if plot then
-		PlotService.LoadPark(plot, player.UserId, player.DisplayName, data, player, false)
-		report = EconomyService.ApplyOffline(player, data, plot)
-	else
-		EconomyService.Notify(player, "msg_no_plot")
+	local moved = nil
+	if data.plotTier ~= "" then
+		plot = LandService.FindPlotFor(player, data)
+		if plot then
+			local stored, restored = LandService.Place(player, data, plot)
+			moved = { stored, restored }
+			report = EconomyService.ApplyOffline(player, data, plot)
+		else
+			EconomyService.Notify(player, "msg_no_plot")
+		end
 	end
 
 	local function placeCharacter()
@@ -114,9 +104,15 @@ local function onPlayerAdded(player)
 		if report and report.coins > 0 then
 			Remotes.Get("OfflineReport"):FireClient(player, report)
 		end
-		if not data.tutorialDone then
+		if data.plotTier == "" then
+			-- Neuer Spieler: erst ein Grundstück aussuchen (Willkommen-Tipp kommt danach)
+			EconomyService.Notify(player, "land_welcome")
+		elseif not data.tutorialDone then
 			data.tutorialDone = true
 			EconomyService.Notify(player, "welcome")
+		end
+		if moved then
+			LandService.ReportMove(player, moved[1], moved[2])
 		end
 		if not DataService.Enabled then
 			EconomyService.Notify(player, "msg_saved_off")

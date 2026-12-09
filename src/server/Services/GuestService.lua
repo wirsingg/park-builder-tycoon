@@ -659,7 +659,7 @@ local function runGuest(plot, guest)
 	local decay = 0.35 * (1 - math.min(0.6, benches * 0.06)) * (1 - math.min(0.3, bins * 0.05))
 	guest.happiness = 50 + math.min(15, green * 0.5) + plot.rating * 0.15
 	guest.noBins = bins == 0
-	local entryKeys = Services.PlotService.EntryKeys()
+	local entryKeys = Services.PlotService.EntryKeys(plot)
 	guest.cell = pick(entryKeys)
 	moveTo(guest, cellPosition(plot, guest.cell), 6)
 
