@@ -130,8 +130,12 @@ def main():
     ap.add_argument("--no-build", action="store_true", help="danach KEINE neue .rbxlx bauen")
     args = ap.parse_args()
     if not args.key:
-        print("Füge deinen Roblox-API-Schlüssel ein (Rechtsklick = Einfügen) und drück Enter:")
-        args.key = input("> ").strip()
+        import getpass
+        print("Füge deinen Roblox-API-Schlüssel ein (Strg+V oder Rechtsklick) und drück Enter.")
+        print("(Der Schlüssel wird aus Sicherheitsgründen NICHT angezeigt, das ist normal.)")
+        args.key = getpass.getpass("> ").strip()
+        if args.key:
+            print("Schlüssel erhalten (%d Zeichen)." % len(args.key))
     if not args.key:
         sys.exit("Kein Schlüssel eingegeben.")
     if not args.user and not args.group:
@@ -152,6 +156,13 @@ def main():
             state = json.load(f)
     state.setdefault("models", {})
     state.setdefault("sounds", {})
+    # Schon in AssetIds.lua eingetragene IDs gelten als hochgeladen (kein doppelter Upload)
+    with open(ASSET_LUA, encoding="utf-8") as f:
+        lua = f.read()
+    for name, num in re.findall(r"\n\t(\w+) = (\d+),", lua):
+        if int(num) > 0:
+            kind = "sounds" if name in SOUND_SHEETS else "models"
+            state[kind].setdefault(name, int(num))
 
     jobs = []
     if args.only in ("all", "models") or os.path.exists(os.path.join(FBX_DIR, args.only + ".fbx")):
