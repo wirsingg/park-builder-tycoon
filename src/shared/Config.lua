@@ -51,7 +51,27 @@ Config.LITTER_MAX = 60 -- höchstens so viel Müll pro Park
 Config.LITTER_WELLBEING = 3 -- jedes Stück Müll: -3 Wohlfühl
 Config.LITTER_PICK_REWARD = 2 -- Coins fürs Aufheben
 Config.LITTER_ANNOY_RADIUS = 8 -- Studs: Müll in dieser Nähe stört Gäste
-Config.JANITOR_INTERVAL = 6 -- Sekunden: jedes Hausmeister-Häuschen räumt 2 Stück Müll weg
+-- Hausmeister: laufen herum, heben Müll auf und werfen ihn in den nächsten Mülleimer
+Config.JANITORS_PER_HUT = 3 -- so viele Hausmeister passen in ein Häuschen
+Config.JANITOR_HIRE_COST = { 2000, 4000 } -- Coins für den 2. und 3. Hausmeister im Häuschen
+Config.JANITOR_PATH_CELLS = 120 -- je so viele Wegfelder braucht der Park einen weiteren Hausmeister
+Config.JANITOR_WALKSPEED = 10
+Config.JANITOR_CARRY = 3 -- so viele Stücke trägt er, bevor er zum Mülleimer geht
+
+-- Wohlfühl: Grundwert + Deko (bis +45) − Müll − Fehlendes
+Config.WELLBEING_BASE = 55
+Config.WELLBEING_DECO_MAX = 45
+Config.WELLBEING_MISSING_JANITOR = 10
+Config.DECO_TARGET_BASE = 10 -- so viele Deko-Punkte braucht ein kleiner Park für volle Punktzahl
+Config.DECO_TARGET_PER_ATTRACTION = 4
+Config.DECO_TARGET_PER_PATH = 0.12
+-- Deko-Punkte je Bauteil
+Config.DecoPoints = {
+	FlowerBed = 2, Hedge = 1, Bench = 1, Lamp = 1, Bin = 0.5,
+	TreeOak = 2, TreePine = 2, TreePalm = 2.5, TreeCherry = 3, TreeGiant = 6,
+	Fountain = 8, PondSmall = 4, PondLarge = 10, Water = 0.3,
+	JanitorHut = 1,
+}
 Config.OFFLINE_RATE = 0.5 -- Offline-Einkommen = 50 % der geschätzten Online-Rate
 Config.OFFLINE_CAP_HOURS = 8
 Config.OFFLINE_CAP_HOURS_VAULT = 24 -- mit Gamepass "Offline-Tresor"
@@ -85,6 +105,7 @@ Config.PENDING_FLUSH_SECONDS = 30
 ]]
 Config.Products = {
 	InfernoDrop = 0, -- Developer Product, 399 Robux: Baurecht Inferno Drop inkl. erster Platzierung
+	ChainTower = 0, -- Developer Product, 449 Robux: Baurecht Himmels-Kettenkarussell inkl. erster Platzierung
 	SpecialCoins10 = 0, -- Developer Product: 10 Special Coins
 	SpecialCoins30 = 0, -- Developer Product: 30 Special Coins
 	SpecialCoins80 = 0, -- Developer Product: 80 Special Coins

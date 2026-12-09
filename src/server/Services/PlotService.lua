@@ -370,8 +370,83 @@ local function isAccessPath(plot, x, z)
 	return plot.paths[GridUtil.Key(x, z)] == true
 end
 
+---------------------------------------------------------------------------
+-- Verbinden: gleiche Bauteile nebeneinander (Blumenbeete, Brücken) werden zu einem großen Element,
+-- indem die gemeinsamen Ränder/Geländer ausgeblendet werden.
+---------------------------------------------------------------------------
+local JOIN_SIDES = {
+	FlowerBed = { "EdgeXn", "EdgeXp", "EdgeZn", "EdgeZp" },
+	BridgeWood = { "RailXn", "RailXp" },
+	BridgeStone = { "RailXn", "RailXp" },
+}
+local SIDE_DIR = {
+	EdgeXn = Vector3.new(-1, 0, 0), EdgeXp = Vector3.new(1, 0, 0),
+	EdgeZn = Vector3.new(0, 0, -1), EdgeZp = Vector3.new(0, 0, 1),
+	RailXn = Vector3.new(-1, 0, 0), RailXp = Vector3.new(1, 0, 0),
+}
+
+local function setGroupVisible(group, visible)
+	for _, p in ipairs(group:GetDescendants()) do
+		if p:IsA("BasePart") then
+			if p:GetAttribute("JoinT") == nil then
+				p:SetAttribute("JoinT", p.Transparency)
+				p:SetAttribute("JoinC", p.CanCollide)
+			end
+			if visible then
+				p.Transparency = p:GetAttribute("JoinT")
+				p.CanCollide = p:GetAttribute("JoinC")
+			else
+				p.Transparency = 1
+				p.CanCollide = false
+			end
+		end
+	end
+end
+
+local function applyJoins(plot)
+	-- Feld -> fertiges, verbindbares Bauteil
+	local owners = {}
+	for _, entry in pairs(plot.items) do
+		local d = entry.data
+		if JOIN_SIDES[d.id] and entry.complete then
+			local w, dd = GridUtil.Footprint(d.id, d.r)
+			for _, cell in ipairs(GridUtil.Cells(d.x, d.z, w, dd)) do
+				owners[GridUtil.Key(cell[1], cell[2])] = entry
+			end
+		end
+	end
+	for _, entry in pairs(plot.items) do
+		local d = entry.data
+		local sides = JOIN_SIDES[d.id]
+		if sides and entry.complete and entry.model and entry.model.Parent then
+			local pivot = entry.model:GetPivot()
+			local w, dd = GridUtil.Footprint(d.id, d.r)
+			local cells = GridUtil.Cells(d.x, d.z, w, dd)
+			for _, side in ipairs(sides) do
+				local group = entry.model:FindFirstChild(side)
+				if group then
+					-- Richtung der Seite im Raster (berücksichtigt die Drehung)
+					local dir = plot.cframe:VectorToObjectSpace(pivot:VectorToWorldSpace(SIDE_DIR[side]))
+					local dx, dz = math.round(dir.X), math.round(dir.Z)
+					local joined = true
+					for _, cell in ipairs(cells) do
+						local other = owners[GridUtil.Key(cell[1] + dx, cell[2] + dz)]
+						if other == nil or other == entry or other.data.id ~= d.id
+							or (d.id ~= "FlowerBed" and (other.data.r % 2) ~= (d.r % 2)) then
+							joined = false
+							break
+						end
+					end
+					setGroupVisible(group, not joined)
+				end
+			end
+		end
+	end
+end
+
 -- Belegung, Wege und Zugänge der Attraktionen neu berechnen
 function PlotService.Rebuild(plot)
+	pcall(applyJoins, plot)
 	plot.occupied = {}
 	plot.paths = {}
 	-- Ebenen: Boden/Wasser, dann Brücken, dann Möbel auf Wegen
@@ -486,6 +561,7 @@ local function applyAttributes(plot, model, data)
 	model:SetAttribute("FinishAt", data.finishAt or 0)
 	model:SetAttribute("Owner", plot.ownerUserId)
 	model:SetAttribute("Ticket", data.ticket or -1)
+	model:SetAttribute("Staff", data.staff or 1)
 end
 
 -- Dauergeräusche: Baustellenlärm, Wasser, Brunnen, Vögel in Bäumen
@@ -544,17 +620,31 @@ function PlotService.RenderItem(plot, data)
 	end
 	local cf = GridUtil.ItemCFrame(plot.cframe, data.id, data.x, data.z, data.r)
 	if Catalog.Get(data.id).overPath and plot.data then
-		-- Steht auf einem Weg? Dann auf die Wegoberfläche stellen
+		-- Steht auf einem Weg/Brücke/Beet? Dann auf dessen Oberfläche stellen (höchste Fläche gewinnt)
+		local lift = 0
 		for _, other in ipairs(plot.data.items) do
 			local otherDef = Catalog.Get(other.id)
-			if other.uid ~= data.uid and otherDef and otherDef.category == "path" then
+			if other.uid ~= data.uid and otherDef and not otherDef.overPath then
 				local w, d = GridUtil.Footprint(other.id, other.r)
 				if data.x >= other.x and data.x < other.x + w and data.z >= other.z and data.z < other.z + d then
-					cf = cf + Vector3.new(0, otherDef.bridge and 0.7 or 0.3, 0)
-					break
+					local h = 0
+					if otherDef.bridge then
+						h = 0.7
+						if other.id == "BridgeStone" then
+							-- Bogenbrücke: Mitte hoch, Rampen halb so hoch
+							local mid = (w > d) and (data.x == other.x + 1) or (data.z == other.z + 1)
+							h = mid and 1.8 or 1.0
+						end
+					elseif otherDef.category == "path" then
+						h = 0.3
+					elseif other.id == "FlowerBed" then
+						h = 0.5
+					end
+					lift = math.max(lift, h)
 				end
 			end
 		end
+		cf = cf + Vector3.new(0, lift, 0)
 	end
 	model:PivotTo(cf)
 	applyAttributes(plot, model, data)

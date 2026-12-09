@@ -261,7 +261,7 @@ local function buildHud_()
 	hud.wellbeingFrame = wellFrame
 	local wellTap = create("TextButton", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Text = "", Parent = wellFrame })
 	wellTap.Activated:Connect(function()
-		UI.Toast(State.T("help_wellbeing"), COLORS.green)
+		UI.OpenWellbeing()
 	end)
 	hud.smileys = pill(7, "😊", "cap_smileys", COLORS.purple, 180)
 	button({ Parent = bar, Text = "ℹ️", Size = UDim2.new(0, 52, 0, 52), Color = COLORS.purple, Radius = 26, LayoutOrder = 9, MaxTextSize = 26 }, function()
@@ -841,6 +841,22 @@ local function buildManagePanel()
 		changeTicket(1)
 	end)
 
+	-- Hausmeister-Häuschen: weitere Hausmeister einstellen
+	local staffFrame = create("Frame", { Size = UDim2.new(1, -28, 0, 150), Position = UDim2.new(0, 14, 0, 86), BackgroundTransparency = 1, Visible = false, Parent = managePanel })
+	manageWidgets.staffFrame = staffFrame
+	manageWidgets.staffLabel = label({ Size = UDim2.new(1, 0, 0, 30), TextXAlignment = Enum.TextXAlignment.Left, MaxTextSize = 20, Parent = staffFrame })
+	manageWidgets.staffHint = label({ Size = UDim2.new(1, 0, 0, 40), Position = UDim2.new(0, 0, 0, 32), TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, MaxTextSize = 15, TextColor3 = COLORS.muted, Parent = staffFrame })
+	manageWidgets.staffHire = button({ Parent = staffFrame, Size = UDim2.new(1, 0, 0, 54), Position = UDim2.new(0, 0, 0, 80), Color = COLORS.green }, function()
+		if manageModel then
+			local uid = manageModel:GetAttribute("Uid")
+			task.spawn(function()
+				Remotes.Get("HireJanitor"):InvokeServer(uid)
+				task.wait(0.3)
+				UI.RefreshManage()
+			end)
+		end
+	end)
+
 	manageWidgets.rename = button({ Parent = managePanel, Size = UDim2.new(1, -28, 0, 46), Position = UDim2.new(0, 14, 0, 196), Color = COLORS.pink }, function()
 		if manageModel then
 			local uid = manageModel:GetAttribute("Uid")
@@ -936,6 +952,30 @@ function UI.RefreshManage()
 		else
 			manageWidgets.priceHint.Text = State.T("price_hint_ok")
 			manageWidgets.priceHint.TextColor3 = COLORS.muted
+		end
+	end
+	local isHut = def.tags ~= nil and def.tags.janitor == true
+	manageWidgets.staffFrame.Visible = isHut and not building
+	if isHut then
+		local staff = manageModel:GetAttribute("Staff") or 1
+		local plotModel = State.MyPlot()
+		local hired = plotModel and plotModel:GetAttribute("WbJanitors") or staff
+		local needed = plotModel and plotModel:GetAttribute("WbJanitorsNeeded") or 0
+		manageWidgets.staffLabel.Text = State.T("janitor_staff", staff, Config.JANITORS_PER_HUT)
+		if hired < needed then
+			manageWidgets.staffHint.Text = State.T("janitor_need_more", hired, needed)
+			manageWidgets.staffHint.TextColor3 = COLORS.red
+		else
+			manageWidgets.staffHint.Text = State.T("janitor_enough", hired, needed)
+			manageWidgets.staffHint.TextColor3 = COLORS.green
+		end
+		if staff >= Config.JANITORS_PER_HUT then
+			manageWidgets.staffHire.Text = State.T("janitor_hut_full")
+			manageWidgets.staffHire.BackgroundColor3 = COLORS.grey
+		else
+			local cost = Config.JANITOR_HIRE_COST[staff] or Config.JANITOR_HIRE_COST[#Config.JANITOR_HIRE_COST]
+			manageWidgets.staffHire.Text = State.T("janitor_hire", State.Num(cost))
+			manageWidgets.staffHire.BackgroundColor3 = COLORS.green
 		end
 	end
 	local refund = math.floor(def.cost * Config.SELL_REFUND)
@@ -1655,7 +1695,6 @@ function UI.OpenMascots()
 		create("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 14), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	local owned = State.data.mascots or {}
-	local activeId = State.data.activeMascot or ""
 	local level = State.data.reputation or 0
 	local function act(fn)
 		task.spawn(function()
@@ -1669,24 +1708,14 @@ function UI.OpenMascots()
 	for i, info in ipairs(Config.Mascots) do
 		local def = Catalog.Get(info.id)
 		local isOwned = owned[info.id] == true
-		local isActive = activeId == info.id
-		local color = isActive and COLORS.green or (isOwned and COLORS.blue or COLORS.grey)
+		local color = isOwned and COLORS.green or COLORS.grey
 		local card = create("Frame", { Size = UDim2.new(0, 196, 1, 0), BackgroundColor3 = COLORS.bg, LayoutOrder = i, Parent = row }, { corner(16), stroke(color, 3) })
 		label({ Text = def.icon, Size = UDim2.new(1, 0, 0, 70), Position = UDim2.new(0, 0, 0, 6), MaxTextSize = 60, Parent = card })
 		label({ Text = Catalog.Name(info.id, State.Lang()), Size = UDim2.new(1, -12, 0, 44), Position = UDim2.new(0, 6, 0, 78), TextWrapped = true, MaxTextSize = 20, Parent = card })
-		if isActive then
-			label({ Text = State.T("mascot_active"), Size = UDim2.new(1, -12, 0, 30), Position = UDim2.new(0, 6, 0, 128), TextColor3 = COLORS.green, MaxTextSize = 18, Parent = card })
-			button({ Parent = card, Text = State.T("mascot_rest"), Size = UDim2.new(1, -20, 0, 54), Position = UDim2.new(0, 10, 1, -10), AnchorPoint = Vector2.new(0, 1), Color = COLORS.grey, TextColor = COLORS.text }, function()
-				act(function()
-					Remotes.Get("MascotSelect"):InvokeServer("")
-				end)
-			end)
-		elseif isOwned then
-			button({ Parent = card, Text = State.T("mascot_choose"), Size = UDim2.new(1, -20, 0, 54), Position = UDim2.new(0, 10, 1, -10), AnchorPoint = Vector2.new(0, 1), Color = COLORS.green }, function()
-				act(function()
-					Remotes.Get("MascotSelect"):InvokeServer(info.id)
-				end)
-			end)
+		if isOwned then
+			-- Freigeschaltet: läuft automatisch im Park (alle gleichzeitig)
+			label({ Text = State.T("mascot_active"), Size = UDim2.new(1, -12, 0, 30), Position = UDim2.new(0, 6, 0, 128), TextColor3 = COLORS.green, MaxTextSize = 20, Parent = card })
+			label({ Text = State.T("mascot_quiz_hint"), Size = UDim2.new(1, -16, 0, 60), Position = UDim2.new(0, 8, 1, -12), AnchorPoint = Vector2.new(0, 1), TextWrapped = true, TextColor3 = COLORS.muted, MaxTextSize = 15, Parent = card })
 		else
 			local levelOk = level >= info.level
 			label({
@@ -1805,6 +1834,65 @@ function UI.ShowQuiz(q)
 			end)
 		end)
 	end
+end
+
+---------------------------------------------------------------------------
+-- Wohlfühl-Fenster: woraus sich 💚 zusammensetzt + Fortschrittsbalken für Deko
+---------------------------------------------------------------------------
+local wellPanel
+
+function UI.OpenWellbeing()
+	UI.CloseAll()
+	local plotModel = State.MyPlot()
+	if not plotModel then
+		UI.Toast(State.T("help_wellbeing"), COLORS.green)
+		return
+	end
+	wellPanel = panel({ Name = "Wellbeing", Size = UDim2.new(0, 520, 0, 420), Parent = gui, StrokeColor = COLORS.green })
+	local thisPanel = wellPanel
+	label({ Text = "💚 " .. State.T("wb_title"), Size = UDim2.new(1, -80, 0, 40), Position = UDim2.new(0, 16, 0, 10), TextXAlignment = Enum.TextXAlignment.Left, MaxTextSize = 28, Parent = wellPanel })
+	button({ Parent = wellPanel, Text = "✖", Size = UDim2.new(0, 44, 0, 44), Position = UDim2.new(1, -10, 0, 10), AnchorPoint = Vector2.new(1, 0), Color = COLORS.red }, function()
+		wellPanel:Destroy()
+		wellPanel = nil
+	end)
+	local function bar(y, color)
+		local track = create("Frame", { Size = UDim2.new(1, -32, 0, 22), Position = UDim2.new(0, 16, 0, y), BackgroundColor3 = Color3.fromRGB(230, 225, 240), Parent = wellPanel }, { corner(11) })
+		local fill = create("Frame", { Size = UDim2.new(0, 0, 1, 0), BackgroundColor3 = color, Parent = track }, { corner(11) })
+		return fill
+	end
+	local total = label({ Size = UDim2.new(1, -32, 0, 30), Position = UDim2.new(0, 16, 0, 56), TextXAlignment = Enum.TextXAlignment.Left, MaxTextSize = 22, Parent = wellPanel })
+	local totalFill = bar(90, COLORS.green)
+	local decoLabel = label({ Size = UDim2.new(1, -32, 0, 26), Position = UDim2.new(0, 16, 0, 126), TextXAlignment = Enum.TextXAlignment.Left, MaxTextSize = 19, Parent = wellPanel })
+	local decoFill = bar(156, COLORS.pink)
+	local lines = {}
+	for i = 1, 4 do
+		lines[i] = label({ Size = UDim2.new(1, -32, 0, 26), Position = UDim2.new(0, 16, 0, 188 + (i - 1) * 30), TextXAlignment = Enum.TextXAlignment.Left, MaxTextSize = 18, Parent = wellPanel })
+	end
+	label({ Text = State.T("wb_tip"), Size = UDim2.new(1, -32, 0, 44), Position = UDim2.new(0, 16, 1, -12), AnchorPoint = Vector2.new(0, 1), TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = COLORS.muted, MaxTextSize = 15, Parent = wellPanel })
+	local function ok(cond)
+		return cond and "✅ " or "⚠️ "
+	end
+	task.spawn(function()
+		while wellPanel == thisPanel and thisPanel.Parent do
+			local well = plotModel:GetAttribute("Wellbeing") or 0
+			local deco = plotModel:GetAttribute("WbDeco") or 0
+			local target = math.max(1, plotModel:GetAttribute("WbDecoTarget") or 1)
+			local litterCount = plotModel:GetAttribute("Litter") or 0
+			local hired = plotModel:GetAttribute("WbJanitors") or 0
+			local needed = plotModel:GetAttribute("WbJanitorsNeeded") or 0
+			local toilets = plotModel:GetAttribute("WbToilets") or 0
+			local bins = plotModel:GetAttribute("WbBins") or 0
+			total.Text = State.T("wb_total", well)
+			totalFill.Size = UDim2.new(math.clamp(well / 100, 0, 1), 0, 1, 0)
+			decoLabel.Text = State.T("wb_deco", math.min(deco, target), target, math.floor(math.min(1, deco / target) * Config.WELLBEING_DECO_MAX + 0.5), Config.WELLBEING_DECO_MAX)
+			decoFill.Size = UDim2.new(math.clamp(deco / target, 0, 1), 0, 1, 0)
+			lines[1].Text = ok(litterCount == 0) .. State.T("wb_litter", litterCount, litterCount * Config.LITTER_WELLBEING)
+			lines[2].Text = ok(hired >= needed) .. State.T("wb_janitors", hired, needed)
+			lines[3].Text = ok(toilets > 0) .. State.T("wb_toilets", toilets)
+			lines[4].Text = ok(bins > 0) .. State.T("wb_bins", bins)
+			task.wait(0.5)
+		end
+	end)
 end
 
 function UI.OpenWelcome()
@@ -1994,6 +2082,10 @@ end
 
 ---------------------------------------------------------------------------
 function UI.CloseAll()
+	if wellPanel then
+		wellPanel:Destroy()
+		wellPanel = nil
+	end
 	if mascotPanel then
 		mascotPanel:Destroy()
 		mascotPanel = nil
@@ -2112,6 +2204,19 @@ function UI.Init(controllers)
 		UI.ShowOfflineReport(report)
 	end)
 
+	-- Wohlfühl gestiegen (z. B. durch neue Deko)? Kurz anzeigen
+	task.spawn(function()
+		local last = nil
+		while true do
+			local plotModel = State.MyPlot()
+			local well = plotModel and plotModel:GetAttribute("Wellbeing")
+			if well and last and well > last then
+				UI.Toast(State.T("wb_up", well - last, well), COLORS.green)
+			end
+			last = well
+			task.wait(1)
+		end
+	end)
 	task.spawn(function()
 		while true do
 			updateBanner()

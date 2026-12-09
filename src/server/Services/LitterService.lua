@@ -3,8 +3,8 @@
 	- Gäste (NPCs und Spieler) haben nach dem Essen/Trinken Müll in der Hand.
 	  Ist ein Mülleimer in der Nähe, landet er dort, sonst irgendwann auf dem Weg.
 	- Müll auf dem Boden stört Gäste (weniger glücklich -> mehr 😞) und senkt die Parkbewertung.
-	- Spieler können Müll aufheben (+Coins), ein Hausmeister-Häuschen räumt automatisch auf.
-	- Wohlfühl-Wert (0-100) pro Park: Müll, Toiletten und Mülleimer. Steht als Attribut am Park-Modell.
+	- Spieler können Müll aufheben (+Coins), Hausmeister (JanitorService) laufen herum und räumen auf.
+	- Wohlfühl-Wert (0-100) pro Park: Deko, Müll, Toiletten, Mülleimer, Hausmeister. Steht als Attribut am Park-Modell.
 ]]
 
 local Players = game:GetService("Players")
@@ -70,6 +70,105 @@ function LitterService.BinNear(plot, cellX, cellZ)
 		end
 	end
 	return false
+end
+
+-- Alle fertigen Mülleimer (Einträge) im Park
+function LitterService.Bins(plot)
+	local list = {}
+	for _, entry in pairs(plot.items) do
+		local def = entry.complete and Catalog.Get(entry.data.id)
+		if def and def.tags and def.tags.bin and entry.model then
+			table.insert(list, entry)
+		end
+	end
+	return list
+end
+
+-- Nächster Mülleimer in Reichweite eines Feldes (oder nil)
+function LitterService.NearestBin(plot, cellX, cellZ, reach)
+	local best, bestD = nil, math.huge
+	for _, entry in ipairs(LitterService.Bins(plot)) do
+		local d = math.max(math.abs(entry.data.x - cellX), math.abs(entry.data.z - cellZ))
+		if d <= (reach or Config.BIN_REACH_CELLS) and d < bestD then
+			best, bestD = entry, d
+		end
+	end
+	return best
+end
+
+-- Deckel des Mülleimers kurz aufklappen (Scharnier "Lid.Joint", klappt nach hinten oben)
+local opening = {}
+function LitterService.OpenBin(model)
+	local lid = model and model:FindFirstChild("Lid")
+	if not lid or not lid.PrimaryPart or opening[lid] then
+		return
+	end
+	opening[lid] = true
+	local rest = lid:GetPivot()
+	task.spawn(function()
+		local function setAngle(a)
+			if lid.Parent then
+				lid:PivotTo(rest * CFrame.Angles(-math.rad(a), 0, 0))
+			end
+		end
+		for i = 1, 8 do
+			setAngle(100 * i / 8)
+			task.wait(0.25 / 8)
+		end
+		Audio.PlayAt("door_close", lid.PrimaryPart, 0.4)
+		task.wait(0.7)
+		for i = 7, 0, -1 do
+			setAngle(100 * i / 8)
+			task.wait(0.3 / 8)
+		end
+		opening[lid] = nil
+	end)
+end
+
+-- Für Hausmeister: alle Müllstücke, nächstes freies reservieren, aufheben
+function LitterService.List(plot)
+	return listOf(plot)
+end
+
+function LitterService.ClaimNearest(plot, position, who)
+	local best, bestD = nil, math.huge
+	local now = os.clock()
+	for _, piece in ipairs(listOf(plot)) do
+		if (piece.claimedBy == nil or piece.claimedBy == who) and (piece.skipUntil or 0) < now then
+			local d = (piece.pos - position).Magnitude
+			if d < bestD then
+				best, bestD = piece, d
+			end
+		end
+	end
+	if best then
+		best.claimedBy = who
+	end
+	return best
+end
+
+function LitterService.Release(piece, skipSeconds)
+	piece.claimedBy = nil
+	if skipSeconds then
+		piece.skipUntil = os.clock() + skipSeconds
+	end
+end
+
+-- Stück vom Boden nehmen: aus der Liste, Teil bleibt bestehen (Hausmeister trägt es)
+function LitterService.Take(plot, piece)
+	local list = listOf(plot)
+	for i, p in ipairs(list) do
+		if p == piece then
+			table.remove(list, i)
+			local prompt = piece.part:FindFirstChild("LitterPrompt")
+			if prompt then
+				prompt:Destroy()
+			end
+			LitterService.Update(plot)
+			return piece.part.Parent and piece.part or nil
+		end
+	end
+	return nil
 end
 
 local function groundAt(plot, position)
@@ -184,14 +283,40 @@ function LitterService.Clear(plot)
 	plot.model:SetAttribute("Wellbeing", 100)
 end
 
--- Wohlfühl-Wert berechnen und am Park speichern
+-- Wie viele Hausmeister braucht der Park? (wächst mit der Zahl der Wegfelder und Attraktionen)
+function LitterService.JanitorsNeeded(plot)
+	local paths, attractions = 0, 0
+	for _ in pairs(plot.paths or {}) do
+		paths = paths + 1
+	end
+	for _ in pairs(plot.attractions or {}) do
+		attractions = attractions + 1
+	end
+	if attractions == 0 then
+		return 0
+	end
+	return 1 + math.floor(paths / Config.JANITOR_PATH_CELLS)
+end
+
+function LitterService.JanitorsHired(plot)
+	local n = 0
+	for _, entry in pairs(plot.items) do
+		local def = entry.complete and Catalog.Get(entry.data.id)
+		if def and def.tags and def.tags.janitor then
+			n = n + math.clamp(entry.data.staff or 1, 1, Config.JANITORS_PER_HUT)
+		end
+	end
+	return n
+end
+
+-- Wohlfühl-Wert berechnen: Grundwert + Deko-Bonus − Müll − Fehlendes. Teilwerte stehen als Attribute am Park.
 function LitterService.Wellbeing(plot)
-	local hasAttraction, toilets, bins = false, 0, 0
+	local attractions, toilets, bins, deco = 0, 0, 0, 0
 	for _, entry in pairs(plot.items) do
 		if entry.complete then
 			local def = Catalog.Get(entry.data.id)
 			if def.category == "ride" or def.category == "stall" then
-				hasAttraction = true
+				attractions = attractions + 1
 			end
 			if def.need == "toilet" then
 				toilets = toilets + 1
@@ -199,15 +324,35 @@ function LitterService.Wellbeing(plot)
 			if def.tags and def.tags.bin then
 				bins = bins + 1
 			end
+			deco = deco + (Config.DecoPoints[entry.data.id] or 0)
 		end
 	end
-	local value = 100 - #listOf(plot) * Config.LITTER_WELLBEING
+	local paths = 0
+	for _ in pairs(plot.paths or {}) do
+		paths = paths + 1
+	end
+	-- Ziel für die Deko wächst mit dem Park
+	local target = math.floor(Config.DECO_TARGET_BASE + attractions * Config.DECO_TARGET_PER_ATTRACTION + paths * Config.DECO_TARGET_PER_PATH)
+	local decoBonus = math.min(1, deco / math.max(1, target)) * Config.WELLBEING_DECO_MAX
+	local value = Config.WELLBEING_BASE + decoBonus - #listOf(plot) * Config.LITTER_WELLBEING
+	local hasAttraction = attractions > 0
 	if hasAttraction and toilets == 0 then
 		value = value - 20
 	end
 	if hasAttraction and bins == 0 then
 		value = value - 15
 	end
+	local needed = LitterService.JanitorsNeeded(plot)
+	local hired = LitterService.JanitorsHired(plot)
+	if hired < needed then
+		value = value - (needed - hired) * Config.WELLBEING_MISSING_JANITOR
+	end
+	plot.model:SetAttribute("WbDeco", math.floor(deco))
+	plot.model:SetAttribute("WbDecoTarget", target)
+	plot.model:SetAttribute("WbJanitors", hired)
+	plot.model:SetAttribute("WbJanitorsNeeded", needed)
+	plot.model:SetAttribute("WbToilets", toilets)
+	plot.model:SetAttribute("WbBins", bins)
 	return math.clamp(math.floor(value), 0, 100)
 end
 
@@ -239,7 +384,9 @@ function LitterService.PlayerFinished(player)
 		return
 	end
 	local cx, cz = GridUtil.WorldToCell(plot.cframe, root.Position)
-	if LitterService.BinNear(plot, cx, cz) then
+	local bin = LitterService.NearestBin(plot, cx, cz)
+	if bin then
+		LitterService.OpenBin(bin.model)
 		Services.EconomyService.Notify(player, "msg_trash_bin")
 		return
 	end
@@ -252,33 +399,7 @@ function LitterService.Init(services)
 end
 
 function LitterService.Start()
-	-- Hausmeister-Häuschen räumen regelmäßig auf
-	task.spawn(function()
-		while true do
-			task.wait(Config.JANITOR_INTERVAL)
-			for _, plot in ipairs(Services.PlotService.Plots) do
-				local list = litter[plot]
-				if list and #list > 0 then
-					local janitors = 0
-					for _, entry in pairs(plot.items) do
-						local def = entry.complete and Catalog.Get(entry.data.id)
-						if def and def.tags and def.tags.janitor then
-							janitors = janitors + 1
-						end
-					end
-					for _ = 1, math.min(janitors * 2, #list) do
-						local piece = list[1]
-						if piece then
-							removePiece(plot, piece, false)
-						end
-					end
-					if janitors > 0 then
-						LitterService.Update(plot)
-					end
-				end
-			end
-		end
-	end)
+	-- Aufräumen erledigen jetzt echte Hausmeister (JanitorService)
 	-- Wohlfühl-Wert regelmäßig auffrischen (z. B. nach Bauen/Abreißen)
 	task.spawn(function()
 		while true do

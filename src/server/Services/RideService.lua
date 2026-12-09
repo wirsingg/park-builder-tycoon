@@ -160,6 +160,88 @@ Animators.InfernoDrop = {
 	end,
 }
 
+-- Himmels-Kettenkarussell (Special): Träger fährt am Turm hoch und dreht sich,
+-- die Gondeln an den Ketten schwingen mit der Geschwindigkeit nach außen
+local CHAIN_LIFT = 14
+local CHAIN_MAX_SWING = math.rad(35)
+Animators.ChainTower = {
+	setup = function(ride)
+		ride.anim.carrier = capture(ride, "Carrier")
+		ride.anim.swings = captureNumbered(ride, "Swing")
+		ride.anim.theta = 0
+	end,
+	update = function(ride, dt)
+		local a = ride.anim
+		local t, duration = ride.t, ride.def.duration
+		local lift
+		if t < 2 then
+			lift = 0
+		elseif t < 9 then
+			lift = smooth((t - 2) / 7) * CHAIN_LIFT
+		elseif t < duration - 6 then
+			lift = CHAIN_LIFT
+		else
+			lift = CHAIN_LIFT * (1 - smooth((t - (duration - 6)) / 5))
+		end
+		local speed = ramp(ride)
+		a.theta = a.theta - 1.15 * speed * dt
+		local frame = ride.base * CFrame.new(0, lift, 0) * CFrame.Angles(0, a.theta, 0)
+		if a.carrier then
+			a.carrier.model:PivotTo(frame * a.carrier.off)
+		end
+		local phi = CHAIN_MAX_SWING * speed ^ 1.5
+		for _, sw in ipairs(a.swings) do
+			local wobble = math.sin(t * 2.2 + sw.index) * math.rad(2.5) * speed
+			sw.model:PivotTo(frame * sw.off * CFrame.Angles(0, 0, -(phi + wobble)))
+		end
+	end,
+}
+
+-- Schaukelschiff: Boot pendelt um die Achse, Ausschlag wächst bis 60° und klingt wieder ab
+Animators.SwingShip = {
+	setup = function(ride)
+		ride.anim.boat = capture(ride, "Boat")
+	end,
+	update = function(ride)
+		local a = ride.anim
+		if not a.boat then
+			return
+		end
+		local t, duration = ride.t, ride.def.duration
+		local amp = math.rad(60) * clamp01((t - 1) / 10) * clamp01((duration - t) / 8)
+		local angle = amp * math.sin((t - 1) * math.pi * 2 / 4.4)
+		a.boat.model:PivotTo(ride.base * a.boat.off * CFrame.Angles(angle, 0, 0))
+	end,
+}
+
+-- Frosch-Hüpfturm: Sitzring hüpft am Mast hoch und wieder runter
+Animators.JumpTower = {
+	setup = function(ride)
+		ride.anim.ring = capture(ride, "Ring")
+	end,
+	update = function(ride)
+		local a = ride.anim
+		if not a.ring then
+			return
+		end
+		local t, duration = ride.t, ride.def.duration
+		local h
+		if t < 1.5 then
+			h = 0
+		elseif t < 5 then
+			-- in drei kleinen Sprüngen nach oben
+			local p = (t - 1.5) / 3.5
+			h = 9 * p + math.abs(math.sin(p * math.pi * 3)) * 1.2
+		elseif t < duration - 3 then
+			-- oben auf und ab hüpfen
+			h = 9 - math.abs(math.sin((t - 5) * 2.6)) * 3.2
+		else
+			h = 9 * (1 - smooth((t - (duration - 3)) / 2.5))
+		end
+		a.ring.model:PivotTo(ride.base * a.ring.off * CFrame.new(0, h, 0))
+	end,
+}
+
 local TRAIN_SPACING = 4.2
 local COASTER_LAPS = 2
 
@@ -552,6 +634,9 @@ local RIDE_SOUNDS = {
 	InfernoDrop = { start = "ride_bell", loops = {}, ambient = { "loop_lava" } },
 	LogFlume = { start = "ride_bell", loops = {}, ambient = { "loop_water" } },
 	WaterSlide = { loops = {}, ambient = { "loop_water" } },
+	ChainTower = { start = "ride_bell", stop = "ride_brake", loops = { { "loop_carousel", "Carrier" }, { "music_carousel" } } },
+	SwingShip = { start = "ride_horn", stop = "ride_brake", loops = { { "loop_ferris", "Boat" } } },
+	JumpTower = { start = "ride_bell", stop = "ride_brake", loops = { { "music_teacups" } } },
 }
 
 local function soundAnchor(ride, subName)
