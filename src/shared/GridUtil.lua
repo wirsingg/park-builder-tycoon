@@ -2,10 +2,13 @@
 	Rasterhilfen. Jedes Grundstück hat ein eigenes Koordinatensystem (Plot-CFrame im Mittelpunkt,
 	lokale +Z-Achse zeigt zum zentralen Platz). Felder x/z laufen von 0 bis GRID-1.
 	Gespeichert werden nur lokale Felder, daher kann ein Park auf jedes freie Grundstück geladen werden.
+	Größere Grundstücke (PlotShapes) haben ein größeres Raster; Feld (0,0) liegt immer bei
+	plotCFrame * (-HALF, 0, -HALF), das Plot-CFrame ist also ein "virtueller" Mittelpunkt.
 ]]
 
 local Config = require(script.Parent.Config)
 local Catalog = require(script.Parent.Catalog)
+local PlotShapes = require(script.Parent.PlotShapes)
 
 local GridUtil = {}
 
@@ -55,7 +58,11 @@ function GridUtil.WorldToAnchor(plotCFrame, worldPos, w, d)
 	return math.floor(fx + 0.5), math.floor(fz + 0.5)
 end
 
-function GridUtil.InBounds(x, z, w, d)
+-- shape (optional, aus PlotShapes): Form des Grundstücks. Ohne Form gilt das Standard-Quadrat.
+function GridUtil.InBounds(x, z, w, d, shape)
+	if shape then
+		return PlotShapes.AreaInside(shape, x, z, w, d)
+	end
 	return x >= 0 and z >= 0 and x + w <= Config.GRID and z + d <= Config.GRID
 end
 
@@ -68,8 +75,8 @@ function GridUtil.KeyToCell(key)
 end
 
 -- Überschneidet sich die Fläche mit dem Eingangsportal?
-function GridUtil.HitsEntrance(x, z, w, d)
-	local e = Config.ENTRANCE
+function GridUtil.HitsEntrance(x, z, w, d, shape)
+	local e = shape and shape.entrance or Config.ENTRANCE
 	return x < e.x + e.w and x + w > e.x and z < e.z + e.d and z + d > e.z
 end
 
@@ -100,11 +107,12 @@ end
 
 -- Prüft, ob eine Fläche frei ist. occupied ist eine Tabelle key -> uid.
 -- allowOccupant(uid) darf belegte Felder erlauben (z. B. Brücke über Wasser).
-function GridUtil.IsFree(occupied, x, z, w, d, ignoreUid, allowOccupant)
-	if not GridUtil.InBounds(x, z, w, d) then
+-- shape (optional): Form des Grundstücks (PlotShapes), sonst Standard-Quadrat.
+function GridUtil.IsFree(occupied, x, z, w, d, ignoreUid, allowOccupant, shape)
+	if not GridUtil.InBounds(x, z, w, d, shape) then
 		return false
 	end
-	if GridUtil.HitsEntrance(x, z, w, d) then
+	if GridUtil.HitsEntrance(x, z, w, d, shape) then
 		return false
 	end
 	for ix = x, x + w - 1 do

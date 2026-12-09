@@ -73,6 +73,24 @@ AssetIds.Models = {
 	MascotSunny = 0,
 	MascotBruno = 0,
 	MascotCloudy = 0,
+
+	-- Parkwelt (Zaun, Autos, Straße, Berge, Platz)
+	MetalFence = 0,
+	MetalFencePost = 0,
+	CarHatch = 0,
+	CarSedan = 0,
+	CarVan = 0,
+	CarSUV = 0,
+	StreetLamp = 0,
+	MountainA = 0,
+	MountainB = 0,
+	MountainC = 0,
+	TunnelPortal = 0,
+	TourBus = 0,
+	BusStop = 0,
+	VisitorCenter = 0,
+	ForSaleSign = 0,
+	MapBoard = 0,
 }
 
 -- Sound-Pakete (Audio-Assets aus tools/sounds/out). Ein Paket enthält viele Sounds hintereinander.

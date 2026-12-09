@@ -164,7 +164,9 @@ function VisitService.HandleArrival(player)
 	local plot = Services.PlotService.GetPlotOfOwner(userId)
 	if not plot then
 		local data = Services.DataService.ReadOnly(userId)
-		local free = Services.PlotService.FreePlot()
+		-- Grundstück derselben Größe bevorzugen, damit die Kopie genauso aussieht
+		local free = data and Services.PlotService.FreePlot(data.plotTier ~= "" and data.plotTier or "S")
+			or Services.PlotService.FreePlot()
 		if data and free then
 			Services.PlotService.LoadPark(free, userId, nameOf(userId), data, nil, true)
 			plot = free

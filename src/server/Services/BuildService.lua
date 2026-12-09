@@ -66,7 +66,7 @@ function BuildService.Place(player, itemId, x, z, rot)
 		local other = plot.items[uid]
 		return other ~= nil and Catalog.CanStackOn(itemId, other.data.id)
 	end
-	if not GridUtil.IsFree(plot.occupied, x, z, w, d, nil, allow) then
+	if not GridUtil.IsFree(plot.occupied, x, z, w, d, nil, allow, plot.shape) then
 		return false, def.bridge and "msg_need_water" or "msg_blocked"
 	end
 	if not Services.EconomyService.TrySpend(player, cost) then

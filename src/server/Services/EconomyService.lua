@@ -48,6 +48,9 @@ function EconomyService.BuildState(player)
 		mascots = data.mascots,
 		activeMascot = data.activeMascot or "",
 		savingEnabled = Services.DataService.Enabled,
+		plotTier = plot and plot.tier or "",
+		maxTier = data.maxTier or "S",
+		stashCount = type(data.stash) == "table" and #data.stash or 0,
 	}
 end
 

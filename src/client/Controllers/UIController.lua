@@ -151,6 +151,10 @@ local function panel(props)
 		Parent = props.Parent,
 	}, { corner(18), stroke(props.StrokeColor or COLORS.purple, 4) })
 end
+UI.Panel = panel
+UI.Label = label
+UI.Corner = corner
+UI.Stroke = stroke
 
 ---------------------------------------------------------------------------
 -- Aufbau
@@ -294,6 +298,11 @@ local function buildHud_()
 		return "🧭 " .. State.T("visit")
 	end)
 	local b3 = button({ Parent = column, Size = UDim2.new(1, 0, 0, 54), Color = COLORS.green, LayoutOrder = 3 }, function()
+		-- Noch kein Grundstück? Dann die Karte zum Aussuchen öffnen
+		if (State.data.plotIndex or 0) == 0 and Controllers.Land then
+			Controllers.Land.OpenMap()
+			return
+		end
 		Remotes.Get("GoHome"):InvokeServer()
 	end)
 	bindText(b3, function()
@@ -1084,10 +1093,13 @@ local function updateBanner()
 	if root and plots then
 		local half = Config.GRID * Config.CELL / 2
 		for _, plotModel in ipairs(plots:GetChildren()) do
-			local floor = plotModel:FindFirstChild("Floor")
-			if floor and (plotModel:GetAttribute("OwnerUserId") or 0) ~= 0 then
-				local p = floor.CFrame:PointToObjectSpace(root.Position)
-				if math.abs(p.X) <= half and math.abs(p.Z) <= half then
+			local gridCF = plotModel:GetAttribute("GridCFrame")
+			if gridCF and (plotModel:GetAttribute("OwnerUserId") or 0) ~= 0 then
+				-- Lage im Raster des Grundstücks (Feld 0,0 bei gridCF * (-half, 0, -half))
+				local p = gridCF:PointToObjectSpace(root.Position) + Vector3.new(half, 0, half)
+				local w = (plotModel:GetAttribute("GridW") or 40) * Config.CELL
+				local d = (plotModel:GetAttribute("GridD") or 40) * Config.CELL
+				if p.X >= 0 and p.X <= w and p.Z >= 0 and p.Z <= d then
 					found = plotModel
 					break
 				end
@@ -2073,6 +2085,12 @@ function UI.Init(controllers)
 	Remotes.Get("Notify").OnClientEvent:Connect(function(key, ...)
 		if key == "welcome" then
 			UI.OpenWelcome()
+			return
+		end
+		if key == "land_welcome" then
+			if Controllers.Land then
+				Controllers.Land.OpenWelcome()
+			end
 			return
 		end
 		local text = State.T(key, ...)
