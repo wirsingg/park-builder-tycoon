@@ -38,16 +38,16 @@ AssetIds.Models = {
 	TreeCherry = 123152280454259,
 	TreeGiant = 130375990696140,
 	Hedge = 77290733055277,
-	FlowerBed = 106777757202096,
+	FlowerBed = 0, -- Runde 5 neu (verbindbare Ränder)
 	Bench = 113412717134034,
-	Bin = 94111390154523,
+	Bin = 0, -- Runde 5 neu (Deckel geht auf)
 	Lamp = 121814067099603,
 	Fountain = 103802611942332,
 	Water = 130982226755355,
 	PondSmall = 127912192656219,
 	PondLarge = 119652349208210,
-	BridgeWood = 83190656325886,
-	BridgeStone = 72303511012511,
+	BridgeWood = 0, -- Runde 5 neu (verbindbare Geländer)
+	BridgeStone = 0, -- Runde 5 neu (verbindbare Brüstung)
 	PathPaved = 128742830388330,
 	PathGravel = 89083332502914,
 	PathWood = 77001038024835,
@@ -74,6 +74,11 @@ AssetIds.Models = {
 	MascotBruno = 0,
 	MascotCloudy = 0,
 
+	-- Runde 5: neue Fahrgeschäfte
+	ChainTower = 0,
+	SwingShip = 0,
+	JumpTower = 0,
+
 	-- Parkwelt (Zaun, Autos, Straße, Berge, Platz)
 	MetalFence = 0,
 	MetalFencePost = 0,
@@ -98,7 +103,12 @@ AssetIds.SoundSheets = {
 	Sfx = 110578122355245, -- kurze Effekte (Klicks, Münzen, Bauen, Essen, Türen, Schreie ...)
 	Loops = 116923333607507, -- Dauergeräusche (Fahrgeschäfte, Wasser, Vögel, Menschenmenge)
 	Music = 109541245386483, -- Parkmusik und Fahrgeschäft-Melodien
-	Ambient = 0, -- ruhige Hintergrundmusik
+	Ambient = 0, -- ruhige Hintergrundmusik (alt, steckt jetzt in Music2)
+	-- Version 2: harmonisches Klangkonzept (C-Dur, gleiche Lautheit je Kategorie). Solange hier 0 steht,
+	-- spielt Audio.lua automatisch die alten Pakete oben (SoundSheetV1.lua).
+	Sfx2 = 0,
+	Loops2 = 0,
+	Music2 = 0,
 }
 
 return AssetIds

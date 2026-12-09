@@ -40,7 +40,10 @@ SOUND_DIR = os.path.join(ROOT, "tools", "sounds", "out")
 ASSET_LUA = os.path.join(ROOT, "src", "shared", "AssetIds.lua")
 STATE_FILE = os.path.join(ROOT, "tools", "uploaded_assets.json")
 API = "https://apis.roblox.com/assets/v1"
-SOUND_SHEETS = ["Sfx", "Loops", "Music", "Ambient"]
+# Sound-Pakete: Version 2 (harmonisches Klangkonzept) wird hochgeladen; die alten Namen
+# bleiben hier nur, damit schon bekannte IDs erkannt werden.
+UPLOAD_SHEETS = ["Sfx2", "Loops2", "Music2"]
+SOUND_SHEETS = ["Sfx", "Loops", "Music", "Ambient"] + UPLOAD_SHEETS
 
 
 def multipart(fields, file_field, file_path, content_type):
@@ -108,6 +111,13 @@ def clean_key(key):
     return key
 
 
+# In dieser Runde neu gebaute Modelle: alte IDs aus älteren Projekt-Ordnern NICHT übernehmen,
+# damit die neue Fassung hochgeladen wird (Mülleimer mit Deckel, verbindbare Beete/Brücken, neue Rutsche).
+REBUILT = {"Bin", "FlowerBed", "BridgeWood", "BridgeStone", "WaterSlide"}
+# IDs der alten Fassungen: stehen sie noch irgendwo (z. B. in uploaded_assets.json), wird neu hochgeladen
+OUTDATED_IDS = {94111390154523, 106777757202096, 83190656325886, 72303511012511}
+
+
 def import_old_ids(state):
     """Sucht neben diesem Ordner (Desktop, Downloads, Dokumente ...) nach alten Projekt-Kopien
     und übernimmt deren hochgeladene IDs, damit nichts doppelt hochgeladen wird."""
@@ -142,7 +152,7 @@ def import_old_ids(state):
                             old = json.load(f)
                         for kind in ("models", "sounds"):
                             for name, num in (old.get(kind) or {}).items():
-                                if int(num) > 0 and name not in state[kind]:
+                                if int(num) > 0 and name not in state[kind] and name not in REBUILT:
                                     state[kind][name] = int(num)
                                     found += 1
                     except Exception:  # noqa: BLE001
@@ -154,7 +164,7 @@ def import_old_ids(state):
                             lua = f.read()
                         for name, num in re.findall(r"\n\t(\w+) = (\d+),", lua):
                             kind = "sounds" if name in SOUND_SHEETS else "models"
-                            if int(num) > 0 and name not in state[kind]:
+                            if int(num) > 0 and name not in state[kind] and name not in REBUILT:
                                 state[kind][name] = int(num)
                                 found += 1
                     except Exception:  # noqa: BLE001
@@ -237,6 +247,9 @@ def main():
         if int(num) > 0:
             kind = "sounds" if name in SOUND_SHEETS else "models"
             state[kind].setdefault(name, int(num))
+    for name in list(state["models"]):
+        if int(state["models"][name]) in OUTDATED_IDS:
+            del state["models"][name]
     # IDs aus älteren Projekt-Ordnern übernehmen (z. B. Desktop\ParkBuilderTycoon-Projekt\...)
     imported = import_old_ids(state)
     if imported:
@@ -252,7 +265,7 @@ def main():
                     continue
                 jobs.append(("models", item_id, os.path.join(FBX_DIR, fn), "Model", "model/fbx"))
     if args.only in ("all", "sounds"):
-        for sheet in SOUND_SHEETS:
+        for sheet in UPLOAD_SHEETS:
             jobs.append(("sounds", sheet, os.path.join(SOUND_DIR, sheet + ".ogg"), "Audio", "audio/ogg"))
 
     errors = 0

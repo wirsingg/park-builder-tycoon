@@ -40,11 +40,11 @@ def write_ogg(path, data):
 
 
 def t_axis(dur):
-    return np.arange(int(dur * SR)) / SR
+    return np.arange(int(round(dur * SR))) / SR
 
 
 def silence(dur):
-    return np.zeros(int(dur * SR))
+    return np.zeros(int(round(dur * SR)))
 
 
 def load(name, gain=1.0):
@@ -78,7 +78,7 @@ def env_ad(n, attack, decay_tau):
 
 def env_adsr(n, a, d, s, r):
     out = np.ones(n) * s
-    na, nd, nr = int(a * SR), int(d * SR), int(r * SR)
+    na, nd, nr = int(round(a * SR)), int(round(d * SR)), int(round(r * SR))
     na = min(na, n)
     out[:na] = np.linspace(0, 1, na)
     nd = min(nd, n - na)
@@ -104,17 +104,17 @@ def hp(x, f, order=2):
 
 
 def noise(dur):
-    return rng.standard_normal(int(dur * SR))
+    return rng.standard_normal(int(round(dur * SR)))
 
 
 def brown(dur):
-    x = np.cumsum(rng.standard_normal(int(dur * SR)))
+    x = np.cumsum(rng.standard_normal(int(round(dur * SR))))
     x = hp(x, 20)
     return x / (np.max(np.abs(x)) + 1e-9)
 
 
 def mix(dst, src, at, gain=1.0):
-    i = int(at * SR)
+    i = int(round(at * SR))
     if i >= len(dst):
         return dst
     n = min(len(src), len(dst) - i)
@@ -124,7 +124,7 @@ def mix(dst, src, at, gain=1.0):
 
 def mix_wrap(dst, src, at, gain=1.0):
     """Für nahtlose Schleifen: was hinten übersteht, kommt vorne wieder rein."""
-    i = int(at * SR) % len(dst)
+    i = int(round(at * SR)) % len(dst)
     for k in range(0, len(src), len(dst)):
         chunk = src[k:k + len(dst)]
         idx = (np.arange(len(chunk)) + i) % len(dst)
@@ -155,7 +155,7 @@ def chirp(f0, f1, dur, method="logarithmic"):
 
 
 def reverb(x, size=0.6, wet=0.25, decay=0.35):
-    n = int(size * SR)
+    n = int(round(size * SR))
     ir = rng.standard_normal(n) * np.exp(-np.arange(n) / SR / decay)
     ir = lp(ir, 5000)
     ir[0] = 0
@@ -166,7 +166,7 @@ def reverb(x, size=0.6, wet=0.25, decay=0.35):
 
 def fade(x, fin=0.005, fout=0.02):
     n = len(x)
-    a, b = int(fin * SR), int(fout * SR)
+    a, b = int(round(fin * SR)), int(round(fout * SR))
     if a > 0:
         x[:a] *= np.linspace(0, 1, a)
     if b > 0:
@@ -176,7 +176,7 @@ def fade(x, fin=0.005, fout=0.02):
 
 def seamless(x, xfade=0.25):
     """Macht eine Schleife nahtlos: Ende wird weich in den Anfang geblendet."""
-    n = int(xfade * SR)
+    n = int(round(xfade * SR))
     out = x[:-n].copy()
     ramp = np.linspace(0, 1, n)
     out[:n] = out[:n] * ramp + x[-n:] * (1 - ramp)
@@ -211,7 +211,7 @@ def formant(src, vowel, shift=1.0):
 
 def scream(dur=2.2, f0=420, vowel="a", glide=1.3, seed=0):
     r = np.random.default_rng(seed)
-    n = int(dur * SR)
+    n = int(round(dur * SR))
     t = np.arange(n) / SR
     vib = 1 + 0.03 * np.sin(2 * np.pi * r.uniform(5, 7) * t)
     curve = f0 * (1 + (glide - 1) * np.sin(np.pi * t / dur) ** 0.7) * vib
@@ -232,7 +232,7 @@ def crowd_scream(dur=3.0, voices=6, seed=1):
 
 def babble(dur, voices=24, seed=3):
     """Gemurmel einer Menschenmenge (nahtlos)."""
-    n = int(dur * SR)
+    n = int(round(dur * SR))
     out = np.zeros(n)
     r = np.random.default_rng(seed)
     for k in range(voices):
@@ -255,7 +255,7 @@ def babble(dur, voices=24, seed=3):
             pos += syl
         out += voice * r.uniform(0.3, 1.0)
     out = lp(out, 2800) + lp(noise(dur), 900) * 0.02
-    return norm(seamless(np.concatenate([out, out[: int(0.3 * SR)]]), 0.3), 0.7)
+    return norm(seamless(np.concatenate([out, out[: int(round(0.3 * SR))]]), 0.3), 0.7)
 
 
 # ---------------------------------------------------------------------------
@@ -267,7 +267,7 @@ def coin(pitch=1.0):
     out = silence(0.55)
     mix(out, a, 0)
     mix(out, b, 0.07)
-    mix(out, hp(noise(0.03), 4000) * env_ad(int(0.03 * SR), 0.001, 0.008), 0, 0.15)
+    mix(out, hp(noise(0.03), 4000) * env_ad(int(round(0.03 * SR)), 0.001, 0.008), 0, 0.15)
     return norm(out, 0.7)
 
 
@@ -281,11 +281,11 @@ def coins_many():
 
 def cash_register():
     out = silence(1.6)
-    drawer = bp(noise(0.25), 300, 2500) * env_adsr(int(0.25 * SR), 0.01, 0.05, 0.6, 0.1)
+    drawer = bp(noise(0.25), 300, 2500) * env_adsr(int(round(0.25 * SR)), 0.01, 0.05, 0.6, 0.1)
     mix(out, drawer, 0.0, 0.35)
     mix(out, load("metal_latch"), 0.0, 0.6)
-    mix(out, fm_bell(2637, 1.2, ratio=1.41, index=2.0, decay=0.45), 0.12, 0.6)
-    mix(out, fm_bell(3136, 1.0, ratio=1.41, index=2.0, decay=0.4), 0.2, 0.4)
+    mix(out, fm_bell(2093, 1.2, ratio=2.0, index=1.2, decay=0.45), 0.12, 0.55)
+    mix(out, fm_bell(2637, 1.0, ratio=2.0, index=1.0, decay=0.4), 0.2, 0.35)
     mix(out, load("handle_coins_2"), 0.25, 0.6)
     return norm(reverb(out, 0.4, 0.15), 0.85)
 
@@ -297,12 +297,12 @@ def sparkle(up=True, dur=0.9):
         notes = notes[::-1]
     for i, f in enumerate(notes):
         mix(out, fm_bell(f, 0.6, ratio=2.0, index=1.0, decay=0.25), i * dur / len(notes), 0.6)
-    mix(out, hp(noise(dur), 6000) * np.linspace(0.0, 1, int(dur * SR)) * 0.05, 0)
+    mix(out, hp(noise(dur), 6000) * np.linspace(0.0, 1, int(round(dur * SR))) * 0.05, 0)
     return norm(reverb(out, 0.6, 0.3), 0.75)
 
 
 def brass(freq, dur):
-    n = int(dur * SR)
+    n = int(round(dur * SR))
     t = np.arange(n) / SR
     x = signal.sawtooth(2 * np.pi * freq * t * (1 + 0.004 * np.sin(2 * np.pi * 5.5 * t)))
     cutoff_env = 600 + 4000 * env_adsr(n, 0.04, 0.2, 0.5, 0.15)
@@ -328,13 +328,13 @@ def fanfare():
     for f in (523, 659, 784):
         mix(out, brass(f, 1.2), 0.48, 0.25)
     mix(out, sparkle(True, 0.8), 0.5, 0.4)
-    mix(out, lp(noise(1.2), 6000) * env_ad(int(1.2 * SR), 0.005, 0.4) * 0.15, 0.48)  # Becken
+    mix(out, lp(noise(1.2), 6000) * env_ad(int(round(1.2 * SR)), 0.005, 0.4) * 0.15, 0.48)  # Becken
     return norm(reverb(out, 0.9, 0.3, 0.5), 0.85)
 
 
 def build_done():
     out = silence(1.4)
-    for i, f in enumerate([784, 988, 1175, 1568]):
+    for i, f in enumerate([784, 1047, 1319, 1568]):
         mix(out, fm_bell(f, 0.9, ratio=3.0, index=1.5, decay=0.35), i * 0.09, 0.55)
     mix(out, load("confirmation_002"), 0.0, 0.5)
     return norm(reverb(out, 0.6, 0.25), 0.8)
@@ -351,7 +351,7 @@ def hammer_hits(dur=1.2, count=3):
 def place():
     out = silence(0.8)
     mix(out, load("impactPlank_medium_000"), 0)
-    mix(out, lp(noise(0.25), 300) * env_ad(int(0.25 * SR), 0.002, 0.06), 0, 0.6)
+    mix(out, lp(noise(0.25), 300) * env_ad(int(round(0.25 * SR)), 0.002, 0.06), 0, 0.6)
     mix(out, load("cloth_2"), 0.05, 0.3)
     return norm(out, 0.85)
 
@@ -361,7 +361,7 @@ def demolish():
     mix(out, load("impactWood_heavy_001"), 0)
     mix(out, load("impactMining_001"), 0.12, 0.8)
     mix(out, load("impactPlank_medium_002"), 0.25, 0.8)
-    rubble = lp(noise(1.2), 1800) * env_ad(int(1.2 * SR), 0.01, 0.35)
+    rubble = lp(noise(1.2), 1800) * env_ad(int(round(1.2 * SR)), 0.01, 0.35)
     gr = np.zeros_like(rubble)
     idx = rng.integers(0, len(gr), 160)
     gr[idx] = rng.uniform(-1, 1, 160)
@@ -378,14 +378,14 @@ def crunch(count=3):
         g = np.zeros(n)
         idx = rng.integers(0, n, 90)
         g[idx] = rng.uniform(-1, 1, 90)
-        g = bp(g, 1200, 7000) * 3 + bp(noise(n / SR), 300, 2500) * 0.4
+        g = bp(g, 1200, 7000) * 3 + bp(noise((n + 2) / SR)[:n], 300, 2500) * 0.4
         g *= env_ad(n, 0.003, 0.05)
         mix(out, g, k * 0.22 + rng.uniform(0, 0.03), rng.uniform(0.7, 1.0))
     return norm(out, 0.75)
 
 
 def slurp(dur=1.1):
-    n = int(dur * SR)
+    n = int(round(dur * SR))
     t = np.arange(n) / SR
     x = noise(dur)
     out = np.zeros(n)
@@ -400,7 +400,7 @@ def slurp(dur=1.1):
 
 def flush():
     dur = 2.6
-    n = int(dur * SR)
+    n = int(round(dur * SR))
     t = np.arange(n) / SR
     x = noise(dur)
     out = np.zeros(n)
@@ -414,7 +414,7 @@ def flush():
     mix(res, lever, 0, 0.7)
     mix(res, out, 0.15, 1.0)
     for k in range(10):
-        mix(res, chirp(rng.uniform(250, 500), rng.uniform(800, 1400), 0.04) * env_ad(int(0.04 * SR), 0.002, 0.012), 1.6 + k * 0.08, 0.25)
+        mix(res, chirp(rng.uniform(250, 500), rng.uniform(800, 1400), 0.04) * env_ad(int(round(0.04 * SR)), 0.002, 0.012), 1.6 + k * 0.08, 0.25)
     return norm(reverb(res, 0.4, 0.3), 0.8)
 
 
@@ -427,27 +427,28 @@ def ding_dong():
 
 def ride_bell():
     out = silence(1.8)
-    for k in range(5):
-        mix(out, fm_bell(1760, 0.9, ratio=2.76, index=2.5, decay=0.3), k * 0.13, 0.6)
+    # sanftes Abfahrts-Signal: G-C-E-G (C-Dur, passt zur Musik)
+    for k, f in enumerate((784, 1047, 1319, 1568)):
+        mix(out, fm_bell(f, 1.0, ratio=2.0, index=0.9, decay=0.4), k * 0.16, 0.55)
     return norm(reverb(out, 0.5, 0.2), 0.8)
 
 
 def air_horn():
     dur = 1.1
-    out = np.zeros(int(dur * SR))
-    for f in (233, 294, 349):
+    out = np.zeros(int(round(dur * SR)))
+    for f in (262, 330, 392):  # C-Dur-Dreiklang statt schiefem Hupton
         out += saw(f, dur) * 0.33
-    out = lp(out, 2500) * env_adsr(len(out), 0.03, 0.1, 0.85, 0.2)
+    out = lp(out, 1600) * env_adsr(len(out), 0.03, 0.1, 0.85, 0.2)
     return norm(reverb(out, 0.5, 0.2), 0.8)
 
 
 def brake_hiss(dur=1.4):
-    n = int(dur * SR)
+    n = int(round(dur * SR))
     return norm(hp(noise(dur), 2500) * env_ad(n, 0.01, 0.45), 0.6)
 
 
 def whoosh(dur=1.1, down=True):
-    n = int(dur * SR)
+    n = int(round(dur * SR))
     t = np.arange(n) / SR
     x = noise(dur)
     out = np.zeros(n)
@@ -461,11 +462,11 @@ def whoosh(dur=1.1, down=True):
 
 def splash():
     out = silence(1.2)
-    body = lp(noise(0.8), 2500) * env_ad(int(0.8 * SR), 0.005, 0.18)
+    body = lp(noise(0.8), 2500) * env_ad(int(round(0.8 * SR)), 0.005, 0.18)
     mix(out, body, 0, 0.8)
     for k in range(18):
         f0 = rng.uniform(600, 1800)
-        d = chirp(f0, f0 * 1.8, 0.03) * env_ad(int(0.03 * SR), 0.001, 0.01)
+        d = chirp(f0, f0 * 1.8, 0.03) * env_ad(int(round(0.03 * SR)), 0.001, 0.01)
         mix(out, d, rng.uniform(0.1, 0.9), rng.uniform(0.1, 0.3))
     return norm(out, 0.8)
 
@@ -518,14 +519,14 @@ def hum(dur, f0, harmonics=(1, 0.5, 0.25, 0.12), wobble=0.3):
 
 
 def loop_motor(dur=6.0, f0=50, whine=310):
-    x = hum(dur + 0.3, f0) * 0.5 + sine(whine, dur + 0.3) * 0.08 + lp(brown(dur + 0.3), 300) * 0.3
+    x = hum(dur + 0.3, f0) * 0.5 + sine(whine, dur + 0.3) * 0.04 + lp(brown(dur + 0.3), 300) * 0.3
     return norm(seamless(x, 0.3), 0.6)
 
 
 def loop_chain(dur=4.0, rate=7.0):
     out = lp(brown(dur), 250) * 0.25
     click = load("metal_click") if os.path.exists(os.path.join(SAMPLES, "metal_click.ogg")) else hp(noise(0.03), 2000)
-    click = click[: int(0.08 * SR)]
+    click = click[: int(round(0.08 * SR))]
     k = 0
     while k / rate < dur:
         mix_wrap(out, click, k / rate, 0.45 + 0.1 * (k % 2))
@@ -574,7 +575,7 @@ def loop_construction(dur=8.0):
         mix_wrap(out, load(rng.choice(names)), at, rng.uniform(0.4, 0.9))
         at += rng.choice([0.35, 0.4, 0.45, 1.2, 1.6])
     # Säge
-    saw_n = int(1.6 * SR)
+    saw_n = int(round(1.6 * SR))
     t = np.arange(saw_n) / SR
     sawsig = bp(noise(1.6), 1500, 5000) * (0.5 + 0.5 * np.sin(2 * np.pi * 3 * t) ** 2) * env_adsr(saw_n, 0.1, 0.1, 0.9, 0.2)
     mix_wrap(out, sawsig, 4.5, 0.25)
@@ -587,7 +588,7 @@ def loop_water(dur=6.0):
     for k in range(120):
         f0 = rng.uniform(300, 1200)
         d = rng.uniform(0.015, 0.05)
-        b = chirp(f0, f0 * rng.uniform(1.4, 2.2), d) * env_ad(int(d * SR), 0.002, d / 3)
+        b = chirp(f0, f0 * rng.uniform(1.4, 2.2), d) * env_ad(int(round(d * SR)), 0.002, d / 3)
         mix_wrap(out, b, rng.uniform(0, dur), rng.uniform(0.05, 0.2))
     return norm(out, 0.6)
 
@@ -599,7 +600,7 @@ def loop_fountain(dur=5.0):
     out = seamless(x, 0.3)
     for k in range(60):
         f0 = rng.uniform(800, 2500)
-        b = chirp(f0, f0 * 1.6, 0.02) * env_ad(int(0.02 * SR), 0.001, 0.006)
+        b = chirp(f0, f0 * 1.6, 0.02) * env_ad(int(round(0.02 * SR)), 0.001, 0.006)
         mix_wrap(out, b, rng.uniform(0, dur), 0.15)
     return norm(out, 0.6)
 
@@ -610,7 +611,7 @@ def bird_call(kind):
         for k in range(rng.integers(3, 7)):
             f = rng.uniform(3000, 5200)
             d = rng.uniform(0.03, 0.07)
-            c = chirp(f, f * rng.uniform(0.7, 1.35), d) * np.hanning(int(d * SR))
+            c = chirp(f, f * rng.uniform(0.7, 1.35), d) * np.hanning(int(round(d * SR)))
             mix(out, c, k * 0.07, 0.6)
         return out
     if kind == 1:  # Triller
@@ -619,7 +620,7 @@ def bird_call(kind):
         f = 3800 + 600 * np.sin(2 * np.pi * 28 * t)
         return np.sin(2 * np.pi * np.cumsum(f) / SR) * np.hanning(len(t)) * 0.5
     d = 0.35  # Pfiff
-    return chirp(2200, 3400, d) * np.hanning(int(d * SR)) * 0.5
+    return chirp(2200, 3400, d) * np.hanning(int(round(d * SR))) * 0.5
 
 
 def loop_birds(dur=10.0):
@@ -653,7 +654,7 @@ def loop_lava(dur=6.0):
 
 def loop_lift(dur=4.0):
     t = t_axis(dur)
-    x = hum(dur, 90, (1, 0.6, 0.4, 0.3)) * 0.4 + sine(720, dur) * 0.05
+    x = hum(dur, 98, (1, 0.6, 0.4, 0.3)) * 0.4 + sine(784, dur) * 0.03
     return norm(x + loop_chain(dur, 10) * 0.4, 0.6)
 
 
@@ -677,7 +678,7 @@ CHORDS = {
 
 
 def organ(freq, dur, bright=1.0):
-    n = int(dur * SR)
+    n = int(round(dur * SR))
     t = np.arange(n) / SR
     vib = 1 + 0.004 * np.sin(2 * np.pi * 6 * t)
     out = np.zeros(n)
@@ -695,19 +696,19 @@ def celesta(freq, dur):
 
 
 def tuba(freq, dur):
-    n = int(dur * SR)
+    n = int(round(dur * SR))
     x = lp(saw(freq, dur), 700) * env_adsr(n, 0.02, 0.08, 0.7, 0.05)
     return x
 
 
 def kick():
     d = 0.25
-    return chirp(120, 45, d) * env_ad(int(d * SR), 0.001, 0.08)
+    return chirp(120, 45, d) * env_ad(int(round(d * SR)), 0.001, 0.08)
 
 
 def snare():
     d = 0.18
-    return (bp(noise(d), 1500, 7000) * 0.7 + sine(190, d) * 0.3) * env_ad(int(d * SR), 0.001, 0.05)
+    return (bp(noise(d), 1500, 7000) * 0.7 + sine(190, d) * 0.3) * env_ad(int(round(d * SR)), 0.001, 0.05)
 
 
 def compose(bars, beats_per_bar, bpm, progression, seed, lead, bass_fn, chord_fn=None, drums=True, swing=0.0, lead_oct=5, melody_density=0.75):
@@ -756,31 +757,43 @@ def compose(bars, beats_per_bar, bpm, progression, seed, lead, bass_fn, chord_fn
             prev = target
             dur = beat / 2 * (2 if (s == steps - 2 and bar % 4 == 3) else 1)
             mix(out, lead(hz(target), dur * 0.95), at, 0.32)
-    loop = out[: int(total * SR)].copy()
-    tail = out[int(total * SR):]
+    loop = out[: int(round(total * SR))].copy()
+    tail = out[int(round(total * SR)):]
     loop[: len(tail)] += tail  # Ausklang in den Anfang falten -> nahtlos
     return norm(reverb(loop, 1.2, 0.22, 0.6), 0.8)
 
 
+def music_box(freq, dur):
+    """weiche Spieluhr: Glocke + leiser Sinus-Grundton, keine scharfen Obertöne"""
+    return layer(celesta(freq, dur) * 0.7, sine(freq, max(dur, 0.4)) * env_ad(int(max(dur, 0.4) * SR), 0.01, 0.35) * 0.25)
+
+
+def soft_bass(freq, dur):
+    return lp(organ(freq, dur, 0.25), 500)
+
+
+# Alle Melodien: C-Dur, Tempo-Familie 66 / 132 BPM, ohne Schlagzeug -> überlagern sich harmonisch
 def music_park():
     prog = ["C", "Am", "F", "G", "C", "Am", "Dm", "G7", "F", "G", "Em", "Am", "F", "G7", "C", "C"]
-    a = compose(16, 4, 116, prog, 11, lambda f, d: layer(organ(f, d) * 0.7, glock(f * 2, d) * 0.25), tuba, organ, drums=True, swing=0.1)
-    return a
+    return compose(16, 4, 132, prog, 11, lambda f, d: layer(music_box(f, d) * 0.8, organ(f, d, 0.3) * 0.15), soft_bass,
+                   lambda f, d: organ(f, d, 0.25) * 0.6, drums=False, swing=0.08, melody_density=0.6)
 
 
 def music_carousel():
     prog = ["C", "C", "G7", "G7", "G7", "G7", "C", "C", "F", "F", "C", "C", "G7", "G7", "C", "C"]
-    return compose(16, 3, 168, prog, 21, lambda f, d: organ(f, d, 1.3), tuba, organ, drums=True)
+    return compose(16, 3, 132, prog, 21, lambda f, d: layer(organ(f, d, 0.55) * 0.7, music_box(f * 2, d) * 0.25), soft_bass,
+                   lambda f, d: organ(f, d, 0.3) * 0.6, drums=False)
 
 
 def music_teacups():
     prog = ["F", "C", "G7", "C", "F", "C", "G7", "C"]
-    return compose(16, 3, 150, prog, 31, celesta, lambda f, d: celesta(f, d) * 0.6, None, drums=False, lead_oct=6, melody_density=0.6)
+    return compose(16, 3, 132, prog, 31, music_box, lambda f, d: celesta(f, d) * 0.5, None, drums=False, lead_oct=6, melody_density=0.55)
 
 
 def music_ferris():
     prog = ["C", "Em", "F", "G", "Am", "Em", "F", "G"]
-    return compose(16, 4, 84, prog, 41, lambda f, d: layer(celesta(f, d) * 0.8, organ(f, d, 0.3) * 0.2), lambda f, d: organ(f, d * 1.8, 0.4), lambda f, d: organ(f, d, 0.3), drums=False, lead_oct=5, melody_density=0.5)
+    return compose(16, 4, 66, prog, 41, lambda f, d: layer(celesta(f, d) * 0.8, organ(f, d, 0.3) * 0.2), lambda f, d: organ(f, d * 1.8, 0.3),
+                   lambda f, d: organ(f, d, 0.25), drums=False, lead_oct=5, melody_density=0.5)
 
 
 # ---------------------------------------------------------------------------
@@ -798,7 +811,7 @@ def soft_piano(freq, dur):
 
 
 def soft_pad(freqs, dur):
-    n = int(dur * SR)
+    n = int(round(dur * SR))
     t = np.arange(n) / SR
     out = np.zeros(n)
     for f in freqs:
@@ -847,10 +860,56 @@ def music_calm():
             target = max(67, min(86, target))
             prev = target
             mix(out, soft_piano(hz(target), beat * 2), at + st * beat, 0.30)
-    loop = out[: int(total * SR)].copy()
-    tail = out[int(total * SR):]
+    loop = out[: int(round(total * SR))].copy()
+    tail = out[int(round(total * SR)):]
     loop[: len(tail)] += tail  # Ausklang in den Anfang falten -> nahtlos
     return norm(reverb(loop, 2.5, 0.35, 1.4), 0.7)
+
+
+# ---------------------------------------------------------------------------
+# Mastering: gleiche Lautheit je Kategorie, weiche Spitzen, gemeinsamer "Park-Raum"
+# ---------------------------------------------------------------------------
+# Ziel-Lautheit (RMS der hörbaren Teile, dB unter Vollaussteuerung), Tiefpass (Hz), Raumhall ja/nein
+def mastering_for(key):
+    if key.startswith("ui_") or key == "rename":
+        return -26, 9000, False
+    if key in ("coin", "special_coin", "guest_happy"):
+        return -25, 10000, False
+    if key in ("level_up", "purchase", "unlock", "build_done", "coins_many"):
+        return -21, 11000, False
+    if key.startswith("scream_"):
+        return -23, 5000, True
+    if key in ("loop_crowd", "loop_birds"):
+        return -31, 3500, False
+    if key.startswith("loop_"):
+        return -28, 5000, False
+    if key == "music_calm":
+        return -24, 9000, False
+    if key.startswith("music_"):
+        return -24, 8000, False
+    return -22, 9000, True  # Bauen, Essen, Türen, Fahrgeschäft-Effekte
+
+
+def loudness_db(x):
+    a = np.abs(x)
+    gate = a > (np.max(a) * 0.03 + 1e-9)
+    if not np.any(gate):
+        return -120.0
+    return 20 * np.log10(np.sqrt(np.mean(x[gate] ** 2)) + 1e-12)
+
+
+def master(key, x, looped):
+    target, lp_hz, room = mastering_for(key)
+    if looped:
+        # zweimal hintereinander filtern und die zweite Hälfte nehmen -> Schleife bleibt nahtlos
+        x = lp(np.concatenate([x, x]), lp_hz)[len(x):]
+    else:
+        x = lp(x, lp_hz)
+    if room:
+        x = reverb(x, 0.5, 0.1, 0.3)  # gleicher kleiner Raum für alle Welt-Geräusche -> klingt nach einem Ort
+    x = x * 10 ** ((target + 5 - loudness_db(x)) / 20)  # +5 dB Grundpegel, Abstände zwischen den Kategorien bleiben
+    # weicher Begrenzer statt hartem Clipping
+    return np.tanh(x / 0.8) * 0.8
 
 
 # ---------------------------------------------------------------------------
@@ -897,8 +956,8 @@ def build(only=None):
         ("rename", lambda: load("switch_002")),
     ]
     loops = [
-        ("loop_carousel", lambda: loop_motor(6.0, 48, 280)),
-        ("loop_teacups", lambda: loop_motor(6.0, 55, 360)),
+        ("loop_carousel", lambda: loop_motor(6.0, 65.4, 261.6)),
+        ("loop_teacups", lambda: loop_motor(6.0, 49, 392)),
         ("loop_ferris", loop_creak),
         ("loop_bumper", loop_bumper),
         ("loop_coaster_chain", loop_chain),
@@ -913,17 +972,16 @@ def build(only=None):
         ("loop_fryer", loop_fryer),
     ]
     music = [
+        ("music_calm", music_calm),
         ("music_park", music_park),
         ("music_carousel", music_carousel),
         ("music_teacups", music_teacups),
         ("music_ferris", music_ferris),
     ]
-    ambient = [
-        ("music_calm", music_calm),
-    ]
     os.makedirs(os.path.join(OUT, "preview"), exist_ok=True)
     sheet_entries = []
-    sheets = (("Sfx", sfx, 0.3, False), ("Loops", loops, 0.5, True), ("Music", music, 0.5, True), ("Ambient", ambient, 0.5, True))
+    # Version 2 (harmonisches Klangkonzept): neue Paketnamen, damit bis zum Hochladen die alten Pakete weiterlaufen
+    sheets = (("Sfx2", sfx, 0.3, False), ("Loops2", loops, 0.5, True), ("Music2", music, 0.5, True))
     if only:
         # nur ein Paket neu bauen, die Einträge der anderen bleiben wie sie sind
         sheet_entries = [e for e in read_lua() if e[1] != only]
@@ -933,7 +991,7 @@ def build(only=None):
         pos = 0.25
         parts.append(silence(0.25))
         for key, fn in items:
-            x = np.asarray(fn(), dtype=np.float64)
+            x = master(key, np.asarray(fn(), dtype=np.float64), looped)
             if not looped:
                 x = fade(x.copy(), 0.002, 0.02)
             x = np.clip(x, -0.99, 0.99)
@@ -969,7 +1027,8 @@ def write_lua(entries):
     lines = [
         "--[[",
         "\tAUTOMATISCH ERZEUGT von tools/sounds/build_soundpack.py - nicht von Hand ändern.",
-        "\tWo jeder Sound in den Sound-Paketen (Sfx, Loops, Music, Ambient) liegt: Startzeit und Länge in Sekunden.",
+        "\tWo jeder Sound in den Sound-Paketen (Sfx2, Loops2, Music2) liegt: Startzeit und Länge in Sekunden.",
+        "\tFehlt eine Paket-ID noch, nimmt Audio.lua die alten Pakete aus SoundSheetV1.lua.",
         "\tDie Asset-IDs der Pakete stehen in AssetIds.lua, Lautstärken usw. in SoundConfig.lua.",
         "]]",
         "",

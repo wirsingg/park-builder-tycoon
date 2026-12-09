@@ -16,6 +16,8 @@ SoundConfig.Override = {
 	-- music_park = "rbxassetid://0",
 }
 
+-- Klangkonzept: Die Sound-Pakete sind schon ausgepegelt (jede Kategorie gleich laut, alles in C-Dur).
+-- Hier nur noch die Rangfolge: Musik als leiser Teppich < Dauergeräusche < Effekte < wichtige Momente.
 -- volume: 0..1, min/max: 3D-Reichweite in Studs (nur für Sounds an Objekten), pitch: zufällige Abweichung (+/-)
 SoundConfig.Sounds = {
 	-- Bedienung (2D)
@@ -74,22 +76,22 @@ SoundConfig.Sounds = {
 	loop_coaster_roll = { volume = 0.6, min = 14, max = 130 },
 	loop_drop_lift = { volume = 0.45, min = 12, max = 110 },
 	loop_lava = { volume = 0.3, min = 10, max = 70 },
-	music_carousel = { volume = 0.4, min = 14, max = 90 },
-	music_teacups = { volume = 0.35, min = 14, max = 80 },
-	music_ferris = { volume = 0.3, min = 14, max = 90 },
+	music_carousel = { volume = 0.45, min = 14, max = 80 },
+	music_teacups = { volume = 0.42, min = 14, max = 75 },
+	music_ferris = { volume = 0.4, min = 14, max = 80 },
 
 	-- Natur & Atmosphäre
 	loop_water = { volume = 0.3, min = 6, max = 45 },
 	loop_fountain = { volume = 0.4, min = 8, max = 60 },
 	loop_birds = { volume = 0.28, min = 8, max = 55 },
 	loop_crowd = { volume = 0.0 }, -- Lautstärke regelt der Client je nach Gästezahl
-	music_park = { volume = 0.22 },
-	music_calm = { volume = 0.32 },
+	music_park = { volume = 0.3 },
+	music_calm = { volume = 0.35 },
 }
 
 -- Ab wie vielen Gästen die Menschenmenge voll zu hören ist
 SoundConfig.CROWD_FULL_GUESTS = 14
-SoundConfig.CROWD_MAX_VOLUME = 0.32
+SoundConfig.CROWD_MAX_VOLUME = 0.25
 
 -- Nicht jeder Baum/jedes Wasserfeld bekommt ein Dauergeräusch (spart Leistung)
 SoundConfig.BIRD_CHANCE = 0.35 -- Anteil der Bäume mit Vogelgezwitscher (Riesen-Eiche immer)
