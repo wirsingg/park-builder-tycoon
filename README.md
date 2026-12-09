@@ -106,7 +106,7 @@ Solange nichts hochgeladen ist, läuft das Spiel wie bisher mit den Platzhaltern
 
 1. **API-Schlüssel anlegen** (einmalig, ca. 2 Minuten): <https://create.roblox.com/dashboard/credentials> öffnen → *Create API Key* → Name „ParkUpload“ → unter *Access Permissions* bei *Select API System* **Assets** wählen → *Add API System* → **Read** und **Write** anhaken → bei *Accepted IP Addresses* `0.0.0.0/0` eintragen → *Save & Generate Key* → *Copy Key to Clipboard*. (Der Schlüssel wird nur einmal angezeigt.)
 2. Im entpackten Projektordner **`SPIEL-AKTUALISIEREN.bat` doppelklicken.** Fehlt Python, wird es automatisch installiert; dann die Datei einfach noch einmal doppelklicken.
-3. Wenn das Fenster fragt: **Rechtsklick** (fügt den Schlüssel ein) → **Enter**. Fragt es nach deiner Benutzer-ID: das ist die Zahl in deiner Profiladresse `roblox.com/users/<ZAHL>/profile`.
+3. Wenn das Fenster fragt: **Strg+V** oder **Rechtsklick** (fügt den Schlüssel ein; er wird absichtlich nicht angezeigt) → **Enter**. Fragt es nach deiner Benutzer-ID: das ist die Zahl in deiner Profiladresse `roblox.com/users/<ZAHL>/profile`.
 4. Warten, bis alles hochgeladen ist (ein paar Minuten, 47 Dateien). Das Skript trägt alle IDs selbst ein und baut am Ende die neue **`ParkBuilderTycoon.rbxlx`** im selben Ordner.
 5. Diese Datei in Roblox Studio öffnen und auf **Play** drücken. In der Ausgabe steht „[MeshLibrary] 44 detaillierte Modelle bereit“.
 

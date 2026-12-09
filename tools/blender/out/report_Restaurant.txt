@@ -1,0 +1,1 @@
+Restaurant     tris= 26460 meshparts= 46 fbx=  2.4 MB groups=Static

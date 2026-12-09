@@ -1,0 +1,1 @@
+BowlingAlley   tris= 11252 meshparts= 40 fbx=  1.7 MB groups=EachBowlingBall,EachBowlingPin,Static

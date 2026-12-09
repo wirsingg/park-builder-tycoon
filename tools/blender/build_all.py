@@ -33,6 +33,8 @@ def load_registry():
         REGISTRY.update(nature.NATURE)
     except ImportError:
         pass
+    import extras
+    REGISTRY.update(extras.EXTRAS)
 
 
 def build_one(item_id, render=True, samples=40):
@@ -55,6 +57,22 @@ def build_one(item_id, render=True, samples=40):
             preview_fn(objs)
         lib.render_preview(objs, os.path.join(HERE, "out", "previews", item_id + ".png"), samples=samples,
                            yaw=opts.get("yaw", 35), pitch=opts.get("pitch", 24), dist_scale=opts.get("dist", 1.0))
+        if opts.get("cutaway") is not None:
+            # Schnitt-Ansicht für die Vorschau: alles über der Höhe abschneiden (FBX ist schon exportiert)
+            import bmesh
+            cut = opts["cutaway"]
+            for ob in objs:
+                if ob.get("marker") or ob.type != "MESH":
+                    continue
+                bm = bmesh.new()
+                bm.from_mesh(ob.data)
+                mw = ob.matrix_world
+                kill = [v for v in bm.verts if (mw @ v.co).z > cut]
+                bmesh.ops.delete(bm, geom=kill, context="VERTS")
+                bm.to_mesh(ob.data)
+                bm.free()
+            lib.render_preview(objs, os.path.join(HERE, "out", "previews", item_id + "_Innen.png"), samples=samples,
+                               yaw=opts.get("cut_yaw", opts.get("yaw", 35)), pitch=50, dist_scale=opts.get("dist", 1.0) * 0.85)
     return line
 
 
