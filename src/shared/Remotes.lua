@@ -24,6 +24,9 @@ Remotes.Functions = {
 	"LeaveRide", -- () -> ok  (jederzeit aussteigen)
 	"SlideGo", -- () -> ok  (Rutsch-Gruppe sofort starten)
 	"SaveSettings", -- ({music, rides, effects}) -> ok
+	"BowlingThrow", -- (aim 0..1) -> ok
+	"BowlingGo", -- () -> ok  (Gruppe sofort starten)
+	"BowlingLeave", -- () -> ok
 	"Visit", -- (userId) -> ok, message
 	"VisitRandom", -- () -> ok, message
 	"ToggleFavorite", -- (userId) -> isFavorite
@@ -40,6 +43,7 @@ Remotes.Events = {
 	"OfflineReport", -- Server -> Client: Bericht
 	"RideState", -- Server -> Client: (riding:boolean)
 	"Inventory", -- Server -> Client: gekaufte Sachen in den Händen
+	"Bowling", -- Server -> Client: Spielstand auf der Bowlingbahn
 }
 
 local FOLDER_NAME = "Remotes"

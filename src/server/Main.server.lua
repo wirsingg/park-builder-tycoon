@@ -33,11 +33,12 @@ local Services = {
 	GuestService = require(ServicesFolder.GuestService),
 	VisitService = require(ServicesFolder.VisitService),
 	LitterService = require(ServicesFolder.LitterService),
+	BowlingService = require(ServicesFolder.BowlingService),
 }
 
 local ORDER = {
 	"DataService", "PlotService", "EconomyService", "MonetizationService",
-	"BuildService", "RideService", "StallService", "GuestService", "VisitService", "LitterService",
+	"BuildService", "RideService", "StallService", "GuestService", "VisitService", "LitterService", "BowlingService",
 }
 
 for _, name in ipairs(ORDER) do

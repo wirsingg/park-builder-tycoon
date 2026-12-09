@@ -1238,6 +1238,113 @@ local function eatSlot(slot)
 	end
 end
 
+---------------------------------------------------------------------------
+-- Bowling: Spielstand, Ziel-Leiste und "Werfen!" (gut am Handy bedienbar)
+---------------------------------------------------------------------------
+local bowling = {}
+
+local function buildBowling()
+	local frame = panel({
+		Name = "Bowling", Size = UDim2.new(0, 460, 0, 250), Position = UDim2.new(0.5, 0, 1, -140),
+		AnchorPoint = Vector2.new(0.5, 1), Visible = false, Parent = gui, StrokeColor = COLORS.pink,
+	})
+	bowling.frame = frame
+	bowling.title = label({ Size = UDim2.new(1, -150, 0, 34), Position = UDim2.new(0, 14, 0, 8), TextXAlignment = Enum.TextXAlignment.Left, MaxTextSize = 24, Parent = frame })
+	button({ Parent = frame, Size = UDim2.new(0, 120, 0, 40), Position = UDim2.new(1, -10, 0, 8), AnchorPoint = Vector2.new(1, 0), Color = COLORS.red, MaxTextSize = 18 }, function()
+		task.spawn(function()
+			Remotes.Get("BowlingLeave"):InvokeServer()
+		end)
+	end).Name = "Leave"
+	bindText(frame:FindFirstChild("Leave"), function()
+		return "✖ " .. State.T("bowl_leave")
+	end)
+	bowling.scores = label({ Size = UDim2.new(1, -28, 0, 60), Position = UDim2.new(0, 14, 0, 46), TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, MaxTextSize = 18, Parent = frame })
+	bowling.info = label({ Size = UDim2.new(1, -28, 0, 24), Position = UDim2.new(0, 14, 0, 108), TextColor3 = COLORS.muted, MaxTextSize = 17, Parent = frame })
+	-- Ziel-Leiste: Pfeil pendelt hin und her, Mitte = grün
+	local bar = create("Frame", { Size = UDim2.new(1, -28, 0, 26), Position = UDim2.new(0, 14, 0, 138), BackgroundColor3 = COLORS.red, Parent = frame }, { corner(13) })
+	create("Frame", { Size = UDim2.new(0.44, 0, 1, 0), Position = UDim2.new(0.28, 0, 0, 0), BackgroundColor3 = COLORS.yellow, Parent = bar }, { corner(13) })
+	create("Frame", { Size = UDim2.new(0.14, 0, 1, 0), Position = UDim2.new(0.43, 0, 0, 0), BackgroundColor3 = COLORS.green, Parent = bar }, { corner(13) })
+	bowling.marker = label({ Text = "▼", Size = UDim2.new(0, 30, 0, 30), Position = UDim2.new(0.5, 0, 0, -22), AnchorPoint = Vector2.new(0.5, 0), MaxTextSize = 26, Parent = bar })
+	bowling.bar = bar
+	bowling.throw = button({ Parent = frame, Size = UDim2.new(0, 220, 0, 64), Position = UDim2.new(0.5, 0, 1, -10), AnchorPoint = Vector2.new(0.5, 1), Color = COLORS.green, MaxTextSize = 30 }, function()
+		if not bowling.yourTurn then
+			return
+		end
+		bowling.yourTurn = false
+		bowling.throw.Visible = false
+		local aim = bowling.aim or 0.5
+		task.spawn(function()
+			Remotes.Get("BowlingThrow"):InvokeServer(aim)
+		end)
+	end)
+	bindText(bowling.throw, function()
+		return "🎳 " .. State.T("bowl_throw")
+	end)
+	bowling.go = button({ Parent = frame, Size = UDim2.new(0, 220, 0, 64), Position = UDim2.new(0.5, 0, 1, -10), AnchorPoint = Vector2.new(0.5, 1), Color = COLORS.pink, MaxTextSize = 30 }, function()
+		task.spawn(function()
+			Remotes.Get("BowlingGo"):InvokeServer()
+		end)
+	end)
+	bindText(bowling.go, function()
+		return "🚀 " .. State.T("slide_go")
+	end)
+	-- Pfeil bewegen, solange man dran ist
+	local t = 0
+	game:GetService("RunService").RenderStepped:Connect(function(dt)
+		if bowling.frame.Visible and bowling.yourTurn then
+			t = t + dt
+			local v = (math.sin(t * 2.6) + 1) / 2
+			bowling.aim = v
+			bowling.marker.Position = UDim2.new(v, 0, 0, -22)
+		end
+	end)
+	Remotes.Get("Bowling").OnClientEvent:Connect(function(data)
+		UI.ShowBowling(data)
+	end)
+end
+
+function UI.ShowBowling(data)
+	if not bowling.frame then
+		return
+	end
+	if type(data) ~= "table" or not data.active then
+		bowling.frame.Visible = false
+		bowling.yourTurn = false
+		hotbar.bowling = false
+		return
+	end
+	bowling.frame.Visible = true
+	hotbar.bowling = true
+	if data.state == "joining" then
+		bowling.title.Text = "🎳 🎉"
+		bowling.info.Text = State.T("bowl_wait", #data.players, data.secondsLeft or 0)
+	elseif data.state == "done" then
+		bowling.title.Text = "🏆 " .. State.T("bowl_game_over")
+		bowling.info.Text = State.T("bowl_winner", data.winner or "", "")
+	else
+		bowling.title.Text = "🎳 " .. State.T("bowl_frame", data.frame, data.frames, data.throwNo)
+		if data.yourTurn then
+			bowling.info.Text = State.T("bowl_your_turn") .. "  ⏱ " .. (data.secondsLeft or 0)
+		else
+			bowling.info.Text = State.T("bowl_turn_of", data.turnName or "")
+		end
+	end
+	local lines = {}
+	for _, p in ipairs(data.players or {}) do
+		local mark = (p.name == data.turnName and data.state == "playing") and "▶ " or "   "
+		table.insert(lines, mark .. p.name .. ":  " .. p.score)
+	end
+	bowling.scores.Text = table.concat(lines, "     ")
+	local myTurn = data.yourTurn == true
+	if myTurn and not bowling.yourTurn then
+		bowling.throw.Visible = true
+	end
+	bowling.yourTurn = myTurn
+	bowling.throw.Visible = myTurn
+	bowling.bar.Visible = myTurn
+	bowling.go.Visible = data.state == "joining"
+end
+
 local function buildHotbar()
 	hotbar.frame = create("Frame", {
 		Name = "Hotbar",
@@ -1312,7 +1419,7 @@ local function buildHotbar()
 	-- Während Baumenü/Bau-Modus ausblenden
 	task.spawn(function()
 		while true do
-			hotbar.frame.Visible = not buildPanel.Visible and not buildHud.frame.Visible
+			hotbar.frame.Visible = not buildPanel.Visible and not buildHud.frame.Visible and not hotbar.bowling
 			task.wait(0.2)
 		end
 	end)
@@ -1752,6 +1859,7 @@ function UI.Init(controllers)
 	buildBanner()
 	buildRideHud()
 	buildHotbar()
+	buildBowling()
 
 	toastHolder = create("Frame", {
 		Name = "Toasts",

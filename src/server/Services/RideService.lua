@@ -962,6 +962,9 @@ end
 
 function RideService.Register(plot, entry)
 	local def = Catalog.Get(entry.data.id)
+	if def.rideType == "Bowling" then
+		return Services.BowlingService.Register(plot, entry)
+	end
 	local model = entry.model
 	local ride = {
 		plot = plot,
@@ -1052,6 +1055,10 @@ function RideService.Register(plot, entry)
 end
 
 function RideService.RefreshPrompt(ride)
+	if ride.bowling then
+		Services.BowlingService.RefreshPrice(ride)
+		return
+	end
 	if ride.prompt then
 		ride.prompt:SetAttribute("Ticket", Catalog.PriceOf(ride.entry.data))
 	end
@@ -1074,6 +1081,10 @@ function RideService.PlayerLeave(player)
 end
 
 function RideService.Unregister(ride)
+	if ride.bowling then
+		Services.BowlingService.Unregister(ride)
+		return
+	end
 	ride.alive = false
 	running[ride] = nil
 	local list = {}

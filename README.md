@@ -17,6 +17,10 @@ Dieses Repo enthält den kompletten Luau-Code im **Rojo**-Format, dazu 44 detail
 | Sauberkeit | Gäste werfen Müll in Mülleimer in der Nähe (3 Felder), sonst auf den Weg. Müll stört Gäste (🤢, mehr 😞) und senkt Bewertung und die 💚-Wohlfühl-Anzeige oben (auch fehlende Toiletten/Mülleimer ziehen ab). Müll antippen = aufheben (+2 🪙). Hausmeister-Häuschen räumt automatisch auf |
 | Autoscooter | Jederzeit einsteigen, jedes Ticket = 60 Sek. Fahrzeit |
 | Riesenrutsche | 5 Bahnen nebeneinander. „Allein rutschen“ startet nach 1,5 Sek.; „Gruppe rutschen 🎉“ sammelt bis zu 5 Leute (Anzeige 🎉 x/5 mit Countdown, max. 10 Sek., „🚀 Los!“ startet sofort). NPCs rutschen auch, gern in Gruppen. Platzhalter-Modell (noch kein Blender-Mesh) |
+| Wasserrutsche | 2 geschlängelte Bahnen mit Schwimmreifen, Platsch ins Becken; allein oder als Gruppe wie die Riesenrutsche |
+| Wildwasserbahn | 3 Baumstamm-Boote fahren durch den Kanal, Lifthügel mit Felsen, große Abfahrt mit Platsch-Fontäne |
+| Café & Restaurant | Café-Stand (Kaffee). Restaurant ist begehbar: Essen an der Theke kaufen und an einen der 8 Plätze setzen; NPC-Gäste setzen sich auch an die Tische |
+| Bowlingbahn | 2 Bahnen. „Allein bowlen“ oder „Mit Freunden bowlen 🎉“ (bis 4 Spieler, abwechselnd, „🚀 Los!“). Ziel-Leiste mit pendelndem Pfeil + großer „Werfen!“-Knopf (Handy-tauglich). 5 Runden × 2 Würfe, Strike +10, Spare +5, Anzeigetafel über der Bahn |
 | Fahrgeschäfte allgemein | Fahrt startet spätestens 2 Sek. nach dem Einsteigen. Aussteigen jederzeit mit E oder dem großen 🚪-Knopf (Handy), man landet immer sicher vor dem Eingang |
 | Ton-Menü | 🔊 oben: Hintergrundmusik, Fahrgeschäfte und Effekte getrennt regeln (−/+ oder auf den Balken tippen/ziehen), wird gespeichert |
 | Musik | Ruhige, entspannte Hintergrundmusik (Paket „Ambient“, einmal hochladen: `python tools/upload_assets.py --only sounds`) |
