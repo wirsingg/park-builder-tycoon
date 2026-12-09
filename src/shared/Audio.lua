@@ -6,6 +6,10 @@
 	Audio.Loop(key, where)     -> Dauergeräusch an einem Teil/Modell; gibt das Sound-Objekt zurück
 	                              (:Play() / :Stop() oder Audio.SetPlaying(sound, an))
 
+	Klangkonzept (Version 2): alle Melodien und Glocken in C-Dur, Tempo 66/132, gleiche Lautheit je
+	Kategorie, ein gemeinsamer kleiner Raumhall. Dazu: gleiche Sounds werden begrenzt (kein Klang-Brei),
+	Level-Up/Kauf machen die Musik kurz leiser, vor einem Fahrgeschäft mit Melodie wird die Parkmusik leiser.
+
 	Die Sounds liegen in drei langen Audio-Dateien ("Sound-Paketen"); jeder Sound ist ein Abschnitt
 	darin (PlaybackRegion). Ohne eingetragene Asset-IDs passiert einfach nichts.
 ]]
@@ -17,6 +21,7 @@ local SoundService = game:GetService("SoundService")
 local AssetIds = require(script.Parent.AssetIds)
 local SoundConfig = require(script.Parent.SoundConfig)
 local SoundSheet = require(script.Parent.SoundSheet)
+local SoundSheetV1 = require(script.Parent.SoundSheetV1)
 
 local Audio = {}
 
@@ -58,15 +63,80 @@ local function soundId(key)
 	if type(override) == "string" and override ~= "" and override ~= "rbxassetid://0" then
 		return override, nil
 	end
-	local entry = SoundSheet[key]
-	if not entry then
-		return nil, nil
+	-- neue Pakete (Version 2), sonst die alten, solange die neuen noch nicht hochgeladen sind
+	for _, sheet in ipairs({ SoundSheet, SoundSheetV1 }) do
+		local entry = sheet[key]
+		local assetId = entry and AssetIds.SoundSheets[entry.sheet]
+		if type(assetId) == "number" and assetId > 0 then
+			return "rbxassetid://" .. assetId, entry
+		end
 	end
-	local assetId = AssetIds.SoundSheets[entry.sheet]
-	if type(assetId) ~= "number" or assetId <= 0 then
-		return nil, nil
+	return nil, nil
+end
+
+-- Derselbe kurze Sound höchstens einmal pro 0.07 s und höchstens 4-mal gleichzeitig -> kein Klang-Brei
+local MIN_GAP = 0.07
+local MAX_VOICES = 4
+local lastStart = {}
+local voices = {}
+
+local function allowVoice(key, length)
+	local now = os.clock()
+	if lastStart[key] and now - lastStart[key] < MIN_GAP then
+		return false
 	end
-	return "rbxassetid://" .. assetId, entry
+	if (voices[key] or 0) >= MAX_VOICES then
+		return false
+	end
+	lastStart[key] = now
+	voices[key] = (voices[key] or 0) + 1
+	task.delay(length, function()
+		voices[key] = math.max(0, (voices[key] or 1) - 1)
+	end)
+	return true
+end
+
+-- Ducking: Hintergrundmusik kurz leiser, wenn etwas Wichtiges passiert (Level-Up, Kauf ...)
+local DUCK_KEYS = { level_up = 0.35, purchase = 0.45, unlock = 0.45, build_done = 0.7, coins_many = 0.7, special_coin = 0.7 }
+local duckables = setmetatable({}, { __mode = "k" })
+local duckUntil = 0
+
+function Audio.RegisterDuckable(sound)
+	if sound then
+		duckables[sound] = sound.Volume
+	end
+end
+
+function Audio.SetDuckBase(sound, volume)
+	if sound and duckables[sound] then
+		duckables[sound] = volume
+		if os.clock() >= duckUntil then
+			game:GetService("TweenService"):Create(sound, TweenInfo.new(1.5), { Volume = volume }):Play()
+		end
+	end
+end
+
+local duckToken = 0
+function Audio.Duck(factor, seconds)
+	local TweenService = game:GetService("TweenService")
+	duckToken += 1
+	local token = duckToken
+	duckUntil = os.clock() + seconds
+	for s, base in pairs(duckables) do
+		if s.Parent then
+			TweenService:Create(s, TweenInfo.new(0.25), { Volume = base * factor }):Play()
+		end
+	end
+	task.delay(seconds, function()
+		if token ~= duckToken then
+			return -- ein späteres Ducking läuft noch
+		end
+		for s, base in pairs(duckables) do
+			if s.Parent then
+				TweenService:Create(s, TweenInfo.new(1.2), { Volume = base }):Play()
+			end
+		end
+	end)
 end
 
 function Audio.Available(key)
@@ -108,6 +178,13 @@ function Audio.Make(key, looped)
 	end
 	s.SoundGroup = Audio.GroupFor(key)
 	s:SetAttribute("SoundKey", key)
+	if entry then
+		s:SetAttribute("RegionStart", entry.start)
+	end
+	if string.sub(key, 1, 6) == "music_" and key ~= "music_park" and key ~= "music_calm" then
+		-- Fahrgeschäft-Melodie: der Client macht die Parkmusik leiser, wenn man davorsteht
+		game:GetService("CollectionService"):AddTag(s, "RideMusic")
+	end
 	return s, entry
 end
 
@@ -128,6 +205,10 @@ end
 function Audio.PlayAt(key, where, volumeScale)
 	local s, entry = Audio.Make(key, false)
 	if not s then
+		return nil
+	end
+	if not allowVoice(key, (entry and entry.length) or 1) then
+		s:Destroy()
 		return nil
 	end
 	if volumeScale then
@@ -171,6 +252,13 @@ function Audio.Play2D(key, volumeScale)
 	if not s then
 		return nil
 	end
+	if not allowVoice(key, (entry and entry.length) or 1) then
+		s:Destroy()
+		return nil
+	end
+	if DUCK_KEYS[key] then
+		Audio.Duck(DUCK_KEYS[key], math.min((entry and entry.length) or 2, 3))
+	end
 	s.RollOffMode = Enum.RollOffMode.Inverse
 	if volumeScale then
 		s.Volume = s.Volume * volumeScale
@@ -197,10 +285,9 @@ function Audio.SetPlaying(sound, playing)
 		return
 	end
 	if playing and not sound.IsPlaying then
-		local key = sound:GetAttribute("SoundKey")
-		local entry = key and SoundSheet[key]
-		if entry then
-			sound.TimePosition = entry.start
+		local start = sound:GetAttribute("RegionStart")
+		if start then
+			sound.TimePosition = start
 		end
 		sound:Play()
 	elseif not playing and sound.IsPlaying then

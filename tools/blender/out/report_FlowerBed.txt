@@ -1,0 +1,3 @@
+FlowerBed      tris=  7308 meshparts= 17 fbx=  0.8 MB groups=EdgeXn,EdgeXp,EdgeZn,EdgeZp,Static
+BridgeWood     tris=  2792 meshparts= 11 fbx=  0.4 MB groups=RailXn,RailXp,Static
+BridgeStone    tris=  5942 meshparts=  8 fbx=  0.7 MB groups=RailXn,RailXp,Static

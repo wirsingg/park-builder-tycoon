@@ -225,15 +225,15 @@ def build_Cafe(mb):
 # ---------------------------------------------------------------------------
 # Wasserrutsche (4 x 10) – SlideTrack "WaterSlide": 2 Schlangen-Bahnen ins Becken
 # ---------------------------------------------------------------------------
-WS = dict(lanes=2, width=5.0, top=18.0, zt=-15.0, zb=11.0, poolZ=15.5)
+WS = dict(lanes=2, width=6.0, top=18.0, zt=-15.0, zb=11.0, poolZ=15.5)
 
 
 def ws_point(lane, u):
     u = clamp(u, 0, 1)
     z = WS["zt"] + (WS["zb"] - WS["zt"]) * u
     x = (lane - (WS["lanes"] + 1) / 2) * WS["width"]
-    side = 1 if lane == 1 else -1
-    x = x + math.sin(u * math.pi * 3) * 2.2 * side * clamp((1 - u) * 1.5, 0, 1)
+    env = clamp(u / 0.12, 0, 1) * clamp((1 - u) / 0.15, 0, 1)
+    x = x + math.sin((u - 0.12) / 0.73 * math.pi * 2.5) * 2.4 * env
     y = 1.6 + (WS["top"] - 1.6) * (1 - u) ** 1.3
     return V(x, max(1.6, y), z)
 
@@ -310,21 +310,21 @@ def build_WaterSlide(mb):
             mb.box((0.12, 0.3, 0.6), cf @ RY(a) @ T(0, 0.3, 1.0), m("rubber", "black"), g, bevel=0.04)
     # Becken vorne: Fliesenrand + Wasser
     pz = WS["poolZ"]
-    mb.box((15, 0.4, 9), T(0, 0.2, pz), m("tiles", "e8f4f8"), S, bevel=0.04)
-    mb.box((14, 0.08, 8), T(0, 1.15, pz), m("water", "4aa8e8"), S, bevel=0.0)
+    mb.box((12.6, 0.4, 9), T(0, 0.2, pz), m("tiles", "e8f4f8"), S, bevel=0.04)
+    mb.box((11.6, 0.08, 8), T(0, 1.15, pz), m("water", "4aa8e8"), S, bevel=0.0)
     for side in (-1, 1):
-        mb.box((0.6, 1.6, 9), T(side * 7.3, 0.8, pz), m("tiles", "ffffff"), S, bevel=0.06)
-    mb.box((15, 1.6, 0.6), T(0, 0.8, pz + 4.3), m("tiles", "ffffff"), S, bevel=0.06)
-    mb.box((15.2, 0.15, 0.8), T(0, 1.65, pz + 4.3), m("stone", "stone"), S, bevel=0.03)
+        mb.box((0.6, 1.6, 9), T(side * 6.1, 0.8, pz), m("tiles", "ffffff"), S, bevel=0.06)
+    mb.box((12.6, 1.6, 0.6), T(0, 0.8, pz + 4.3), m("tiles", "ffffff"), S, bevel=0.06)
+    mb.box((12.8, 0.15, 0.8), T(0, 1.65, pz + 4.3), m("stone", "stone"), S, bevel=0.03)
     for side in (-1, 1):
-        mb.box((0.8, 0.15, 9.2), T(side * 7.3, 1.65, pz), m("stone", "stone"), S, bevel=0.03)
+        mb.box((0.8, 0.15, 9.2), T(side * 6.1, 1.65, pz), m("stone", "stone"), S, bevel=0.03)
     # Badeleiter + Schwimmnudel-Deko
     for dx in (-0.4, 0.4):
-        mb.tube([V(-5 + dx, 0.6, pz + 3.9), V(-5 + dx, 2.1, pz + 3.9), V(-5 + dx, 2.3, pz + 4.4), V(-5 + dx, 1.8, pz + 4.6)], 0.07, m("metal", "chrome"), S, seg=6)
+        mb.tube([V(-4 + dx, 0.6, pz + 3.9), V(-4 + dx, 2.1, pz + 3.9), V(-4 + dx, 2.3, pz + 4.4), V(-4 + dx, 1.8, pz + 4.6)], 0.07, m("metal", "chrome"), S, seg=6)
     for i, c in enumerate(("pink", "lime", "orange")):
-        mb.cyl(0.25, 3.0, T(3 + i * 0.6, 1.25, pz + 1.5 + i * 0.7) @ RZ(math.pi / 2) @ RX(0.3 * i), m("rubber", c), S, seg=8)
+        mb.cyl(0.25, 3.0, T(2 + i * 0.6, 1.25, pz + 1.5 + i * 0.7) @ RZ(math.pi / 2) @ RX(0.3 * i), m("rubber", c), S, seg=8)
     # Palmen-Deko neben dem Becken
-    for x in (-7.4, 7.4):
+    for x in (-7.2, 7.2):
         bush(mb, V(x, 0, pz - 6), 1.5, 410 + int(x))
     entrance_post(mb, 6.8, 19.2, "teal", roof_color="blue")
 

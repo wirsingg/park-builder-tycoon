@@ -144,20 +144,29 @@ def build_Hedge(mb):
 
 def build_FlowerBed(mb):
     S = "Static"
-    # Beet mit Holzeinfassung (Endgröße 3.74 nach Skalierung 1.1)
-    for (sx, sz, x, z) in ((3.8, 0.3, 0, -1.75), (3.8, 0.3, 0, 1.75), (0.3, 3.8, -1.75, 0), (0.3, 3.8, 1.75, 0)):
-        mb.box((sx, 0.6, sz), T(x, 0.3, z), m("wood", "8a5a36"), S, bevel=0.05)
-    mb.box((3.3, 0.45, 3.3), T(0, 0.25, 0), m("soil", "4d3424"), S, bevel=0.1)
+    # Erde füllt das ganze 4x4-Feld: nebeneinander gebaute Beete verschmelzen nahtlos.
+    # Steinkante je Seite als eigene Gruppe (EdgeXn/EdgeXp/EdgeZn/EdgeZp), der Server blendet gemeinsame Kanten aus.
+    mb.box((3.96, 0.48, 3.96), T(0, 0.24, 0), m("soil", "4d3424"), S, bevel=0.02)
+    stone = m("stone", "cfc4b2")
+    for name, size, pos in (("EdgeXn", (0.35, 0.7, 4.0), (-1.825, 0.35, 0)), ("EdgeXp", (0.35, 0.7, 4.0), (1.825, 0.35, 0)),
+                            ("EdgeZn", (4.0, 0.7, 0.35), (0, 0.35, -1.825)), ("EdgeZp", (4.0, 0.7, 0.35), (0, 0.35, 1.825))):
+        mb.box(size, T(*pos), stone, name, bevel=0.08)
+        # Kantensteine als Kappe
+        long_x = size[0] > 1
+        for k in range(5):
+            o = -1.6 + k * 0.8
+            q = (pos[0] + (o if long_x else 0), 0.72, pos[2] + (0 if long_x else o))
+            mb.box((0.74 if long_x else 0.42, 0.1, 0.42 if long_x else 0.74), T(*q), m("stone", "e0d7c6"), name, bevel=0.04)
     rnd = random.Random(9)
     cols = ["red", "yellow", "pink", "purple", "white", "orange"]
-    for i in range(5):
-        for j in range(5):
-            x = -1.3 + i * 0.65 + rnd.uniform(-0.1, 0.1)
-            z = -1.3 + j * 0.65 + rnd.uniform(-0.1, 0.1)
+    for i in range(6):
+        for j in range(6):
+            x = -1.5 + i * 0.6 + rnd.uniform(-0.08, 0.08)
+            z = -1.5 + j * 0.6 + rnd.uniform(-0.08, 0.08)
             if (i + j) % 2 == 0:
-                flower(mb, (x, 0.45, z), cols[(i * 2 + j) % 6], S, s=1.2)
+                flower(mb, (x, 0.5, z), cols[(i * 2 + j) % 6], S, s=1.15)
             else:
-                mb.blob(0.6, T(x, 0.65, z), m("leaves", "4f9a3c"), S, subdiv=1, noise=0.2, seed=i * 5 + j, squash=0.6)
+                mb.blob(0.55, T(x, 0.68, z), m("leaves", "4f9a3c"), S, subdiv=1, noise=0.2, seed=i * 6 + j, squash=0.6)
 
 
 def build_Bench(mb):
@@ -177,13 +186,23 @@ def build_Bench(mb):
 
 def build_Bin(mb):
     S = "Static"
-    # Endgröße (Skalierung 1.2): d 1.7, h 2.2
-    mb.cyl(1.75, 1.9, T(0, 1.05, 0), m("metal", "2e6b3a"), S, seg=20, d2=1.65)
-    for y in (0.35, 1.0, 1.65):
-        mb.torus(0.86, 0.05, T(0, y, 0), m("metal", "1f4a28"), S, seg=20, segr=4)
-    mb.lathe([(0.95, 2.0), (0.9, 2.2), (0.6, 2.45), (0.01, 2.5)], T(0, 0, 0), m("metal", "1f4a28"), S, seg=20)
-    mb.box((0.7, 0.25, 0.08), T(0, 2.15, 0.82), m("paint", "222222"), S, bevel=0.02)
+    # Endgröße (Skalierung 1.2). Deckel = Gruppe "Lid", Scharnier hinten bei (0, 2.4, -0.9)
+    mb.cyl(1.75, 2.2, T(0, 1.25, 0), m("metal", "2e6b3a"), S, seg=24, d2=1.65)
+    for y in (0.4, 1.2, 2.0):
+        mb.torus(0.86, 0.05, T(0, y, 0), m("metal", "1f4a28"), S, seg=24, segr=4)
+    mb.torus(0.86, 0.08, T(0, 2.35, 0), m("metal", "1f4a28"), S, seg=24, segr=6)
+    mb.cyl(1.55, 0.05, T(0, 2.2, 0), m("rubber", "151515"), S, seg=20)          # dunkles Inneres
+    mb.blob(0.7, T(0.25, 2.25, 0.15), m("paint", "e8e4d8"), S, subdiv=1, noise=0.3, seed=3)  # Papierknäuel
+    mb.box((0.7, 0.25, 0.08), T(0, 1.7, 0.85), m("paint", "f3f1ea"), S, bevel=0.02)   # Schild
     mb.cyl(1.0, 0.15, T(0, 0.08, 0), m("concrete", "9a948b"), S, seg=16)
+    # Scharnier-Halter
+    for x in (-0.35, 0.35):
+        mb.box((0.18, 0.3, 0.18), T(x, 2.3, -0.92), m("metal", "steel"), S, bevel=0.03)
+    L = "Lid"
+    mb.lathe([(0.01, 2.36), (0.95, 2.36), (0.95, 2.45), (0.85, 2.6), (0.5, 2.75), (0.01, 2.8)], T(0, 0, 0), m("metal", "3a8a4a"), L, seg=24)
+    mb.cyl(0.2, 0.7, T(0, 2.42, -0.9) @ RZ(math.pi / 2), m("metal", "steel"), L, seg=8)
+    mb.tube([V(-0.3, 2.62, 0.55), V(-0.25, 2.85, 0.6), V(0.25, 2.85, 0.6), V(0.3, 2.62, 0.55)], 0.06, m("metal", "chrome"), L, seg=6)
+    mb.box((0.45, 0.04, 0.45), T(0, 2.79, 0), m("paint", "f3f1ea"), L, bevel=0.0)
 
 
 def build_Lamp(mb):
@@ -294,17 +313,17 @@ def build_PondLarge(mb):
 # ---------------------------------------------------------------------------
 def build_BridgeWood(mb):
     S = "Static"
+    # Steg 4 breit; Geländer je Seite als Gruppe RailXn/RailXp (fallen weg, wenn Brücken nebeneinander liegen)
     for i in range(8):
-        mb.box((3.9, 0.22, 0.46), T(0, 0.6, -1.75 + i * 0.5) @ RY((i % 3 - 1) * 0.015), m("wood", "b07a4a" if i % 2 == 0 else "9c6a3e"), S, bevel=0.04)
-    for x in (-1.2, 1.2):
+        mb.box((4.0, 0.22, 0.46), T(0, 0.6, -1.75 + i * 0.5) @ RY((i % 3 - 1) * 0.012), m("wood", "b07a4a" if i % 2 == 0 else "9c6a3e"), S, bevel=0.04)
+    for x in (-1.3, 0, 1.3):
         mb.box((0.35, 0.4, 4.0), T(x, 0.3, 0), m("wood", "6e4528"), S, bevel=0.04)
-    for x in (-1.85, 1.85):
+    for name, x in (("RailXn", -1.85), ("RailXp", 1.85)):
         for z in (-1.7, 0, 1.7):
-            mb.box((0.3, 1.6, 0.3), T(x, 1.2, z), m("wood", "6e4528"), S, bevel=0.05)
-            mb.box((0.3, 1.0, 0.3), T(x, -0.1, z), m("wood", "5a3820"), S, bevel=0.05)
-        mb.box((0.26, 0.2, 4.1), T(x, 1.95, 0), m("wood", "b07a4a"), S, bevel=0.05)
-        # Seil-Füllung
-        mb.tube([V(x, 1.45, -1.7), V(x, 1.25, -0.85), V(x, 1.45, 0), V(x, 1.25, 0.85), V(x, 1.45, 1.7)], 0.05, m("fabric", "c9a66b"), S, seg=5)
+            mb.box((0.3, 1.6, 0.3), T(x, 1.2, z), m("wood", "6e4528"), name, bevel=0.05)
+            mb.box((0.3, 1.0, 0.3), T(x, -0.1, z), m("wood", "5a3820"), name, bevel=0.05)
+        mb.box((0.26, 0.2, 4.0), T(x, 1.95, 0), m("wood", "b07a4a"), name, bevel=0.05)
+        mb.tube([V(x, 1.45, -1.7), V(x, 1.25, -0.85), V(x, 1.45, 0), V(x, 1.25, 0.85), V(x, 1.45, 1.7)], 0.05, m("fabric", "c9a66b"), name, seg=5)
 
 
 def build_BridgeStone(mb):
@@ -319,11 +338,11 @@ def build_BridgeStone(mb):
     for i in range(len(prof) - 1):
         z0, y0 = prof[i]
         z1, y1 = prof[i + 1]
-        mb.beam((0, y0, z0), (0, y1, z1), 3.8, 0.4, m("cobble", "a8a196"), S, bevel=0.02)
-        for x in (-2.0, 2.0):
-            mb.beam((x, y0 + 0.6, z0), (x, y1 + 0.6, z1), 0.42, 0.85, m("stone", "c9c0ae"), S, bevel=0.03)
+        mb.beam((0, y0, z0), (0, y1, z1), 4.0, 0.4, m("cobble", "a8a196"), S, bevel=0.02)
+        for name, x in (("RailXn", -1.8), ("RailXp", 1.8)):
+            mb.beam((x, y0 + 0.6, z0), (x, y1 + 0.6, z1), 0.4, 0.85, m("stone", "c9c0ae"), name, bevel=0.03)
     # Seitenwände: Bogen aus Quadersteinen
-    for x in (-1.95, 1.95):
+    for x in (-1.77, 1.77):
         for k in range(11):
             a0 = math.pi * k / 11
             a1 = math.pi * (k + 1) / 11
@@ -341,11 +360,11 @@ def build_BridgeStone(mb):
             if hh > 0.05:
                 mb.box((0.4, hh, 0.52), T(x, arch_y + hh / 2, z), m("stone", "b9b09f"), S, bevel=0.0)
     # Zierkugeln auf der Brüstung
-    for x in (-2.0, 2.0):
+    for name, x in (("RailXn", -1.8), ("RailXp", 1.8)):
         for z in (-5.6, 5.6):
-            mb.box((0.6, 1.3, 0.6), T(x, 0.85, z), m("stone", "d8d0c0"), S, bevel=0.06)
-            mb.sphere(0.6, T(x, 1.8, z), m("stone", "d8d0c0"), S, seg=10, rings=6)
-        mb.sphere(0.6, T(x, h + 1.4, 0), m("paint", "f5c63c"), S, seg=10, rings=6)
+            mb.box((0.6, 1.3, 0.6), T(x, 0.85, z), m("stone", "d8d0c0"), name, bevel=0.06)
+            mb.sphere(0.6, T(x, 1.8, z), m("stone", "d8d0c0"), name, seg=10, rings=6)
+        mb.sphere(0.6, T(x, h + 1.4, 0), m("paint", "f5c63c"), name, seg=10, rings=6)
 
 
 # ---------------------------------------------------------------------------

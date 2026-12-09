@@ -1,0 +1,1 @@
+BridgeStone    tris=  5942 meshparts=  8 fbx=  0.7 MB groups=RailXn,RailXp,Static

@@ -1,0 +1,1 @@
+ChainTower     tris= 38760 meshparts=102 fbx=  2.2 MB groups=Carrier,Static,Swing1,Swing10,Swing11,Swing12,Swing2,Swing3,Swing4,Swing5,Swing6,Swing7,Swing8,Swing9

@@ -1130,12 +1130,12 @@ builders.WaterSlide = function()
 	end
 	-- Becken vorne
 	local pz = cfg.poolZ
-	part(model, { Size = Vector3.new(15, 0.4, 9), CFrame = CFrame.new(0, 0.2, pz), Color = C.white })
-	part(model, { Name = "PoolWater", Size = Vector3.new(14, 0.9, 8), CFrame = CFrame.new(0, 0.75, pz), Color = Color3.fromRGB(70, 170, 240), Material = Enum.Material.Glass, Transparency = 0.3, CanCollide = false })
+	part(model, { Size = Vector3.new(12.6, 0.4, 9), CFrame = CFrame.new(0, 0.2, pz), Color = C.white })
+	part(model, { Name = "PoolWater", Size = Vector3.new(11.6, 0.9, 8), CFrame = CFrame.new(0, 0.75, pz), Color = Color3.fromRGB(70, 170, 240), Material = Enum.Material.Glass, Transparency = 0.3, CanCollide = false })
 	for _, side in ipairs({ -1, 1 }) do
-		part(model, { Size = Vector3.new(0.6, 1.6, 9), CFrame = CFrame.new(side * 7.3, 0.8, pz), Color = C.white })
+		part(model, { Size = Vector3.new(0.6, 1.6, 9), CFrame = CFrame.new(side * 6.1, 0.8, pz), Color = C.white })
 	end
-	part(model, { Size = Vector3.new(15, 1.6, 0.6), CFrame = CFrame.new(0, 0.8, pz + 4.3), Color = C.white })
+	part(model, { Size = Vector3.new(12.6, 1.6, 0.6), CFrame = CFrame.new(0, 0.8, pz + 4.3), Color = C.white })
 	local splashPart = part(model, { Name = "SplashPoint", Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(0, 1.4, pz - 2), Transparency = 1, CanCollide = false, CanQuery = false })
 	local emitter = Instance.new("ParticleEmitter")
 	emitter.Name = "Splash"

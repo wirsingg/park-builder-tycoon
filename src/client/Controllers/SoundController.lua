@@ -165,6 +165,33 @@ function SoundController.Init()
 	if music then
 		music.Parent = SoundService
 		music:Play()
+		Audio.RegisterDuckable(music)
+		-- Vor einem Fahrgeschäft mit eigener Melodie: Parkmusik leiser, damit sich nichts überlagert
+		local base = music.Volume
+		local CollectionService = game:GetService("CollectionService")
+		task.spawn(function()
+			local near = false
+			while music.Parent do
+				task.wait(0.5)
+				local cam = workspace.CurrentCamera
+				local isNear = false
+				if cam then
+					for _, s in ipairs(CollectionService:GetTagged("RideMusic")) do
+						local p = s.Parent
+						if s.IsPlaying and p and p:IsA("BasePart") then
+							if (p.Position - cam.Focus.Position).Magnitude < s.RollOffMaxDistance * 0.6 then
+								isNear = true
+								break
+							end
+						end
+					end
+				end
+				if isNear ~= near then
+					near = isNear
+					Audio.SetDuckBase(music, near and base * 0.3 or base)
+				end
+			end
+		end)
 	end
 	crowd = Audio.Make("loop_crowd", true)
 	if crowd then

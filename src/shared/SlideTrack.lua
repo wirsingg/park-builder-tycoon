@@ -9,7 +9,7 @@ local SlideTrack = {}
 
 SlideTrack.Configs = {
 	GiantSlide = { lanes = 5, width = 4, topY = 20, zTop = -17, zBottom = 19, seconds = 6, shape = "waves" },
-	WaterSlide = { lanes = 2, width = 5, topY = 18, zTop = -15, zBottom = 11, seconds = 7, shape = "snake", poolZ = 15.5, poolY = 0.9 },
+	WaterSlide = { lanes = 2, width = 6, topY = 18, zTop = -15, zBottom = 11, seconds = 7, shape = "curvy", poolZ = 15.5, poolY = 0.9 },
 }
 
 -- Werte der Riesenrutsche (ältere Aufrufe ohne Typ)
@@ -37,6 +37,14 @@ function SlideTrack.Point(lane, u, kind)
 	local z = c.zTop + (c.zBottom - c.zTop) * u
 	local x = SlideTrack.LaneX(lane, kind)
 	local y
+	if c.shape == "curvy" then
+		-- Verspielte Kurven: beide Bahnen schwingen GLEICH (parallel), so kreuzen sie sich nie.
+		-- Start und Auslauf gerade (Plattform / Becken), dazwischen 2,5 Bögen.
+		local env = math.clamp(u / 0.12, 0, 1) * math.clamp((1 - u) / 0.15, 0, 1)
+		x = x + math.sin((u - 0.12) / 0.73 * math.pi * 2.5) * 2.4 * env
+		y = 1.6 + (c.topY - 1.6) * (1 - u) ^ 1.3
+		return Vector3.new(x, math.max(1.6, y), z)
+	end
 	if c.shape == "snake" then
 		-- Schlangenlinien, gleichmäßig fallend, flacher Auslauf ins Becken
 		local side = (lane == 1) and 1 or -1

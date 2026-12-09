@@ -1,0 +1,1 @@
+JumpTower      tris= 15320 meshparts= 30 fbx=  1.3 MB groups=Ring,Static

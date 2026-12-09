@@ -84,71 +84,204 @@ def build_MetalFencePost(mb):
 # Autos (Front -Z)
 # ---------------------------------------------------------------------------
 CARS = {
-    "CarHatch": dict(w=6.0, h=4.6, l=12.5, color="d8343a", kind="hatch"),
-    "CarSedan": dict(w=6.2, h=4.4, l=14.0, color="2f7fd8", kind="sedan"),
+    "CarHatch": dict(w=6.0, h=4.9, l=12.5, color="d8343a", kind="hatch"),
+    "CarSedan": dict(w=6.2, h=4.9, l=14.0, color="2f7fd8", kind="sedan"),
     "CarVan": dict(w=6.6, h=6.2, l=14.0, color="f5c63c", kind="van"),
     "CarSUV": dict(w=6.6, h=5.4, l=13.5, color="f3f1ea", kind="suv"),
 }
 
 
+def _clip_z(poly, z0, z1):
+    """Polygon [(z, y), ...] auf den Bereich z0 <= z <= z1 zuschneiden (Sutherland-Hodgman)."""
+    def clip(pts, keep, cut):
+        out = []
+        n = len(pts)
+        for i in range(n):
+            a, b = pts[i], pts[(i + 1) % n]
+            ka, kb = keep(a), keep(b)
+            if ka:
+                out.append(a)
+            if ka != kb:
+                out.append(cut(a, b))
+        return out
+
+    def cut_at(zc):
+        def f(a, b):
+            t = (zc - a[0]) / (b[0] - a[0])
+            return (zc, a[1] + (b[1] - a[1]) * t)
+        return f
+    pts = clip(poly, lambda p: p[0] >= z0, cut_at(z0))
+    pts = clip(pts, lambda p: p[0] <= z1, cut_at(z1))
+    # doppelte Punkte entfernen
+    res = []
+    for p in pts:
+        if not res or abs(res[-1][0] - p[0]) > 1e-4 or abs(res[-1][1] - p[1]) > 1e-4:
+            res.append(p)
+    if len(res) > 1 and abs(res[0][0] - res[-1][0]) < 1e-4 and abs(res[0][1] - res[-1][1]) < 1e-4:
+        res.pop()
+    return res
+
+
+def _arch(zc, r, y0, steps=10):
+    """Radlauf-Bogen von hinten nach vorne (z fallend), Unterkante y0."""
+    pts = []
+    for i in range(steps + 1):
+        a = math.pi * i / steps
+        pts.append((zc + r * math.cos(a), y0 + r * math.sin(a) * 1.05 + 0.25))
+    return [(zc + r, y0)] + pts + [(zc - r, y0)]
+
+
+def alloy_wheel(mb, pos, d, w):
+    x, y, z = pos
+    side = 1 if x > 0 else -1
+    mb.cyl(d, w, T(x, y, z) @ RZ(math.pi / 2), m("rubber", "1d1e21"), seg=20, bevel=0.16)
+    rim = m("metal", "c9ccd2")
+    mb.cyl(d * 0.66, 0.06, T(x + side * (w / 2 + 0.01), y, z) @ RZ(math.pi / 2), m("metal", "34373d"), seg=18, bevel=0)
+    for k in range(5):
+        a = 2 * math.pi * k / 5
+        mb.box((0.08, d * 0.3, 0.16), T(x + side * (w / 2 + 0.05), y, z) @ RX(a) @ T(0, d * 0.16, 0), rim, bevel=0.02)
+    mb.cyl(d * 0.68, 0.1, T(x + side * (w / 2 + 0.04), y, z) @ RZ(math.pi / 2), rim, seg=18, bevel=0.02, caps=False)
+    mb.cyl(d * 0.16, 0.14, T(x + side * (w / 2 + 0.07), y, z) @ RZ(math.pi / 2), rim, seg=10, bevel=0.02)
+
+
+def car_seat(mb, x, z, top_y, fabric, wide=1.8):
+    """Sitz mit Sitzfläche oben bei top_y, Lehne hinten (+Z), Blick nach -Z."""
+    mb.box((wide, 0.38, 1.7), T(x, top_y - 0.19, z), fabric, bevel=0.14)
+    mb.box((wide, 2.3, 0.4), T(x, top_y + 1.0, z + 0.95) @ RX(-0.17), fabric, bevel=0.14)
+    mb.box((wide * 0.55, 0.6, 0.35), T(x, top_y + 2.45, z + 1.2) @ RX(-0.17), fabric, bevel=0.12)
+    mb.box((wide * 0.9, 0.08, 1.5), T(x, top_y + 0.01, z - 0.05), m("fabric", "4a4d55"), bevel=0.03)
+
+
 def build_car(mb, spec):
+    """Modernes Auto mit offenem Innenraum (Sitze, Armaturenbrett, Lenkrad).
+    Ursprung Mitte unten, Front -Z. Unterboden nicht tiefer als y 0.8, Dach innen >= 4.3.
+    Sitze wie WorldModels: Fahrer x -1.3, Beifahrer x +1.3, Sitzfläche y 1.3,
+    vorne z -0.05*l, hinten z +0.25*l."""
     w, h, l, kind = spec["w"], spec["h"], spec["l"], spec["kind"]
     paint = m("paint", spec["color"])
-    glass = m("glass", "9fc8e0")
-    dark = m("paint", "2a2c31")
+    trim = m("paint", "1b1d21")
+    glass = m("glass", "6f93ad")
+    inner = m("rubber", "2b2e34")
+    fabric = m("fabric", spec.get("seat", "3a3d45"))
     hl = l / 2
-    wheel_d = 2.3 if kind in ("van", "suv") else 2.1
+    wheel_d = 2.3 if kind in ("van", "suv") else 2.2
+    wy = wheel_d / 2
     axle = l * 0.32
-    floor_y = 0.9
-    # Seitenprofil der Karosserie (z von vorne -hl nach hinten +hl, y Höhe)
-    if kind == "sedan":
-        body = [(-hl, floor_y), (-hl, 2.2), (-hl + 0.4, 2.6), (-hl + 3.6, 2.75), (hl - 3.0, 2.75), (hl - 0.3, 2.6), (hl, 2.2), (hl, floor_y)]
-        cabin = [(-hl + 3.6, 2.7), (-hl + 5.6, h - 0.15), (hl - 4.6, h - 0.15), (hl - 2.9, 2.7)]
-    elif kind == "hatch":
-        body = [(-hl, floor_y), (-hl, 2.3), (-hl + 0.4, 2.7), (-hl + 3.0, 2.85), (hl - 0.4, 2.85), (hl, 2.5), (hl, floor_y)]
-        cabin = [(-hl + 3.0, 2.8), (-hl + 5.2, h - 0.1), (hl - 1.2, h - 0.1), (hl - 0.35, 2.8)]
+    floor_y = 0.8
+    seat_y = 1.3
+    zf, zr = -0.05 * l, 0.25 * l
+    roof_t = 0.28
+    yr = h - roof_t  # Dachunterkante
+    arch_r = wheel_d / 2 + 0.2
+    if kind == "van":
+        yb = 3.0
+        zA0, zA1 = zf - 3.6, zf - 2.0
+        zC1, zC0 = hl - 0.35, hl - 0.2
+        nose = [(-hl, floor_y + 0.3), (-hl, 2.2), (-hl + 0.25, 2.75), (-hl + 1.2, yb - 0.05)]
+        tail = [(hl, yb - 0.1), (hl, floor_y + 0.3)]
     elif kind == "suv":
-        body = [(-hl, floor_y), (-hl, 2.6), (-hl + 0.4, 3.0), (-hl + 3.0, 3.1), (hl - 0.3, 3.1), (hl, 2.8), (hl, floor_y)]
-        cabin = [(-hl + 3.0, 3.05), (-hl + 4.6, h - 0.1), (hl - 0.6, h - 0.1), (hl - 0.3, 3.05)]
-    else:  # van
-        body = [(-hl, floor_y), (-hl, 2.8), (-hl + 0.4, 3.2), (hl - 0.3, 3.2), (hl, 2.9), (hl, floor_y)]
-        cabin = [(-hl + 0.6, 3.15), (-hl + 2.0, h - 0.1), (hl - 0.3, h - 0.1), (hl - 0.2, 3.15)]
-    side_prism(mb, body, w, T(0, 0, 0), paint, bevel=0.25)
-    # Fenster (etwas schmaler als die Karosserie) + Dach in Wagenfarbe
-    side_prism(mb, cabin, w - 0.5, T(0, 0, 0), glass, bevel=0.12)
-    roof_z1 = cabin[1][0]
-    roof_z2 = cabin[2][0]
-    mb.box((w - 0.3, 0.3, roof_z2 - roof_z1 + 0.3), T(0, h - 0.15, (roof_z1 + roof_z2) / 2), paint, bevel=0.12)
-    # Säulen (A/B/C) in Wagenfarbe
-    for (z, top) in ((cabin[0][0], cabin[1][0]), ((roof_z1 + roof_z2) / 2, None), (cabin[-1][0], cabin[2][0])):
-        for sx in (-1, 1):
-            x = sx * (w / 2 - 0.3)
-            y0 = cabin[0][1]
-            if top is None:
-                mb.box((0.18, h - y0, 0.4), T(x, (h + y0) / 2, z), paint, bevel=0.04)
-            else:
-                mb.rod((x, y0, z), (x, h - 0.2, top), 0.3, paint, seg=6)
+        yb = 3.05
+        zA0, zA1 = zf - 2.9, zf - 1.3
+        zC1, zC0 = hl - 0.9, hl - 0.4
+        nose = [(-hl, floor_y + 0.3), (-hl, 2.15), (-hl + 0.45, 2.65), (-hl + 2.0, 2.9)]
+        tail = [(hl - 0.2, yb), (hl, yb - 0.4), (hl, floor_y + 0.3)]
+    elif kind == "hatch":
+        yb = 2.75
+        zA0, zA1 = zf - 3.1, zf - 1.2
+        zC1, zC0 = zr + 1.25, hl - 0.3
+        nose = [(-hl, floor_y + 0.3), (-hl, 1.75), (-hl + 0.45, 2.2), (-hl + 2.0, 2.55)]
+        tail = [(hl - 0.15, yb - 0.05), (hl, yb - 0.5), (hl, floor_y + 0.3)]
+    else:  # sedan
+        yb = 2.7
+        zA0, zA1 = zf - 3.2, zf - 1.2
+        zC1, zC0 = zr + 0.95, hl - 1.1
+        nose = [(-hl, floor_y + 0.3), (-hl, 1.7), (-hl + 0.45, 2.15), (-hl + 2.2, 2.45)]
+        tail = [(hl - 0.25, yb + 0.05), (hl, yb - 0.35), (hl, floor_y + 0.3)]
+    # Seitenprofil mit Radläufen: vorne oben -> hinten -> unten zurück nach vorne
+    body = nose + [(zA0, yb), (zC0 if kind != "van" else hl - 0.3, yb)] + tail
+    bottom = [(hl - 0.35, floor_y)] + _arch(axle, arch_r, floor_y) + _arch(-axle, arch_r, floor_y) + [(-hl + 0.35, floor_y)]
+    body = body + bottom
+    # Vorbau und Heck massiv, Fahrgastraum offen (Seitenwände + Boden)
+    zH = zA0 + 0.25
+    zT = zr + 1.25 if kind != "van" else hl - 0.6
+    side_prism(mb, _clip_z(body, -hl - 1, zH), w, T(0, 0, 0), paint, bevel=0.2)
+    if zT < hl - 0.1:
+        side_prism(mb, _clip_z(body, zT, hl + 1), w, T(0, 0, 0), paint, bevel=0.2)
+    wall = _clip_z(body, zH - 0.1, zT + 0.1)
+    for sx in (-1, 1):
+        side_prism(mb, wall, 0.3, T(sx * (w / 2 - 0.15), 0, 0), paint, bevel=0.08)
+        # Radhausschalen innen
+        for az in (-axle, axle):
+            mb.box((0.12, arch_r + 0.2, 2 * arch_r), T(sx * (w / 2 - 1.0), floor_y + (arch_r + 0.2) / 2, az), trim, bevel=0.03)
+        if zT > axle - arch_r:
+            mb.box((0.7, arch_r + 0.4, 2 * arch_r), T(sx * (w / 2 - 0.65), floor_y + (arch_r + 0.4) / 2 + 0.6, axle), inner, bevel=0.1)
+    # Boden (innen) und Unterboden
+    mb.box((w - 0.5, 0.22, zT - zH + 0.2), T(0, floor_y + 0.11, (zH + zT) / 2), inner, bevel=0.05)
+    mb.box((w - 2.1, 0.12, l - 1.2), T(0, floor_y + 0.06, 0), trim, bevel=0.03)
+    # Glasdach-Aufbau: Seitenscheiben, Frontscheibe, Heckscheibe, Dach
+    cabin = [(zA0 + 0.05, yb), (zA1, yr), (zC1, yr), (zC0, yb)]
+    for sx in (-1, 1):
+        side_prism(mb, cabin, 0.1, T(sx * (w / 2 - 0.32), 0, 0), glass, bevel=0.0)
+    side_prism(mb, [(zA0, yb - 0.05), (zA1, yr), (zA1 + 0.12, yr), (zA0 + 0.14, yb - 0.05)], w - 0.62, T(0, 0, 0), glass, bevel=0.0)
+    side_prism(mb, [(zC0, yb - 0.05), (zC1, yr), (zC1 - 0.12, yr), (zC0 - 0.14, yb - 0.05)], w - 0.62, T(0, 0, 0), glass, bevel=0.0)
+    roof_col = trim if kind in ("hatch", "suv") else paint
+    mb.box((w - 0.4, roof_t + 0.1, zC1 - zA1 + 0.35), T(0, h - roof_t / 2 - 0.05, (zA1 + zC1) / 2), roof_col, bevel=0.18)
+    # Säulen: A, B, C (schwarz glänzend = "schwebendes Dach")
+    zB = (zf + zr) / 2 + 0.35
+    for sx in (-1, 1):
+        x = sx * (w / 2 - 0.3)
+        mb.rod((x, yb, zA0 + 0.05), (x, yr, zA1), 0.28, trim, seg=8)
+        mb.rod((x, yb, zC0), (x, yr, zC1), 0.32, trim, seg=8)
+        mb.box((0.2, yr - yb, 0.4), T(x, (yr + yb) / 2, zB), trim, bevel=0.04)
+        # Zierleiste an der Fensterlinie
+        mb.box((0.08, 0.1, zC0 - zA0), T(sx * (w / 2 + 0.01), yb + 0.02, (zA0 + zC0) / 2), m("metal", "c9ccd2"), bevel=0.02)
+        # Türfugen und versenkte Griffe
+        for zs in (zA0 + 0.3, zB, zT - 0.05 if kind != "van" else zr + 1.2):
+            mb.box((0.04, yb - 1.25, 0.05), T(sx * (w / 2 + 0.005), (yb + 1.25) / 2, zs), trim, bevel=0.0)
+        for zg in (zB - 0.9, zB + 1.8):
+            mb.box((0.06, 0.12, 0.7), T(sx * (w / 2 + 0.02), yb - 0.35, zg), m("metal", "c9ccd2"), bevel=0.02)
+        # Außenspiegel
+        mb.box((0.55, 0.38, 0.55), T(sx * (w / 2 + 0.3), yb + 0.35, zA0 + 0.6), roof_col, bevel=0.1)
+        mb.box((0.3, 0.16, 0.2), T(sx * (w / 2 + 0.12), yb + 0.2, zA0 + 0.6), trim, bevel=0.04)
+        # Schwelle (Seitenschweller)
+        mb.box((0.1, 0.35, 2 * (axle - arch_r) - 0.2), T(sx * (w / 2 + 0.03), floor_y + 0.3, 0), trim, bevel=0.04)
     if kind == "suv":
         for sx in (-1, 1):
-            mb.box((0.15, 0.2, roof_z2 - roof_z1 - 0.6), T(sx * (w / 2 - 0.7), h + 0.15, (roof_z1 + roof_z2) / 2), m("metal", "darkgrey"), bevel=0.03)
-    # Stoßstangen, Kühlergrill, Kennzeichen
-    for zz, sgn in ((-hl, -1), (hl, 1)):
-        mb.box((w + 0.1, 0.6, 0.5), T(0, 1.25, zz + sgn * 0.05), dark, bevel=0.15)
-        mb.box((2.0, 0.55, 0.06), T(0, 1.9, zz + sgn * 0.02), m("paint", "f3f1ea"), bevel=0.01)
-    mb.box((w * 0.45, 0.5, 0.1), T(0, 2.3, -hl - 0.02), dark, bevel=0.03)
-    # Scheinwerfer / Rücklichter
+            mb.box((0.15, 0.22, zC1 - zA1 - 0.6), T(sx * (w / 2 - 0.6), h + 0.13, (zA1 + zC1) / 2), m("metal", "c9ccd2"), bevel=0.04)
+        # Unterfahrschutz und Radlauf-Verbreiterungen
+        mb.box((w * 0.6, 0.3, 0.4), T(0, floor_y + 0.35, -hl - 0.05), m("metal", "c9ccd2"), bevel=0.08)
+    # Front: LED-Lichtleiste über die ganze Breite, Scheinwerfer, Grill-Schlitz, Stoßstange
+    ny = nose[1][1]
+    mb.box((w - 0.8, 0.09, 0.08), T(0, ny + 0.15, -hl - 0.03), m("neon", "f4f8ff"), bevel=0.02)
     for sx in (-1, 1):
-        mb.box((1.1, 0.45, 0.12), T(sx * (w / 2 - 0.9), 2.3, -hl - 0.03), m("neon", "fff6d8"), bevel=0.05)
-        mb.box((0.9, 0.45, 0.12), T(sx * (w / 2 - 0.8), 2.25, hl + 0.03), m("neon", "e0282e"), bevel=0.05)
-        # Außenspiegel
-        mb.box((0.5, 0.35, 0.5), T(sx * (w / 2 + 0.2), cabin[0][1] + 0.4, cabin[0][0] + 0.8), paint, bevel=0.08)
-        # Türgriffe
-        mb.box((0.06, 0.12, 0.5), T(sx * (w / 2 + 0.01), 2.4, -0.4), dark, bevel=0.0)
-    # Radkästen (dunkel) und Räder
+        mb.box((1.3, 0.3, 0.1), T(sx * (w / 2 - 0.95), ny - 0.12, -hl - 0.03), m("neon", "fbfdff"), bevel=0.05)
+        mb.box((1.0, 0.32, 0.1), T(sx * (w / 2 - 0.75), tail[-2][1] - 0.55, hl + 0.03), m("neon", "c4161d"), bevel=0.04)
+    mb.box((w - 0.2, 0.08, 0.08), T(0, tail[-2][1] - 0.2, hl + 0.03), m("neon", "e2232b"), bevel=0.02)
+    mb.box((w * 0.5, 0.35, 0.08), T(0, floor_y + 0.75, -hl - 0.03), trim, bevel=0.05)
+    mb.box((w * 0.25, 0.09, 0.06), T(0, ny - 0.15, -hl - 0.04), m("metal", "c9ccd2"), bevel=0.02)
+    for zz, sgn in ((-hl, -1), (hl, 1)):
+        mb.box((w + 0.05, 0.45, 0.35), T(0, floor_y + 0.3, zz + sgn * 0.05), trim, bevel=0.14)
+    mb.box((1.9, 0.5, 0.05), T(0, floor_y + 1.0, hl + 0.06), m("paint", "f3f1ea"), bevel=0.01)
+    mb.box((1.9, 0.5, 0.05), T(0, floor_y + 0.85, -hl - 0.08), m("paint", "f3f1ea"), bevel=0.01)
+    # Innenraum: Armaturenbrett mit Bildschirm, Lenkrad, Mittelkonsole, Sitze
+    dash_z1 = zf - 2.0
+    mb.box((w - 0.65, 0.75, dash_z1 - zA0 + 0.1), T(0, yb - 0.2, (zA0 + dash_z1) / 2), inner, bevel=0.15)
+    mb.box((w - 0.7, 0.9, 0.35), T(0, yb - 0.9, dash_z1 - 0.1), inner, bevel=0.1)
+    mb.box((1.7, 0.6, 0.07), T(0.3, yb + 0.35, dash_z1 - 0.35) @ RX(0.25), m("neon", "5fb8ff"), bevel=0.02)
+    mb.box((1.85, 0.72, 0.05), T(0.3, yb + 0.35, dash_z1 - 0.39) @ RX(0.25), trim, bevel=0.02)
+    sw = T(-1.3, yb + 0.05, zf - 1.75) @ RX(math.pi / 2 - 0.35)
+    mb.torus(0.45, 0.075, sw, trim, seg=20, segr=8)
+    mb.box((0.8, 0.08, 0.12), sw, trim, bevel=0.02)
+    mb.rod((-1.3, yb + 0.05 - 0.1, zf - 1.75 - 0.0), (-1.3, yb - 0.35, dash_z1 - 0.2), 0.16, trim, seg=8)
+    mb.box((0.75, 0.7, 2.2), T(0, floor_y + 0.55, zf - 0.3), inner, bevel=0.12)
+    mb.box((0.5, 0.06, 0.8), T(0, floor_y + 0.92, zf - 0.6), m("metal", "c9ccd2"), bevel=0.02)
+    for sx in (-1, 1):
+        car_seat(mb, sx * 1.3, zf, seat_y, fabric)
+        car_seat(mb, sx * 1.3, zr, seat_y, fabric)
+    # Radhausschalen, Räder
     for z in (-axle, axle):
         for sx in (-1, 1):
-            mb.box((0.2, wheel_d * 0.62, wheel_d + 0.4), T(sx * (w / 2 - 0.02), 1.45, z), dark, bevel=0.08)
-            wheel(mb, (sx * (w / 2 - 0.45), wheel_d / 2, z), wheel_d, 0.8)
+            alloy_wheel(mb, (sx * (w / 2 - 0.45), wy, z), wheel_d, 0.8)
 
 
 def car_builder(car_id):
@@ -528,6 +661,6 @@ WORLD = {
     "MapBoard": (build_MapBoard, {"yaw": 205, "pitch": 10}),
 }
 for _cid in CARS:
-    WORLD[_cid] = (car_builder(_cid), {"yaw": 215, "pitch": 18})
+    WORLD[_cid] = (car_builder(_cid), {"yaw": 215, "pitch": 18, "cutaway": 3.6})
 for _mid in MOUNTAINS:
     WORLD[_mid] = (mountain_builder(_mid), {"yaw": 30, "pitch": 18})
