@@ -11,8 +11,9 @@ Dieses Repo enthält den kompletten Luau-Code im **Rojo**-Format. Alle Modelle s
 | Bereich | Inhalt |
 |---|---|
 | Welt | Zentraler Platz mit Brunnen und Blumen, 6 Grundstücke pro Server (2 Reihen à 3). Zu jedem Park führt eine Allee mit großen Bäumen, Blumen, Hecken, Laternen und Blumenbogen; zwischen den Parks Baumreihen, außen herum Wald |
-| Wege | Pflasterweg, Kiesweg, Holzbohlen (gedrückt halten und ziehen zum Malen) |
-| Deko | Eiche, Kiefer, Palme, Kirschblütenbaum, Hecke, Blumenbeet, Sitzbank, Mülleimer, Laterne, Springbrunnen |
+| Wege & Böden | Pflasterweg, Kiesweg, Kopfsteinpflaster, Ziegelmuster, Schachbrett, Holzbohlen, Regenbogenstreifen, Sternfliese, Marmor mit Rosette, Bonbon-Fliesen (PC: gedrückt halten und ziehen zum Malen) |
+| Deko | Eiche, Kiefer, Palme, Kirschblütenbaum, Riesen-Eiche (2×2), Hecke, Blumenbeet, Sitzbank, Mülleimer, Laterne, Springbrunnen |
+| Namen | Park umbenennen (Eingangsbogen anklicken oder ✏️ im Banner oben), jedes Fahrgeschäft und jeden Stand umbenennen (anklicken → ✏️ Umbenennen). Namen laufen durch den Roblox-Textfilter und werden gespeichert |
 | Stände | Limonadenstand, Pommesbude, Eisstand. Spieler kaufen an der Theke („Kaufen“) Essen, halten es in der Hand und essen es per Klick. Besucher zahlen an den Parkbesitzer |
 | Fahrgeschäfte | Kinderkarussell, Teetassenfahrt, Riesenrad, Autoscooter-Arena, Holzachterbahn, **Inferno Drop** (Robux-Special) |
 | Fahren | Echte Sitze, Einsteigen per Knopf („E“ oder antippen), Kamera-Umschalter. Autoscooter selbst steuerbar (Physik), alle anderen als Animation |
@@ -59,7 +60,7 @@ Das erzeugt `ParkBuilderTycoon.rbxlx`. Diese Datei per Doppelklick in Roblox Stu
 ## So spielt man (Test-Checkliste)
 
 1. Nach dem Start stehst du vor deinem Grundstück. Oben siehst du 🪙 Coins, ⭐ Ruf, 🙂 Gäste, 🏆 Bewertung.
-2. **🔨 Bauen → Fahrgeschäfte → Kinderkarussell** wählen, auf dem Grundstück platzieren (PC: Klick, R = drehen, Q = beenden · Handy: antippen, dann ✔).
+2. **🔨 Bauen → Fahrgeschäfte → Kinderkarussell** wählen und platzieren. Über dem Objekt schweben Knöpfe: ⟲ ⟳ drehen, ✔ platzieren, ✖ abbrechen. Handy: Objekt mit dem Finger ziehen oder auf den Boden tippen. PC: Maus bewegen, Klick, R = drehen, Q = beenden. Im Baumenü wischen oder mit ◀ ▶ blättern.
 3. **Wege** vom Eingang (die Startwege sind schon da) bis direkt an das Karussell legen. Ohne Weg kommen keine Gäste hin.
 4. Nach 45 Sekunden ist das Karussell fertig, kurz danach kommen die ersten NPC-Gäste und zahlen Coins.
 5. Am gelben Schild des Fahrgeschäfts **„Einsteigen“** drücken und mitfahren. 📷 wechselt die Kamera.

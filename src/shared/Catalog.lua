@@ -24,6 +24,34 @@ Catalog.Items = {
 		category = "path", name = { de = "Holzbohlen", en = "Boardwalk" },
 		size = { 1, 1 }, cost = 8, buildTime = 3, rep = 10, icon = "🪵",
 	},
+	PathCobble = {
+		category = "path", name = { de = "Kopfsteinpflaster", en = "Cobblestone" },
+		size = { 1, 1 }, cost = 8, buildTime = 2, rep = 0, icon = "🪨",
+	},
+	PathBrick = {
+		category = "path", name = { de = "Ziegelmuster", en = "Brick Pattern" },
+		size = { 1, 1 }, cost = 8, buildTime = 2, rep = 0, icon = "🧱",
+	},
+	PathChecker = {
+		category = "path", name = { de = "Schachbrett", en = "Checkerboard" },
+		size = { 1, 1 }, cost = 10, buildTime = 2, rep = 5, icon = "🏁",
+	},
+	PathMarble = {
+		category = "path", name = { de = "Marmor mit Rosette", en = "Marble Rosette" },
+		size = { 1, 1 }, cost = 15, buildTime = 3, rep = 20, icon = "🔷",
+	},
+	PathRainbow = {
+		category = "path", name = { de = "Regenbogenstreifen", en = "Rainbow Stripes" },
+		size = { 1, 1 }, cost = 12, buildTime = 2, rep = 10, icon = "🌈",
+	},
+	PathStar = {
+		category = "path", name = { de = "Sternfliese", en = "Star Tile" },
+		size = { 1, 1 }, cost = 12, buildTime = 2, rep = 15, icon = "⭐",
+	},
+	PathCandy = {
+		category = "path", name = { de = "Bonbon-Fliesen", en = "Candy Tiles" },
+		size = { 1, 1 }, cost = 12, buildTime = 2, rep = 25, icon = "🍬",
+	},
 
 	-- Deko & Komfort
 	TreeOak = {
@@ -41,6 +69,10 @@ Catalog.Items = {
 	TreeCherry = {
 		category = "deco", name = { de = "Kirschblütenbaum", en = "Cherry Blossom" },
 		size = { 1, 1 }, cost = 120, buildTime = 5, rep = 30, icon = "🌸", tags = { green = true },
+	},
+	TreeGiant = {
+		category = "deco", name = { de = "Riesen-Eiche", en = "Giant Oak" },
+		size = { 2, 2 }, cost = 250, buildTime = 6, rep = 20, icon = "🌳", tags = { green = true },
 	},
 	Hedge = {
 		category = "deco", name = { de = "Hecke", en = "Hedge" },
@@ -121,8 +153,8 @@ Catalog.Items = {
 
 -- Reihenfolge für das Baumenü
 Catalog.Order = {
-	path = { "PathPaved", "PathGravel", "PathWood" },
-	deco = { "TreeOak", "TreePine", "Hedge", "FlowerBed", "Bench", "Bin", "Lamp", "Fountain", "TreePalm", "TreeCherry" },
+	path = { "PathPaved", "PathGravel", "PathCobble", "PathBrick", "PathChecker", "PathWood", "PathRainbow", "PathStar", "PathMarble", "PathCandy" },
+	deco = { "TreeOak", "TreePine", "Hedge", "FlowerBed", "Bench", "Bin", "Lamp", "Fountain", "TreePalm", "TreeGiant", "TreeCherry" },
 	stall = { "Lemonade", "SnackStall", "IceCream" },
 	ride = { "Carousel", "Teacups", "FerrisWheel", "BumperCars", "WoodenCoaster", "InfernoDrop" },
 }

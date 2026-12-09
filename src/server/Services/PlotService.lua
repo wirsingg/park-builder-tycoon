@@ -13,6 +13,7 @@ local Config = require(Shared.Config)
 local Catalog = require(Shared.Catalog)
 local GridUtil = require(Shared.GridUtil)
 local ModelFactory = require(Shared.ModelFactory)
+local Localization = require(Shared.Localization)
 
 local PlotService = {}
 PlotService.Plots = {}
@@ -550,6 +551,9 @@ function PlotService.RenderItem(plot, data)
 	model.Parent = plot.itemsFolder
 	local entry = { data = data, model = model, complete = complete }
 	plot.items[data.uid] = entry
+	if complete then
+		PlotService.ApplyItemName(plot, entry)
+	end
 	local def = Catalog.Get(data.id)
 	if complete and def.category == "ride" then
 		entry.ride = Services.RideService.Register(plot, entry)
@@ -571,6 +575,26 @@ function PlotService.RemoveItem(plot, uid)
 		entry.model:Destroy()
 	end
 	plot.items[uid] = nil
+end
+
+local function ownerLang(plot)
+	return (plot.data and plot.data.lang) or "de"
+end
+
+-- Name auf das Schild eines Fahrgeschäfts/Stands schreiben
+function PlotService.ApplyItemName(plot, entry)
+	local def = Catalog.Get(entry.data.id)
+	if def.category ~= "ride" and def.category ~= "stall" then
+		return
+	end
+	local custom = entry.data.name
+	local text = custom or (def.icon .. " " .. Catalog.Name(entry.data.id, ownerLang(plot)))
+	entry.model:SetAttribute("CustomName", custom or "")
+	for _, gui in ipairs(entry.model:GetDescendants()) do
+		if gui:IsA("SurfaceGui") and gui.Name == "NameSign" then
+			gui.Label.Text = text
+		end
+	end
 end
 
 local function setOwnerSign(plot, text)
@@ -605,12 +629,25 @@ function PlotService.LoadPark(plot, userId, name, data, ownerPlayer, isCopy)
 	plot.model:SetAttribute("OwnerUserId", userId)
 	plot.model:SetAttribute("OwnerName", name)
 	plot.model:SetAttribute("IsCopy", isCopy)
-	setOwnerSign(plot, name)
+	PlotService.RefreshParkName(plot)
 	for _, item in ipairs(data.items) do
 		PlotService.RenderItem(plot, item)
 	end
 	PlotService.Rebuild(plot)
 	Services.GuestService.StartPlot(plot)
+end
+
+function PlotService.ParkName(plot)
+	if plot.data and type(plot.data.parkName) == "string" and plot.data.parkName ~= "" then
+		return plot.data.parkName
+	end
+	return Localization.Get("default_park_name", ownerLang(plot), plot.ownerName)
+end
+
+function PlotService.RefreshParkName(plot)
+	local name = PlotService.ParkName(plot)
+	plot.model:SetAttribute("ParkName", name)
+	setOwnerSign(plot, name)
 end
 
 function PlotService.ClearPlot(plot)
@@ -632,6 +669,7 @@ function PlotService.ClearPlot(plot)
 	plot.model:SetAttribute("OwnerUserId", 0)
 	plot.model:SetAttribute("OwnerName", "")
 	plot.model:SetAttribute("IsCopy", false)
+	plot.model:SetAttribute("ParkName", "")
 	plot.model:SetAttribute("Rating", 0)
 	plot.model:SetAttribute("GuestCount", 0)
 	setOwnerSign(plot, "PARK")

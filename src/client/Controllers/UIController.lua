@@ -157,6 +157,7 @@ end
 local gui, scale
 local hud = {}
 local buildPanel, buildTabs, buildList, currentCategory
+local arrowLeft, arrowRight, updateArrows
 local buildHud = {}
 local managePanel, manageModel
 local visitPanel
@@ -319,7 +320,7 @@ local function fillBuildList()
 		local cost = itemCost(itemId, def)
 		local card = create("TextButton", {
 			Name = itemId,
-			Size = UDim2.new(0, 132, 1, -8),
+			Size = UDim2.new(0, 150, 1, -8),
 			BackgroundColor3 = locked and COLORS.grey or COLORS.bg,
 			AutoButtonColor = not locked,
 			Text = "",
@@ -372,24 +373,47 @@ local function fillBuildList()
 end
 
 local function selectCategory(category)
+	if currentCategory ~= category and buildList then
+		buildList.CanvasPosition = Vector2.new(0, 0)
+	end
 	currentCategory = category
 	for name, tab in pairs(buildTabs) do
 		tab.BackgroundColor3 = (name == category) and COLORS.pink or COLORS.purple
 	end
 	fillBuildList()
+	task.defer(updateArrows)
+end
+
+updateArrows = function()
+	if not buildList then
+		return
+	end
+	local overflow = buildList.AbsoluteCanvasSize.X - buildList.AbsoluteWindowSize.X
+	local x = buildList.CanvasPosition.X
+	arrowLeft.Visible = overflow > 4 and x > 4
+	arrowRight.Visible = overflow > 4 and x < overflow - 4
+end
+
+local function scrollList(direction)
+	local overflow = math.max(0, buildList.AbsoluteCanvasSize.X - buildList.AbsoluteWindowSize.X)
+	local step = buildList.AbsoluteWindowSize.X * 0.8
+	local target = math.clamp(buildList.CanvasPosition.X + direction * step, 0, overflow)
+	TweenService:Create(buildList, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		CanvasPosition = Vector2.new(target, 0),
+	}):Play()
 end
 
 local function buildBuildMenu()
 	buildPanel = panel({
 		Name = "BuildMenu",
-		Size = UDim2.new(0, 760, 0, 230),
+		Size = UDim2.new(0, 900, 0, 260),
 		Position = UDim2.new(0.5, 0, 1, -10),
 		AnchorPoint = Vector2.new(0.5, 1),
 		Visible = false,
 		Parent = gui,
 	})
 	local tabs = create("Frame", {
-		Size = UDim2.new(1, -70, 0, 42),
+		Size = UDim2.new(1, -220, 0, 42),
 		Position = UDim2.new(0, 10, 0, 10),
 		BackgroundTransparency = 1,
 		Parent = buildPanel,
@@ -398,7 +422,7 @@ local function buildBuildMenu()
 	})
 	buildTabs = {}
 	for i, category in ipairs(Catalog.Categories) do
-		local tab = button({ Parent = tabs, Size = UDim2.new(0, 160, 1, 0), Color = COLORS.purple, LayoutOrder = i }, function()
+		local tab = button({ Parent = tabs, Size = UDim2.new(0, 150, 1, 0), Color = COLORS.purple, LayoutOrder = i, MaxTextSize = 20 }, function()
 			selectCategory(category)
 		end)
 		bindText(tab, function()
@@ -413,8 +437,8 @@ local function buildBuildMenu()
 		UI.CloseBuildMenu()
 	end)
 	local demolish = button({
-		Parent = buildPanel, Size = UDim2.new(0, 150, 0, 34),
-		Position = UDim2.new(1, -62, 0, 14), AnchorPoint = Vector2.new(1, 0), Color = COLORS.orange, MaxTextSize = 18,
+		Parent = buildPanel, Size = UDim2.new(0, 140, 0, 42),
+		Position = UDim2.new(1, -64, 0, 10), AnchorPoint = Vector2.new(1, 0), Color = COLORS.orange, MaxTextSize = 18,
 	}, function()
 		UI.CloseBuildMenu()
 		Controllers.BuildController.EnterDemolish()
@@ -422,19 +446,36 @@ local function buildBuildMenu()
 	bindText(demolish, function()
 		return "🗑 " .. State.T("demolish")
 	end)
+	-- Liste: wischen (Touch), Mausrad oder Pfeile
 	buildList = create("ScrollingFrame", {
-		Size = UDim2.new(1, -20, 1, -66),
-		Position = UDim2.new(0, 10, 0, 58),
+		Size = UDim2.new(1, -124, 1, -68),
+		Position = UDim2.new(0, 62, 0, 60),
 		BackgroundTransparency = 1,
-		ScrollBarThickness = 6,
+		ScrollBarThickness = 0,
 		ScrollingDirection = Enum.ScrollingDirection.X,
 		AutomaticCanvasSize = Enum.AutomaticSize.X,
 		CanvasSize = UDim2.new(),
+		ElasticBehavior = Enum.ElasticBehavior.Always,
 		Parent = buildPanel,
 	}, {
 		create("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
-		create("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingLeft = UDim.new(0, 4) }),
+		create("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4) }),
 	})
+	arrowLeft = button({
+		Parent = buildPanel, Text = "◀", Size = UDim2.new(0, 46, 1, -76),
+		Position = UDim2.new(0, 10, 0, 64), Color = COLORS.pink, MaxTextSize = 30,
+	}, function()
+		scrollList(-1)
+	end)
+	arrowRight = button({
+		Parent = buildPanel, Text = "▶", Size = UDim2.new(0, 46, 1, -76),
+		Position = UDim2.new(1, -10, 0, 64), AnchorPoint = Vector2.new(1, 0), Color = COLORS.pink, MaxTextSize = 30,
+	}, function()
+		scrollList(1)
+	end)
+	buildList:GetPropertyChangedSignal("CanvasPosition"):Connect(updateArrows)
+	buildList:GetPropertyChangedSignal("AbsoluteCanvasSize"):Connect(updateArrows)
+	buildList:GetPropertyChangedSignal("AbsoluteWindowSize"):Connect(updateArrows)
 	currentCategory = "ride"
 end
 
@@ -519,8 +560,9 @@ end
 function UI.ShowBuildHud(itemId, demolish)
 	buildHud.frame.Visible = true
 	hud.column.Visible = false
-	buildHud.rotate.Visible = not demolish
-	buildHud.place.Visible = not demolish
+	-- Drehen/Platzieren sitzen direkt am Objekt; unten bleibt nur "Fertig"
+	buildHud.rotate.Visible = false
+	buildHud.place.Visible = false
 	local touch = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
 	if demolish then
 		buildHud.title.Text = "🗑 " .. State.T("demolish")
@@ -545,7 +587,7 @@ local manageWidgets = {}
 local function buildManagePanel()
 	managePanel = panel({
 		Name = "Manage",
-		Size = UDim2.new(0, 340, 0, 300),
+		Size = UDim2.new(0, 340, 0, 360),
 		Position = UDim2.new(1, -170, 0.5, 0),
 		AnchorPoint = Vector2.new(1, 0.5),
 		Visible = false,
@@ -588,6 +630,16 @@ local function buildManagePanel()
 		changeTicket(5)
 	end)
 
+	manageWidgets.rename = button({ Parent = managePanel, Size = UDim2.new(1, -28, 0, 46), Position = UDim2.new(0, 14, 0, 172), Color = COLORS.pink }, function()
+		if manageModel then
+			local uid = manageModel:GetAttribute("Uid")
+			local current = manageModel:GetAttribute("CustomName") or ""
+			UI.OpenRename("item", uid, current)
+		end
+	end)
+	bindText(manageWidgets.rename, function()
+		return State.T("rename")
+	end)
 	manageWidgets.finish = button({ Parent = managePanel, Size = UDim2.new(1, -28, 0, 46), Position = UDim2.new(0, 14, 1, -112), Color = COLORS.orange }, function()
 		if manageModel then
 			local uid = manageModel:GetAttribute("Uid")
@@ -644,6 +696,11 @@ function UI.RefreshManage()
 		manageWidgets.status.Text = "✅ " .. State.T("open")
 	end
 	manageWidgets.finish.Visible = building
+	manageWidgets.rename.Visible = (def.category == "ride" or def.category == "stall") and not building
+	local custom = manageModel:GetAttribute("CustomName")
+	if custom and custom ~= "" then
+		manageWidgets.title.Text = def.icon .. " " .. custom
+	end
 	manageWidgets.ticketFrame.Visible = def.category == "ride" and not building
 	if def.category == "ride" then
 		local ticket = manageModel:GetAttribute("Ticket")
@@ -707,7 +764,10 @@ local function fillVisit()
 		for _, plotModel in ipairs(plots:GetChildren()) do
 			local ownerId = plotModel:GetAttribute("OwnerUserId") or 0
 			if ownerId ~= 0 and ownerId ~= player.UserId then
-				local name = plotModel:GetAttribute("OwnerName") or "?"
+				local name = plotModel:GetAttribute("ParkName") or ""
+				if name == "" then
+					name = plotModel:GetAttribute("OwnerName") or "?"
+				end
 				local text = "🎡 " .. name .. "  🏆 " .. tostring(plotModel:GetAttribute("Rating") or 0) .. "%"
 				if plotModel:GetAttribute("IsCopy") then
 					text = text .. " (" .. State.T("visit_copy") .. ")"
@@ -778,7 +838,7 @@ end
 local function buildBanner()
 	local frame = create("Frame", {
 		Name = "ParkBanner",
-		Size = UDim2.new(0, 420, 0, 44),
+		Size = UDim2.new(0, 520, 0, 44),
 		Position = UDim2.new(0.5, 0, 0, 66),
 		AnchorPoint = Vector2.new(0.5, 0),
 		BackgroundColor3 = COLORS.purple,
@@ -786,9 +846,11 @@ local function buildBanner()
 		Parent = gui,
 	}, { corner(22) })
 	banner.frame = frame
-	banner.label = label({ Size = UDim2.new(1, -170, 1, -10), Position = UDim2.new(0, 14, 0, 5), TextColor3 = Color3.fromRGB(255, 255, 255), TextXAlignment = Enum.TextXAlignment.Left, Parent = frame })
-	banner.fav = button({ Parent = frame, Size = UDim2.new(0, 150, 1, -8), Position = UDim2.new(1, -4, 0, 4), AnchorPoint = Vector2.new(1, 0), Color = COLORS.yellow, TextColor = COLORS.text, MaxTextSize = 18 }, function()
-		if banner.ownerId then
+	banner.label = label({ Size = UDim2.new(1, -195, 1, -10), Position = UDim2.new(0, 14, 0, 5), TextColor3 = Color3.fromRGB(255, 255, 255), TextXAlignment = Enum.TextXAlignment.Left, Parent = frame })
+	banner.fav = button({ Parent = frame, Size = UDim2.new(0, 170, 1, -8), Position = UDim2.new(1, -4, 0, 4), AnchorPoint = Vector2.new(1, 0), Color = COLORS.yellow, TextColor = COLORS.text, MaxTextSize = 18 }, function()
+		if banner.ownerId == player.UserId then
+			UI.RenamePark()
+		elseif banner.ownerId then
 			Remotes.Get("ToggleFavorite"):InvokeServer(banner.ownerId)
 		end
 	end)
@@ -820,11 +882,13 @@ local function updateBanner()
 	local ownerId = found:GetAttribute("OwnerUserId")
 	banner.ownerId = ownerId
 	banner.frame.Visible = true
+	local parkName = found:GetAttribute("ParkName")
 	if ownerId == player.UserId then
-		banner.label.Text = "🎪 " .. State.T("your_park")
-		banner.fav.Visible = false
+		banner.label.Text = "🎪 " .. ((parkName and parkName ~= "") and parkName or State.T("your_park"))
+		banner.fav.Visible = true
+		banner.fav.Text = State.T("rename")
 	else
-		banner.label.Text = "🎪 " .. State.T("park_of", found:GetAttribute("OwnerName") or "?")
+		banner.label.Text = "🎪 " .. ((parkName and parkName ~= "") and parkName or State.T("park_of", found:GetAttribute("OwnerName") or "?"))
 		banner.fav.Visible = true
 		banner.fav.Text = State.IsFavorite(ownerId) and State.T("favorite_remove") or State.T("favorite_add")
 	end
@@ -896,7 +960,155 @@ function UI.SetRiding(riding)
 end
 
 ---------------------------------------------------------------------------
+-- Umbenennen (Park oder Schild)
+---------------------------------------------------------------------------
+local renamePanel
+
+function UI.OpenRename(kind, uid, current)
+	UI.CloseAll()
+	if renamePanel then
+		renamePanel:Destroy()
+	end
+	renamePanel = panel({ Name = "Rename", Size = UDim2.new(0, 460, 0, 230), Parent = gui, StrokeColor = COLORS.pink })
+	label({
+		Text = "✏️ " .. State.T(kind == "park" and "rename_park" or "rename_item"),
+		Size = UDim2.new(1, -20, 0, 40), Position = UDim2.new(0, 10, 0, 12), MaxTextSize = 30, Parent = renamePanel,
+	})
+	local box = create("TextBox", {
+		Size = UDim2.new(1, -40, 0, 54),
+		Position = UDim2.new(0, 20, 0, 66),
+		BackgroundColor3 = COLORS.bg,
+		Font = FONT,
+		Text = current or "",
+		PlaceholderText = State.T("rename_placeholder"),
+		TextColor3 = COLORS.text,
+		TextScaled = true,
+		ClearTextOnFocus = false,
+		Parent = renamePanel,
+	}, { corner(12), stroke(COLORS.purple, 2) })
+	create("UITextSizeConstraint", { MaxTextSize = 28, Parent = box })
+	create("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10), Parent = box })
+	box:GetPropertyChangedSignal("Text"):Connect(function()
+		if utf8.len(box.Text) and utf8.len(box.Text) > 30 then
+			box.Text = string.sub(box.Text, 1, utf8.offset(box.Text, 31) - 1)
+		end
+	end)
+	local function close()
+		if renamePanel then
+			renamePanel:Destroy()
+			renamePanel = nil
+		end
+	end
+	local cancel = button({ Parent = renamePanel, Size = UDim2.new(0, 180, 0, 54), Position = UDim2.new(0.5, -8, 1, -16), AnchorPoint = Vector2.new(1, 1), Color = COLORS.grey, TextColor = COLORS.text }, close)
+	cancel.Text = State.T("cancel")
+	local save = button({ Parent = renamePanel, Size = UDim2.new(0, 180, 0, 54), Position = UDim2.new(0.5, 8, 1, -16), AnchorPoint = Vector2.new(0, 1), Color = COLORS.green }, function()
+		local text = box.Text
+		close()
+		task.spawn(function()
+			local ok, result = Remotes.Get("Rename"):InvokeServer(kind, uid, text)
+			if not ok and result then
+				UI.Toast(State.T(result), COLORS.red)
+			end
+		end)
+	end)
+	save.Text = "✔ " .. State.T("save")
+	task.defer(function()
+		box:CaptureFocus()
+	end)
+end
+
+function UI.RenamePark()
+	local plot = State.MyPlot()
+	local current = plot and plot:GetAttribute("ParkName") or ""
+	UI.OpenRename("park", nil, current)
+end
+
+-- Hinweis-Schild über dem eigenen Eingang
+local entranceHint
+local function updateEntranceHint()
+	local plot = State.MyPlot()
+	local entrance = plot and plot:FindFirstChild("Entrance")
+	local arch = entrance and entrance:FindFirstChild("Arch")
+	if not arch then
+		if entranceHint then
+			entranceHint.Adornee = nil
+		end
+		return
+	end
+	if not entranceHint then
+		entranceHint = create("BillboardGui", {
+			Name = "EntranceHint",
+			Size = UDim2.new(0, 230, 0, 40),
+			StudsOffset = Vector3.new(0, 3, 0),
+			MaxDistance = 70,
+			AlwaysOnTop = false,
+			Parent = player:WaitForChild("PlayerGui"),
+		})
+		local l = label({ Size = UDim2.new(1, 0, 1, 0), TextColor3 = Color3.fromRGB(255, 255, 255), TextStrokeTransparency = 0.2, Parent = entranceHint })
+		bindText(l, function()
+			return State.T("tap_to_rename")
+		end)
+	end
+	entranceHint.Adornee = arch
+end
+
+---------------------------------------------------------------------------
+-- Knöpfe direkt am Bau-Objekt (vor allem für Handys)
+---------------------------------------------------------------------------
+local ghostControls
+
+function UI.AttachGhostControls(adornee, height)
+	UI.DetachGhostControls()
+	ghostControls = create("BillboardGui", {
+		Name = "GhostControls",
+		Size = UDim2.new(0, 280, 0, 70),
+		StudsOffset = Vector3.new(0, height + 2, 0),
+		AlwaysOnTop = true,
+		Active = true,
+		Adornee = adornee,
+		ResetOnSpawn = false,
+		Parent = player:WaitForChild("PlayerGui"),
+	}, {
+		create("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+			Padding = UDim.new(0, 8),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+	})
+	local function round(text, color, order, fn)
+		local b = button({ Parent = ghostControls, Text = text, Size = UDim2.new(0, 62, 0, 62), Color = color, LayoutOrder = order, Radius = 31, MaxTextSize = 30 }, fn)
+		return b
+	end
+	round("⟲", COLORS.blue, 1, function()
+		Controllers.BuildController.Rotate(-1)
+	end)
+	round("⟳", COLORS.blue, 2, function()
+		Controllers.BuildController.Rotate(1)
+	end)
+	round("✔", COLORS.green, 3, function()
+		Controllers.BuildController.PlaceCurrent()
+	end)
+	round("✖", COLORS.red, 4, function()
+		Controllers.BuildController.Exit()
+		UI.ToggleBuildMenu()
+	end)
+end
+
+function UI.DetachGhostControls()
+	if ghostControls then
+		ghostControls:Destroy()
+		ghostControls = nil
+	end
+end
+
+---------------------------------------------------------------------------
 function UI.CloseAll()
+	if renamePanel then
+		renamePanel:Destroy()
+		renamePanel = nil
+	end
 	if buildPanel then
 		buildPanel.Visible = false
 	end
@@ -979,6 +1191,7 @@ function UI.Init(controllers)
 	task.spawn(function()
 		while true do
 			updateBanner()
+			updateEntranceHint()
 			UI.RefreshManage()
 			task.wait(0.5)
 		end

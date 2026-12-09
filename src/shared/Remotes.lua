@@ -12,6 +12,7 @@ Remotes.Functions = {
 	"Place", -- (itemId, x, z, rot) -> ok, messageKey
 	"Remove", -- (uid) -> ok, messageKey
 	"SetTicket", -- (uid, price) -> ok
+	"Rename", -- (kind "park"|"item", uid, text) -> ok, filteredText/messageKey
 	"InstantFinish", -- (uid) -> ok
 	"BuySpecial", -- (itemId) -> ok
 	"BuyVault", -- () -> ok

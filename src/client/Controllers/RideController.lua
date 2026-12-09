@@ -37,6 +37,18 @@ function RideController.ToggleCamera()
 	applyCamera()
 end
 
+local function customName(prompt)
+	local inst = prompt.Parent
+	while inst and not inst:IsA("Model") do
+		inst = inst.Parent
+	end
+	local name = inst and inst:GetAttribute("CustomName")
+	if type(name) == "string" and name ~= "" then
+		return name
+	end
+	return nil
+end
+
 local function localizePrompt(prompt)
 	if prompt.Name == "StallPrompt" then
 		local stallId = prompt:GetAttribute("ItemId")
@@ -48,7 +60,7 @@ local function localizePrompt(prompt)
 			else
 				prompt.ActionText = State.T("stall_prompt_paid", price)
 			end
-			prompt.ObjectText = stallDef.icon .. " " .. Catalog.Name(stallId, State.Lang())
+			prompt.ObjectText = stallDef.icon .. " " .. (customName(prompt) or Catalog.Name(stallId, State.Lang()))
 		end
 		return
 	end
@@ -67,7 +79,7 @@ local function localizePrompt(prompt)
 	else
 		prompt.ActionText = State.T("ride_prompt_paid", ticket)
 	end
-	prompt.ObjectText = def.icon .. " " .. Catalog.Name(itemId, State.Lang())
+	prompt.ObjectText = def.icon .. " " .. (customName(prompt) or Catalog.Name(itemId, State.Lang()))
 end
 
 local function updateSigns()

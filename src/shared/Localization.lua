@@ -18,7 +18,7 @@ local STRINGS = {
 	close = { de = "Schließen", en = "Close" },
 
 	-- Kategorien
-	cat_path = { de = "Wege", en = "Paths" },
+	cat_path = { de = "Wege & Böden", en = "Paths & Floors" },
 	cat_deco = { de = "Deko", en = "Decor" },
 	cat_stall = { de = "Stände", en = "Stalls" },
 	cat_ride = { de = "Fahrgeschäfte", en = "Rides" },
@@ -33,8 +33,8 @@ local STRINGS = {
 		en = "Click = place · R = rotate · Q = exit",
 	},
 	build_hint_touch = {
-		de = "Tippe auf dein Grundstück, dann ✔ zum Platzieren",
-		en = "Tap your plot, then ✔ to place",
+		de = "Tippen oder Objekt ziehen · ⟲ ⟳ drehen · ✔ platzieren",
+		en = "Tap or drag the object · ⟲ ⟳ rotate · ✔ place",
 	},
 	demolish_hint = {
 		de = "Tippe ein Bauteil an, um es abzureißen ({1} % zurück)",
@@ -67,6 +67,19 @@ local STRINGS = {
 	ride_boarding = { de = "Gleich geht's los!", en = "Starting soon!" },
 	ride_camera = { de = "Kamera", en = "Camera" },
 	paid_ticket = { de = "Ticket bezahlt: {1} Coins", en = "Ticket paid: {1} coins" },
+
+	-- Namen
+	rename = { de = "✏️ Umbenennen", en = "✏️ Rename" },
+	rename_park = { de = "Park benennen", en = "Name your park" },
+	rename_item = { de = "Schild beschriften", en = "Name this sign" },
+	rename_placeholder = { de = "Neuer Name …", en = "New name …" },
+	save = { de = "Speichern", en = "Save" },
+	cancel = { de = "Abbrechen", en = "Cancel" },
+	msg_renamed = { de = "Name gespeichert: {1}", en = "Name saved: {1}" },
+	msg_name_invalid = { de = "Dieser Name geht leider nicht.", en = "That name is not allowed." },
+	tap_to_rename = { de = "✏️ Antippen zum Umbenennen", en = "✏️ Tap to rename" },
+	default_park_name = { de = "Park von {1}", en = "{1}'s Park" },
+	drag_hint = { de = "Objekt mit dem Finger ziehen · Knöpfe zum Drehen", en = "Drag the object with your finger · buttons to rotate" },
 
 	-- Stände
 	stall_prompt = { de = "Kaufen", en = "Buy" },

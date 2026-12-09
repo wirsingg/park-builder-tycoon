@@ -91,6 +91,9 @@ local function clearGhost()
 		ghost = nil
 	end
 	highlight = nil
+	if Controllers then
+		Controllers.UI.DetachGhostControls()
+	end
 end
 
 local function makeGhost(itemId)
@@ -109,9 +112,10 @@ local function makeGhost(itemId)
 			d:Destroy()
 		end
 	end
-	-- Grundfläche sichtbar machen
+	-- Grundfläche sichtbar machen (und anfassbar zum Ziehen)
 	local base = model.PrimaryPart
 	base.Transparency = 0.5
+	base.CanQuery = true
 	highlight = Instance.new("Highlight")
 	highlight.FillTransparency = 0.55
 	highlight.OutlineTransparency = 0
@@ -119,6 +123,8 @@ local function makeGhost(itemId)
 	highlight.Parent = model
 	model.Parent = workspace.CurrentCamera
 	ghost = model
+	local height = math.min(model:GetExtentsSize().Y, 30)
+	Controllers.UI.AttachGhostControls(base, height)
 end
 
 local function updateGhost()
@@ -186,14 +192,22 @@ end
 ---------------------------------------------------------------------------
 -- Eigene Bauteile finden (Abriss / Verwalten)
 ---------------------------------------------------------------------------
-local function itemAt(screenPos)
+local function itemAt(screenPos, includeEntrance)
 	local plot = myPlot()
 	if not plot then
 		return nil
 	end
-	local result = screenRay(screenPos, { plot.Items })
+	local include = { plot.Items }
+	local entrance = plot:FindFirstChild("Entrance")
+	if includeEntrance and entrance then
+		table.insert(include, entrance)
+	end
+	local result = screenRay(screenPos, include)
 	if not result then
 		return nil
+	end
+	if entrance and result.Instance:IsDescendantOf(entrance) then
+		return "Entrance"
 	end
 	local inst = result.Instance
 	while inst and inst.Parent ~= plot.Items do
@@ -261,6 +275,10 @@ function BuildController.EnterDemolish()
 end
 
 function BuildController.Exit()
+	local camera = workspace.CurrentCamera
+	if camera.CameraType == Enum.CameraType.Scriptable then
+		camera.CameraType = Enum.CameraType.Custom
+	end
 	mode = nil
 	currentItem = nil
 	dragging = false
@@ -269,9 +287,9 @@ function BuildController.Exit()
 	Controllers.UI.HideBuildHud()
 end
 
-function BuildController.Rotate()
+function BuildController.Rotate(direction)
 	if mode == "place" then
-		rotation = (rotation + 1) % 4
+		rotation = (rotation + (direction or 1)) % 4
 		updateGhost()
 	end
 end
@@ -315,8 +333,10 @@ function BuildController.Init(controllers)
 			elseif mode == "demolish" then
 				demolish(itemAt(mousePos))
 			else
-				local model = itemAt(mousePos)
-				if model then
+				local model = itemAt(mousePos, true)
+				if model == "Entrance" then
+					Controllers.UI.RenamePark()
+				elseif model then
 					Controllers.UI.OpenManage(model)
 				end
 			end
@@ -353,10 +373,43 @@ function BuildController.Init(controllers)
 		elseif mode == "demolish" then
 			demolish(itemAt(screen))
 		else
-			local model = itemAt(screen)
-			if model then
+			local model = itemAt(screen, true)
+			if model == "Entrance" then
+				Controllers.UI.RenamePark()
+			elseif model then
 				Controllers.UI.OpenManage(model)
 			end
+		end
+	end)
+
+	-- Touch: Finger auf das Bau-Objekt legen und ziehen (Kamera bleibt dabei stehen)
+	local dragInput = nil
+	local savedCameraType = nil
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if processed or mode ~= "place" or not ghost or input.UserInputType ~= Enum.UserInputType.Touch then
+			return
+		end
+		local inset = GuiService:GetGuiInset()
+		local screen = Vector2.new(input.Position.X, input.Position.Y) + inset
+		local hit = screenRay(screen, { ghost })
+		if hit then
+			dragInput = input
+			pointerPos = screen
+			local camera = workspace.CurrentCamera
+			savedCameraType = camera.CameraType
+			camera.CameraType = Enum.CameraType.Scriptable
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if input == dragInput then
+			local inset = GuiService:GetGuiInset()
+			pointerPos = Vector2.new(input.Position.X, input.Position.Y) + inset
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if input == dragInput then
+			dragInput = nil
+			workspace.CurrentCamera.CameraType = savedCameraType or Enum.CameraType.Custom
 		end
 	end)
 end

@@ -48,6 +48,7 @@ local function defaultProfile(player)
 		specials = {}, -- [itemId] = true (Baurecht gekauft)
 		specialPlacements = {}, -- [itemId] = Anzahl Platzierungen
 		favorites = {},
+		parkName = "",
 		lang = lang,
 		lastOnline = 0,
 		createdAt = os.time(),

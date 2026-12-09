@@ -4,6 +4,7 @@
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TextService = game:GetService("TextService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
@@ -142,6 +143,62 @@ function BuildService.SetTicket(player, uid, price)
 	return true, price
 end
 
+-- Text über den Roblox-Filter schicken. Gibt nil zurück, wenn er nicht erlaubt ist.
+local function filterName(player, text)
+	local ok, result = pcall(function()
+		local filtered = TextService:FilterStringAsync(text, player.UserId)
+		return filtered:GetNonChatStringForBroadcastAsync()
+	end)
+	if not ok or type(result) ~= "string" then
+		return nil
+	end
+	-- Wurde etwas ausgeblendet (###), lehnen wir den Namen ab
+	if string.find(result, "#") and not string.find(text, "#") then
+		return nil
+	end
+	return result
+end
+
+local MAX_NAME = 30
+
+function BuildService.Rename(player, kind, uid, text)
+	local data = Services.DataService.Get(player)
+	local plot = ownPlot(player)
+	if not data or not plot or type(text) ~= "string" then
+		return false, "msg_not_owner"
+	end
+	text = string.gsub(text, "^%s+", "")
+	text = string.gsub(text, "%s+$", "")
+	text = string.gsub(text, "[%c]", "")
+	local length = utf8.len(text)
+	if not length or length < 1 or length > MAX_NAME then
+		return false, "msg_name_invalid"
+	end
+	local filtered = filterName(player, text)
+	if not filtered then
+		return false, "msg_name_invalid"
+	end
+	if kind == "park" then
+		data.parkName = filtered
+		Services.PlotService.RefreshParkName(plot)
+	elseif kind == "item" and type(uid) == "number" then
+		local entry = plot.items[uid]
+		if not entry or not entry.complete then
+			return false, "msg_cannot_remove"
+		end
+		local def = Catalog.Get(entry.data.id)
+		if def.category ~= "ride" and def.category ~= "stall" then
+			return false, "msg_cannot_remove"
+		end
+		entry.data.name = filtered
+		Services.PlotService.ApplyItemName(plot, entry)
+	else
+		return false, "msg_name_invalid"
+	end
+	Services.EconomyService.Notify(player, "msg_renamed", filtered)
+	return true, filtered
+end
+
 -- Restzeit einer Baustelle
 local function remaining(item)
 	return math.max(0, (item.finishAt or 0) - os.time())
@@ -229,6 +286,9 @@ function BuildService.Start()
 	end
 	Remotes.Get("SetTicket").OnServerInvoke = function(player, uid, price)
 		return BuildService.SetTicket(player, uid, price)
+	end
+	Remotes.Get("Rename").OnServerInvoke = function(player, kind, uid, text)
+		return BuildService.Rename(player, kind, uid, text)
 	end
 	Remotes.Get("InstantFinish").OnServerInvoke = function(player, uid)
 		return BuildService.RequestInstantFinish(player, uid)

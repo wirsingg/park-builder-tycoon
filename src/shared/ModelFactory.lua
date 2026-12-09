@@ -178,6 +178,31 @@ local function iconBillboard(parent, text, height)
 	return bb
 end
 
+-- Beschriftbares Schild (Name wird vom Server gesetzt)
+local function nameGui(signPart)
+	for _, face in ipairs({ Enum.NormalId.Front, Enum.NormalId.Back }) do
+		local gui = Instance.new("SurfaceGui")
+		gui.Name = "NameSign"
+		gui.Face = face
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 50
+		gui.LightInfluence = 0
+		local label = Instance.new("TextLabel")
+		label.Name = "Label"
+		label.BackgroundTransparency = 1
+		label.Size = UDim2.new(1, -10, 1, -6)
+		label.Position = UDim2.new(0, 5, 0, 3)
+		label.Text = ""
+		label.TextScaled = true
+		label.Font = Enum.Font.FredokaOne
+		label.TextColor3 = Color3.fromRGB(255, 255, 255)
+		label.TextStrokeTransparency = 0.3
+		label.Parent = gui
+		gui.Parent = signPart
+	end
+end
+ModelFactory.NameGui = nameGui
+
 -- Einstiegspfosten mit Schild (dort erscheint der "Einsteigen"-Knopf)
 local function entrancePost(model, x, z, icon, color)
 	local post = part(model, {
@@ -186,13 +211,14 @@ local function entrancePost(model, x, z, icon, color)
 		CFrame = CFrame.new(x, 2, z),
 		Color = C.white,
 	})
-	part(model, {
+	local sign = part(model, {
 		Name = "EntranceSign",
-		Size = Vector3.new(2.6, 1.6, 0.3),
-		CFrame = CFrame.new(x, 4.4, z),
+		Size = Vector3.new(5.4, 1.5, 0.3),
+		CFrame = CFrame.new(x, 4.6, z),
 		Color = color or C.yellow,
 	})
-	iconBillboard(post, icon, 4.2)
+	nameGui(sign)
+	iconBillboard(post, icon, 5.2)
 	return post
 end
 
@@ -224,6 +250,123 @@ builders.PathGravel = function()
 end
 builders.PathWood = function()
 	return buildPath("PathWood", C.wood, Enum.Material.WoodPlanks)
+end
+
+local function tile(model, color, material)
+	return part(model, {
+		Name = "Tile",
+		Size = Vector3.new(CELL, 0.3, CELL),
+		CFrame = CFrame.new(0, 0.15, 0),
+		Color = color,
+		Material = material or Enum.Material.SmoothPlastic,
+	})
+end
+
+local function inlay(model, size, x, z, color, extra)
+	local props = { Size = Vector3.new(size.X, 0.06, size.Y), CFrame = CFrame.new(x, 0.32, z), Color = color, CanCollide = false }
+	for k, v in pairs(extra or {}) do
+		props[k] = v
+	end
+	return part(model, props)
+end
+
+local function disc(model, diameter, color, y, extra)
+	return cylinder(model, CFrame.new(0, y or 0.32, 0), diameter, 0.06, color, extra)
+end
+
+builders.PathCobble = function()
+	local model = newModel("PathCobble")
+	tile(model, Color3.fromRGB(120, 120, 130), Enum.Material.Slate)
+	local stones = { { -1, -1, 1.7 }, { 1, -1, 1.5 }, { -1, 1, 1.5 }, { 1, 1, 1.7 }, { 0, 0, 1.2 } }
+	local shades = { Color3.fromRGB(175, 170, 165), Color3.fromRGB(150, 145, 140), Color3.fromRGB(190, 185, 175) }
+	for i, st in ipairs(stones) do
+		local p = cylinder(model, CFrame.new(st[1], 0.32, st[2]), st[3], 0.08, shades[(i % 3) + 1])
+		p.CanCollide = false
+	end
+	return model
+end
+
+builders.PathBrick = function()
+	local model = newModel("PathBrick")
+	tile(model, Color3.fromRGB(230, 215, 200))
+	local brick = Color3.fromRGB(200, 90, 70)
+	local brick2 = Color3.fromRGB(180, 75, 60)
+	for row = 0, 3 do
+		local z = -1.5 + row
+		if row % 2 == 0 then
+			inlay(model, Vector2.new(1.85, 0.85), -1, z, brick)
+			inlay(model, Vector2.new(1.85, 0.85), 1, z, brick2)
+		else
+			inlay(model, Vector2.new(0.9, 0.85), -1.5, z, brick2)
+			inlay(model, Vector2.new(1.85, 0.85), 0, z, brick)
+			inlay(model, Vector2.new(0.9, 0.85), 1.5, z, brick2)
+		end
+	end
+	return model
+end
+
+builders.PathChecker = function()
+	local model = newModel("PathChecker")
+	tile(model, C.white)
+	inlay(model, Vector2.new(2, 2), -1, -1, C.pink)
+	inlay(model, Vector2.new(2, 2), 1, 1, C.pink)
+	return model
+end
+
+builders.PathMarble = function()
+	local model = newModel("PathMarble")
+	tile(model, Color3.fromRGB(240, 240, 245), Enum.Material.Marble)
+	disc(model, 3.4, C.blue, 0.32, { Material = Enum.Material.Marble, CanCollide = false })
+	disc(model, 2.2, C.white, 0.35, { Material = Enum.Material.Marble, CanCollide = false })
+	local d = inlay(model, Vector2.new(1.1, 1.1), 0, 0, C.yellow, { Material = Enum.Material.Marble })
+	d.CFrame = CFrame.new(0, 0.38, 0) * CFrame.Angles(0, math.pi / 4, 0)
+	return model
+end
+
+builders.PathRainbow = function()
+	local model = newModel("PathRainbow")
+	tile(model, C.white)
+	local colors = { C.red, C.orange, C.yellow, C.lime, C.blue, C.purple }
+	for i, color in ipairs(colors) do
+		inlay(model, Vector2.new(4 / 6, 4), -2 + (i - 0.5) * 4 / 6, 0, color)
+	end
+	return model
+end
+
+builders.PathStar = function()
+	local model = newModel("PathStar")
+	tile(model, Color3.fromRGB(45, 50, 110))
+	local a = inlay(model, Vector2.new(2.2, 2.2), 0, 0, C.yellow, { Material = Enum.Material.Neon })
+	local b = inlay(model, Vector2.new(2.2, 2.2), 0, 0, C.yellow, { Material = Enum.Material.Neon })
+	b.CFrame = CFrame.new(0, 0.33, 0) * CFrame.Angles(0, math.pi / 4, 0)
+	a.CFrame = CFrame.new(0, 0.32, 0)
+	return model
+end
+
+builders.PathCandy = function()
+	local model = newModel("PathCandy")
+	tile(model, Color3.fromRGB(190, 245, 225))
+	local dots = { { -1, -1, C.pink }, { 1, -1, C.yellow }, { -1, 1, C.purple }, { 1, 1, C.pink }, { 0, 0, C.white } }
+	for _, dot in ipairs(dots) do
+		local p = cylinder(model, CFrame.new(dot[1], 0.32, dot[2]), 1.3, 0.06, dot[3])
+		p.CanCollide = false
+	end
+	return model
+end
+
+builders.TreeGiant = function()
+	local model = newModel("TreeGiant")
+	cylinder(model, CFrame.new(0, 5, 0), 2.4, 10, C.brown)
+	for i = 0, 3 do
+		local a = i / 4 * math.pi * 2 + 0.4
+		local root = part(model, { Size = Vector3.new(0.9, 0.9, 3), Color = C.brown })
+		root.CFrame = CFrame.new(math.cos(a) * 1.4, 0.4, math.sin(a) * 1.4) * CFrame.Angles(0, -a + math.pi / 2, 0)
+	end
+	ball(model, Vector3.new(0, 14, 0), 11, C.green)
+	ball(model, Vector3.new(3.5, 12, 1.5), 7, C.lime)
+	ball(model, Vector3.new(-3.2, 12.5, -1.5), 7.5, C.darkGreen)
+	ball(model, Vector3.new(0.5, 18, -0.5), 6, C.lime)
+	return model
 end
 
 builders.TreeOak = function()
@@ -271,7 +414,8 @@ end
 
 builders.Hedge = function()
 	local model = newModel("Hedge")
-	part(model, { Size = Vector3.new(3.8, 2.4, 3.8), CFrame = CFrame.new(0, 1.2, 0), Color = C.darkGreen })
+	part(model, { Size = Vector3.new(3.9, 3.4, 3.9), CFrame = CFrame.new(0, 1.7, 0), Color = C.darkGreen })
+	ball(model, Vector3.new(0, 3.6, 0), 2.2, C.green)
 	return model
 end
 
@@ -361,8 +505,9 @@ local function buildStall(itemId, main, stripe, icon, propBuilder)
 		local awning = part(model, { Size = Vector3.new(1.1, 0.25, 5.6), Color = color })
 		awning.CFrame = CFrame.new(-2.75 + i * 1.1, 6.2, 0) * CFrame.Angles(math.rad(-12), 0, 0)
 	end
-	local sign = part(model, { Name = "Sign", Size = Vector3.new(3, 1.6, 0.3), CFrame = CFrame.new(0, 7.6, 2.4), Color = C.white })
-	iconBillboard(sign, icon, 0.2)
+	local sign = part(model, { Name = "Sign", Size = Vector3.new(6, 1.6, 0.3), CFrame = CFrame.new(0, 7.6, 2.4), Color = stripe })
+	nameGui(sign)
+	iconBillboard(sign, icon, 2.2)
 	if propBuilder then
 		propBuilder(model)
 	end
@@ -732,6 +877,12 @@ end
 -- Öffentliche Funktionen
 ---------------------------------------------------------------------------
 
+-- Deko etwas größer darstellen (Grundfläche bleibt gleich, Baumkronen dürfen überstehen)
+local DECO_SCALE = {
+	TreeOak = 1.9, TreePine = 2, TreePalm = 1.9, TreeCherry = 1.9,
+	Lamp = 1.4, Bench = 1.15, Bin = 1.2, FlowerBed = 1.1,
+}
+
 function ModelFactory.Build(itemId)
 	local builder = builders[itemId]
 	if not builder then
@@ -739,7 +890,17 @@ function ModelFactory.Build(itemId)
 		local model = newModel(itemId)
 		return model
 	end
-	return builder()
+	local model = builder()
+	local scale = DECO_SCALE[itemId]
+	if scale then
+		local base = model.PrimaryPart
+		local size = base.Size
+		local cf = base.CFrame
+		model:ScaleTo(scale)
+		base.Size = size
+		base.CFrame = cf
+	end
+	return model
 end
 
 -- Baustellen-Modell mit Absperrung und Countdown-Schild
