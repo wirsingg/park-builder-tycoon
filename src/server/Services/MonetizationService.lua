@@ -97,11 +97,14 @@ local function grant(player, key)
 		return false
 	end
 	local Economy = Services.EconomyService
-	if key == "InfernoDrop" then
-		data.specials.InfernoDrop = true
-		Economy.MarkDirty(player)
-		Economy.Notify(player, "msg_special_bought", Catalog.Name("InfernoDrop", data.lang))
-		return true
+	for _, specialId in ipairs({ "InfernoDrop", "ChainTower" }) do
+		local def = Catalog.Get(specialId)
+		if def and def.product == key then
+			data.specials[specialId] = true
+			Economy.MarkDirty(player)
+			Economy.Notify(player, "msg_special_bought", Catalog.Name(specialId, data.lang))
+			return true
+		end
 	end
 	for _, pack in ipairs(Config.SpecialCoinPacks) do
 		if pack.product == key then

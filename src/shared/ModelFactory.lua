@@ -423,9 +423,28 @@ builders.Hedge = function()
 	return model
 end
 
+-- Randstücke als Untermodelle (EdgeXn/EdgeXp/EdgeZn/EdgeZp bzw. RailXn/RailXp):
+-- liegen gleiche Bauteile nebeneinander, blendet der Server die gemeinsamen Ränder aus -> ein großes Element
+local function edgeGroup(model, name)
+	local m = Instance.new("Model")
+	m.Name = name
+	m.Parent = model
+	return m
+end
+
 builders.FlowerBed = function()
 	local model = newModel("FlowerBed")
-	part(model, { Size = Vector3.new(3.4, 0.5, 3.4), CFrame = CFrame.new(0, 0.25, 0), Color = C.brown })
+	-- Erde füllt das ganze Feld, damit nebeneinander gebaute Beete nahtlos verschmelzen
+	part(model, { Name = "Soil", Size = Vector3.new(4, 0.5, 4), CFrame = CFrame.new(0, 0.25, 0), Color = C.brown })
+	local stone = Color3.fromRGB(205, 195, 180)
+	for _, e in ipairs({
+		{ "EdgeXn", Vector3.new(0.35, 0.7, 4), Vector3.new(-1.825, 0.35, 0) },
+		{ "EdgeXp", Vector3.new(0.35, 0.7, 4), Vector3.new(1.825, 0.35, 0) },
+		{ "EdgeZn", Vector3.new(4, 0.7, 0.35), Vector3.new(0, 0.35, -1.825) },
+		{ "EdgeZp", Vector3.new(4, 0.7, 0.35), Vector3.new(0, 0.35, 1.825) },
+	}) do
+		part(edgeGroup(model, e[1]), { Size = e[2], CFrame = CFrame.new(e[3]), Color = stone })
+	end
 	local colors = { C.red, C.yellow, C.pink, C.purple, C.white, C.orange }
 	local i = 1
 	for x = -1, 1 do
@@ -471,7 +490,17 @@ end
 builders.Bin = function()
 	local model = newModel("Bin")
 	cylinder(model, CFrame.new(0, 0.9, 0), 1.4, 1.8, C.green)
-	cylinder(model, CFrame.new(0, 1.9, 0), 1.6, 0.25, C.darkGreen)
+	-- Deckel als Untermodell mit Scharnier hinten oben (klappt beim Einwerfen nach hinten auf)
+	local lid = Instance.new("Model")
+	lid.Name = "Lid"
+	local hinge = part(lid, {
+		Name = "Joint", Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(0, 2.0, -0.75),
+		Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false,
+	})
+	lid.PrimaryPart = hinge
+	cylinder(lid, CFrame.new(0, 1.9, 0), 1.6, 0.25, C.darkGreen)
+	ball(lid, Vector3.new(0, 2.05, 0.5), 0.3, C.darkGreen) -- Griff
+	lid.Parent = model
 	return model
 end
 
@@ -832,14 +861,17 @@ end
 builders.BridgeWood = function()
 	local model = newModel("BridgeWood")
 	for i = 0, 3 do
-		part(model, { Size = Vector3.new(3.8, 0.3, 0.95), CFrame = CFrame.new(0, 0.55, -1.5 + i), Color = (i % 2 == 0) and C.wood or Color3.fromRGB(165, 115, 70), Material = Enum.Material.WoodPlanks })
+		part(model, { Size = Vector3.new(4, 0.3, 0.95), CFrame = CFrame.new(0, 0.55, -1.5 + i), Color = (i % 2 == 0) and C.wood or Color3.fromRGB(165, 115, 70), Material = Enum.Material.WoodPlanks })
 	end
-	part(model, { Size = Vector3.new(3.4, 0.4, 4), CFrame = CFrame.new(0, 0.25, 0), Color = C.brown, Transparency = 0 })
-	for _, x in ipairs({ -1.85, 1.85 }) do
+	part(model, { Size = Vector3.new(4, 0.4, 4), CFrame = CFrame.new(0, 0.25, 0), Color = C.brown, Transparency = 0 })
+	-- Geländer links/rechts als eigene Gruppen (fallen weg, wenn Brücken nebeneinander liegen)
+	for _, side in ipairs({ { "RailXn", -1.85 }, { "RailXp", 1.85 } }) do
+		local rail = edgeGroup(model, side[1])
+		local x = side[2]
 		for _, z in ipairs({ -1.7, 1.7 }) do
-			part(model, { Size = Vector3.new(0.3, 1.5, 0.3), CFrame = CFrame.new(x, 1.3, z), Color = C.brown })
+			part(rail, { Size = Vector3.new(0.3, 1.5, 0.3), CFrame = CFrame.new(x, 1.3, z), Color = C.brown })
 		end
-		part(model, { Size = Vector3.new(0.25, 0.25, 4), CFrame = CFrame.new(x, 1.95, 0), Color = C.wood })
+		part(rail, { Size = Vector3.new(0.25, 0.25, 4), CFrame = CFrame.new(x, 1.95, 0), Color = C.wood })
 	end
 	return model
 end
@@ -851,19 +883,21 @@ builders.BridgeStone = function()
 	local rampLen = math.sqrt(4 * 4 + (h - 0.3) ^ 2)
 	local angle = math.atan((h - 0.3) / 4)
 	-- Rampen und Scheitel
-	local r1 = part(model, { Size = Vector3.new(3.8, 0.4, rampLen), Color = stone, Material = Enum.Material.Cobblestone })
+	local r1 = part(model, { Size = Vector3.new(4, 0.4, rampLen), Color = stone, Material = Enum.Material.Cobblestone })
 	r1.CFrame = CFrame.new(0, (0.3 + h) / 2, -4) * CFrame.Angles(angle, 0, 0)
-	local r2 = part(model, { Size = Vector3.new(3.8, 0.4, rampLen), Color = stone, Material = Enum.Material.Cobblestone })
+	local r2 = part(model, { Size = Vector3.new(4, 0.4, rampLen), Color = stone, Material = Enum.Material.Cobblestone })
 	r2.CFrame = CFrame.new(0, (0.3 + h) / 2, 4) * CFrame.Angles(-angle, 0, 0)
-	part(model, { Size = Vector3.new(3.8, 0.4, 4.2), CFrame = CFrame.new(0, h, 0), Color = stone, Material = Enum.Material.Cobblestone })
-	-- Brüstungen
-	for _, x in ipairs({ -2, 2 }) do
-		local w1 = part(model, { Size = Vector3.new(0.4, 0.8, rampLen), Color = C.white })
+	part(model, { Size = Vector3.new(4, 0.4, 4.2), CFrame = CFrame.new(0, h, 0), Color = stone, Material = Enum.Material.Cobblestone })
+	-- Brüstungen (eigene Gruppen, fallen weg, wenn Brücken nebeneinander liegen)
+	for _, side in ipairs({ { "RailXn", -1.8 }, { "RailXp", 1.8 } }) do
+		local rail = edgeGroup(model, side[1])
+		local x = side[2]
+		local w1 = part(rail, { Size = Vector3.new(0.4, 0.8, rampLen), Color = C.white })
 		w1.CFrame = r1.CFrame * CFrame.new(x, 0.6, 0)
-		local w2 = part(model, { Size = Vector3.new(0.4, 0.8, rampLen), Color = C.white })
+		local w2 = part(rail, { Size = Vector3.new(0.4, 0.8, rampLen), Color = C.white })
 		w2.CFrame = r2.CFrame * CFrame.new(x, 0.6, 0)
-		part(model, { Size = Vector3.new(0.4, 0.8, 4.2), CFrame = CFrame.new(x, h + 0.6, 0), Color = C.white })
-		ball(model, Vector3.new(x, h + 1.2, 0), 0.6, C.yellow)
+		part(rail, { Size = Vector3.new(0.4, 0.8, 4.2), CFrame = CFrame.new(x, h + 0.6, 0), Color = C.white })
+		ball(rail, Vector3.new(x, h + 1.2, 0), 0.6, C.yellow)
 	end
 	-- Bogen darunter
 	local arch = part(model, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(3.6, 3, 3), Color = Color3.fromRGB(150, 145, 135) })
@@ -1523,6 +1557,133 @@ builders.WoodenCoaster = function()
 		car:SetAttribute("Index", i)
 	end
 	entrancePost(model, -6, 19.4, "🎢", C.red)
+	return model
+end
+
+-- Himmels-Kettenkarussell (6 x 6, Robux-Special): Träger fährt hoch und dreht sich, Gondeln schwingen aus
+builders.ChainTower = function()
+	local model = newModel("ChainTower")
+	cylinder(model, CFrame.new(0, 0.3, 0), 22, 0.6, C.cream)
+	cylinder(model, CFrame.new(0, 0.65, 0), 20, 0.1, C.purple)
+	-- Turm mit Lichtringen und Spitze
+	cylinder(model, CFrame.new(0, 15, 0), 2.4, 30, C.white)
+	for y = 4, 28, 4 do
+		cylinder(model, CFrame.new(0, y, 0), 2.7, 0.4, C.yellow, { Material = Enum.Material.Neon })
+	end
+	cylinder(model, CFrame.new(0, 30.4, 0), 4.5, 0.8, C.purple)
+	local tip = part(model, { Class = "WedgePart", Size = Vector3.new(0.4, 3, 2), CFrame = CFrame.new(0, 32.3, 0), Color = C.yellow })
+	tip.CFrame = CFrame.new(0, 32.3, 0)
+	ball(model, Vector3.new(0, 34, 0), 1.2, C.yellow, { Material = Enum.Material.Neon })
+
+	-- Träger (Pivot = Unterkante, y 8 in Ruhe)
+	local carrier = subModel(model, "Carrier", CFrame.new(0, 8, 0))
+	cylinder(carrier, CFrame.new(0, 9, 0), 3.6, 2, C.purple)
+	local roof = cylinder(carrier, CFrame.new(0, 9.6, 0), 20, 0.8, C.blue)
+	roof.Name = "Roof"
+	for i = 0, 11 do
+		local a = i / 12 * math.pi * 2
+		local color = RAINBOW[(i % #RAINBOW) + 1]
+		local flap = part(carrier, { Size = Vector3.new(5.2, 0.3, 1.2), Color = color })
+		flap.CFrame = CFrame.new(math.cos(a) * 10, 9.2, math.sin(a) * 10) * CFrame.Angles(0, -a + math.pi / 2, 0) * CFrame.Angles(math.rad(-25), 0, 0)
+		ball(carrier, Vector3.new(math.cos(a) * 9.6, 10.2, math.sin(a) * 9.6), 0.5, C.yellow, { Material = Enum.Material.Neon })
+	end
+	cylinder(carrier, CFrame.new(0, 10.4, 0), 12, 0.8, C.pink)
+
+	-- 12 Gondeln an Ketten (Pivot = Aufhängepunkt, Radius 9, lokale +X zeigt nach innen)
+	for i = 1, 12 do
+		local a = (i - 1) / 12 * math.pi * 2
+		local hang = Vector3.new(math.cos(a) * 9, 8, math.sin(a) * 9)
+		local tangent = Vector3.new(-math.sin(a), 0, math.cos(a))
+		local pivotCF = CFrame.lookAt(hang, hang + tangent)
+		local swing = subModel(model, "Swing" .. i, pivotCF)
+		swing:SetAttribute("Angle", a)
+		local color = RAINBOW[((i - 1) % #RAINBOW) + 1]
+		for _, x in ipairs({ -0.5, 0.5 }) do
+			part(swing, { Size = Vector3.new(0.12, 5, 0.12), CFrame = pivotCF * CFrame.new(x, -2.5, 0), Color = C.grey, Material = Enum.Material.Metal })
+		end
+		part(swing, { Size = Vector3.new(1.6, 0.3, 1.5), CFrame = pivotCF * CFrame.new(0, -5.2, 0), Color = color })
+		part(swing, { Size = Vector3.new(1.6, 1.4, 0.25), CFrame = pivotCF * CFrame.new(0, -4.6, 0.7), Color = color })
+		part(swing, { Size = Vector3.new(0.8, 0.2, 0.3), CFrame = pivotCF * CFrame.new(0, -5.3, -1), Color = C.white })
+		seat(swing, pivotCF * CFrame.new(0, -5.5, 0) * CFrame.new(0, 0.5, 0), color)
+	end
+	entrancePost(model, 11, 11, "🌀", C.purple)
+	return model
+end
+
+-- Schaukelschiff (4 x 6): Boot pendelt um die Achse in 14 Studs Höhe
+builders.SwingShip = function()
+	local model = newModel("SwingShip")
+	part(model, { Size = Vector3.new(16, 0.4, 24), CFrame = CFrame.new(0, 0.2, 0), Color = C.cream })
+	-- A-Gestelle links/rechts
+	for _, x in ipairs({ -7, 7 }) do
+		for _, z in ipairs({ -6, 6 }) do
+			beam(model, Vector3.new(x, 0.4, z), Vector3.new(x, 14, 0), 0.8, C.red)
+		end
+		cylinder(model, CFrame.new(x, 14, 0), 1.4, 1.4, C.yellow)
+	end
+	part(model, { Size = Vector3.new(14, 0.6, 0.6), CFrame = CFrame.new(0, 14, 0), Color = C.grey, Material = Enum.Material.Metal })
+
+	local boat = subModel(model, "Boat", CFrame.new(0, 14, 0))
+	-- Rumpf
+	part(boat, { Size = Vector3.new(5, 1.2, 14), CFrame = CFrame.new(0, 2.1, 0), Color = C.wood, Material = Enum.Material.WoodPlanks })
+	for _, x in ipairs({ -2.4, 2.4 }) do
+		part(boat, { Size = Vector3.new(0.3, 1.8, 15), CFrame = CFrame.new(x, 3, 0), Color = C.brown })
+	end
+	for _, z in ipairs({ -8, 8 }) do
+		local bow = part(boat, { Class = "WedgePart", Size = Vector3.new(5, 3.4, 2.4), Color = C.brown })
+		bow.CFrame = CFrame.new(0, 3.2, z) * CFrame.Angles(0, (z < 0) and 0 or math.pi, 0)
+	end
+	-- Galionsfigur-Stern und Wimpel
+	ball(boat, Vector3.new(0, 5.2, -9), 1, C.yellow, { Material = Enum.Material.Neon })
+	ball(boat, Vector3.new(0, 5.2, 9), 1, C.yellow, { Material = Enum.Material.Neon })
+	-- Arme zur Achse
+	for _, x in ipairs({ -2, 2 }) do
+		for _, z in ipairs({ -6, 6 }) do
+			beam(boat, Vector3.new(x, 3, z), Vector3.new(x * 2.2, 14, 0), 0.5, C.grey)
+		end
+	end
+	-- Sitzreihen, Blick zur Bootsmitte
+	for _, z in ipairs({ -6, -3, 3, 6 }) do
+		for _, x in ipairs({ -1.2, 1.2 }) do
+			local pos = Vector3.new(x, 3.3, z)
+			seat(boat, CFrame.lookAt(pos, Vector3.new(x, 3.3, 0)), C.blue)
+		end
+		part(boat, { Size = Vector3.new(4.4, 0.3, 0.4), CFrame = CFrame.new(0, 4, z + ((z < 0) and 0.9 or -0.9)), Color = C.yellow })
+	end
+	entrancePost(model, 7, 11, "⛵", C.blue)
+	return model
+end
+
+-- Frosch-Hüpfturm (3 x 3): Sitzring hüpft am Mast hoch
+builders.JumpTower = function()
+	local model = newModel("JumpTower")
+	cylinder(model, CFrame.new(0, 0.3, 0), 11, 0.6, C.lime)
+	cylinder(model, CFrame.new(0, 7.3, 0), 1.6, 14, C.green)
+	-- Froschkopf oben
+	ball(model, Vector3.new(0, 15, 0), 3.4, C.lime)
+	for _, x in ipairs({ -0.9, 0.9 }) do
+		ball(model, Vector3.new(x, 16.4, -0.8), 1.2, C.white)
+		ball(model, Vector3.new(x, 16.5, -1.3), 0.5, C.black)
+	end
+	part(model, { Size = Vector3.new(1.8, 0.2, 0.2), CFrame = CFrame.new(0, 14.4, -1.65), Color = C.red })
+	-- Seerosen-Deko am Boden
+	for i = 0, 3 do
+		local a = i / 4 * math.pi * 2 + 0.4
+		cylinder(model, CFrame.new(math.cos(a) * 4.6, 0.65, math.sin(a) * 4.6), 1.8, 0.1, C.green)
+	end
+
+	local ring = subModel(model, "Ring", CFrame.new(0, 1.5, 0))
+	cylinder(ring, CFrame.new(0, 1.5, 0), 2.4, 1.6, C.yellow)
+	for i = 0, 5 do
+		local a = i / 6 * math.pi * 2
+		local dir = Vector3.new(math.cos(a), 0, math.sin(a))
+		local pos = Vector3.new(0, 1.5, 0) + dir * 3.2
+		beam(ring, Vector3.new(0, 1.5, 0), pos, 0.4, C.green)
+		part(ring, { Size = Vector3.new(1.6, 0.4, 1.4), CFrame = CFrame.lookAt(pos, pos + dir) * CFrame.new(0, -0.3, 0), Color = C.lime })
+		part(ring, { Size = Vector3.new(1.6, 1.6, 0.3), CFrame = CFrame.lookAt(pos, pos + dir) * CFrame.new(0, 0.5, 0.75), Color = RAINBOW[(i % #RAINBOW) + 1] })
+		seat(ring, CFrame.lookAt(pos, pos + dir), C.lime)
+	end
+	entrancePost(model, 5, 5, "🐸", C.lime)
 	return model
 end
 

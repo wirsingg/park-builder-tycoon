@@ -92,7 +92,7 @@ Catalog.Items = {
 	},
 	Lamp = {
 		category = "deco", name = { de = "Laterne", en = "Lamp Post" },
-		size = { 1, 1 }, cost = 35, buildTime = 3, rep = 5, icon = "🏮", tags = { light = true }, overPath = true,
+		size = { 1, 1 }, cost = 35, buildTime = 3, rep = 5, icon = "🏮", tags = { light = true }, overPath = true, anywhere = true,
 	},
 	Fountain = {
 		category = "deco", name = { de = "Springbrunnen", en = "Fountain" },
@@ -221,6 +221,16 @@ Catalog.Items = {
 		size = { 5, 5 }, cost = 1500, buildTime = 60, rep = 5, icon = "☕",
 		ticket = 15, capacity = 12, duration = 25, rideType = "Teacups",
 	},
+	JumpTower = {
+		category = "ride", name = { de = "Frosch-Hüpfturm", en = "Froggy Hop Tower" },
+		size = { 3, 3 }, cost = 1800, buildTime = 90, rep = 6, icon = "🐸",
+		ticket = 12, capacity = 6, duration = 18, rideType = "JumpTower",
+	},
+	SwingShip = {
+		category = "ride", name = { de = "Schaukelschiff", en = "Swinging Ship" },
+		size = { 4, 6 }, cost = 9000, buildTime = 900, rep = 18, icon = "⛵",
+		ticket = 30, capacity = 8, duration = 26, rideType = "SwingShip",
+	},
 	FerrisWheel = {
 		category = "ride", name = { de = "Riesenrad", en = "Ferris Wheel" },
 		size = { 6, 4 }, cost = 12000, buildTime = 1200, rep = 20, icon = "🎡",
@@ -266,6 +276,16 @@ Catalog.Items = {
 			en = "Free fall through a glowing volcano shaft",
 		},
 	},
+	ChainTower = {
+		category = "ride", name = { de = "Himmels-Kettenkarussell", en = "Sky Swinger" },
+		size = { 6, 6 }, cost = 50000, buildTime = 10800, rep = 0, icon = "🌀",
+		ticket = 80, capacity = 12, duration = 26, rideType = "ChainTower",
+		special = true, robux = 449, product = "ChainTower",
+		description = {
+			de = "Riesiges Kettenkarussell: fährt am Turm hoch, dreht sich, die Gondeln fliegen nach außen",
+			en = "Giant swing ride: rises up the tower, spins, and the seats fly outward",
+		},
+	},
 }
 
 -- Reihenfolge für das Baumenü
@@ -274,7 +294,7 @@ Catalog.Order = {
 	deco = { "TreeOak", "TreePine", "Hedge", "FlowerBed", "Bench", "Bin", "Lamp", "Fountain", "TreePalm", "TreeGiant", "TreeCherry" },
 	water = { "Water", "PondSmall", "PondLarge", "BridgeWood", "BridgeStone" },
 	stall = { "Lemonade", "SnackStall", "IceCream", "Popcorn", "Currywurst", "Burger", "Milkshake", "Donut", "Pizza", "Cafe", "Restaurant", "BalloonStall", "Toilet", "Bin" },
-	ride = { "Carousel", "Teacups", "ViewTower", "WaterSlide", "FerrisWheel", "GiantSlide", "BumperCars", "BowlingAlley", "LogFlume", "WoodenCoaster", "InfernoDrop" },
+	ride = { "Carousel", "Teacups", "JumpTower", "SwingShip", "ViewTower", "WaterSlide", "FerrisWheel", "GiantSlide", "BumperCars", "BowlingAlley", "LogFlume", "WoodenCoaster", "InfernoDrop", "ChainTower" },
 }
 
 -- Aufbau des Baumenüs: Hauptkategorie -> Unterkategorie -> Bauteile
@@ -303,11 +323,11 @@ Catalog.Menu = {
 		{ id = "facilities", icon = "🚻", items = { "Toilet", "Bin", "JanitorHut", "Bench" } },
 	} },
 	{ id = "rides", icon = "🎢", subs = {
-		{ id = "rides_small", icon = "🎠", items = { "Carousel", "Teacups" } },
-		{ id = "rides_medium", icon = "🎡", items = { "WaterSlide", "FerrisWheel", "GiantSlide", "BumperCars", "BowlingAlley" } },
+		{ id = "rides_small", icon = "🎠", items = { "Carousel", "Teacups", "JumpTower" } },
+		{ id = "rides_medium", icon = "🎡", items = { "SwingShip", "WaterSlide", "FerrisWheel", "GiantSlide", "BumperCars", "BowlingAlley" } },
 		{ id = "rides_large", icon = "🎢", items = { "LogFlume", "WoodenCoaster" } },
 		{ id = "attractions", icon = "🗼", items = { "ViewTower" } },
-		{ id = "specials", icon = "🌋", items = { "InfernoDrop" } },
+		{ id = "specials", icon = "🌋", items = { "InfernoDrop", "ChainTower" } },
 	} },
 }
 
@@ -380,6 +400,10 @@ function Catalog.CanStackOn(itemId, otherId)
 		return other.water == true
 	end
 	if item.overPath then
+		if item.anywhere then
+			-- Laternen: auf Wege, Brücken, Wasser und Blumenbeete – nur nicht in Fahrgeschäfte/Stände
+			return other.category == "path" or other.category == "water" or otherId == "FlowerBed"
+		end
 		return other.category == "path"
 	end
 	return false
