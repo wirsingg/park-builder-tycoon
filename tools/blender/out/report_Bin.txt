@@ -1,0 +1,1 @@
+Bin            tris=  2048 meshparts= 11 fbx=  0.4 MB groups=Lid,Static

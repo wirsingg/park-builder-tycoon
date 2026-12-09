@@ -177,13 +177,23 @@ def build_Bench(mb):
 
 def build_Bin(mb):
     S = "Static"
-    # Endgröße (Skalierung 1.2): d 1.7, h 2.2
-    mb.cyl(1.75, 1.9, T(0, 1.05, 0), m("metal", "2e6b3a"), S, seg=20, d2=1.65)
-    for y in (0.35, 1.0, 1.65):
-        mb.torus(0.86, 0.05, T(0, y, 0), m("metal", "1f4a28"), S, seg=20, segr=4)
-    mb.lathe([(0.95, 2.0), (0.9, 2.2), (0.6, 2.45), (0.01, 2.5)], T(0, 0, 0), m("metal", "1f4a28"), S, seg=20)
-    mb.box((0.7, 0.25, 0.08), T(0, 2.15, 0.82), m("paint", "222222"), S, bevel=0.02)
+    # Endgröße (Skalierung 1.2). Deckel = Gruppe "Lid", Scharnier hinten bei (0, 2.4, -0.9)
+    mb.cyl(1.75, 2.2, T(0, 1.25, 0), m("metal", "2e6b3a"), S, seg=24, d2=1.65)
+    for y in (0.4, 1.2, 2.0):
+        mb.torus(0.86, 0.05, T(0, y, 0), m("metal", "1f4a28"), S, seg=24, segr=4)
+    mb.torus(0.86, 0.08, T(0, 2.35, 0), m("metal", "1f4a28"), S, seg=24, segr=6)
+    mb.cyl(1.55, 0.05, T(0, 2.2, 0), m("rubber", "151515"), S, seg=20)          # dunkles Inneres
+    mb.blob(0.7, T(0.25, 2.25, 0.15), m("paint", "e8e4d8"), S, subdiv=1, noise=0.3, seed=3)  # Papierknäuel
+    mb.box((0.7, 0.25, 0.08), T(0, 1.7, 0.85), m("paint", "f3f1ea"), S, bevel=0.02)   # Schild
     mb.cyl(1.0, 0.15, T(0, 0.08, 0), m("concrete", "9a948b"), S, seg=16)
+    # Scharnier-Halter
+    for x in (-0.35, 0.35):
+        mb.box((0.18, 0.3, 0.18), T(x, 2.3, -0.92), m("metal", "steel"), S, bevel=0.03)
+    L = "Lid"
+    mb.lathe([(0.01, 2.36), (0.95, 2.36), (0.95, 2.45), (0.85, 2.6), (0.5, 2.75), (0.01, 2.8)], T(0, 0, 0), m("metal", "3a8a4a"), L, seg=24)
+    mb.cyl(0.2, 0.7, T(0, 2.42, -0.9) @ RZ(math.pi / 2), m("metal", "steel"), L, seg=8)
+    mb.tube([V(-0.3, 2.62, 0.55), V(-0.25, 2.85, 0.6), V(0.25, 2.85, 0.6), V(0.3, 2.62, 0.55)], 0.06, m("metal", "chrome"), L, seg=6)
+    mb.box((0.45, 0.04, 0.45), T(0, 2.79, 0), m("paint", "f3f1ea"), L, bevel=0.0)
 
 
 def build_Lamp(mb):

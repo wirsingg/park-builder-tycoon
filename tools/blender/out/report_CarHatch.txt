@@ -1,0 +1,1 @@
+CarHatch       tris= 11140 meshparts= 15 fbx=  0.6 MB groups=Static
