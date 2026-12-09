@@ -92,16 +92,15 @@ Die Robux-Preise der Pakete stehen zusätzlich in `Config.SpecialCoinPacks`, `Co
 Im Repo liegen **44 detaillierte 3D-Modelle** (alle Fahrgeschäfte, Stände, Toilette, Aussichtsturm, Eingang, Bäume, Deko, Wasser, Brücken, Wege) als FBX mit eingebauten Texturen (Holz, Metall, Ziegel, Stein, Laub …) in `tools/blender/out/fbx/`, und ein **Sound-Paket** mit 51 Geräuschen und 4 Musikstücken in `tools/sounds/out/` (`Sfx.ogg`, `Loops.ogg`, `Music.ogg`).
 Solange nichts hochgeladen ist, läuft das Spiel wie bisher mit den Platzhaltern und ohne Ton. Sobald die Asset-IDs in `src/shared/AssetIds.lua` stehen, tauscht das Spiel die Optik automatisch aus und spielt die Sounds.
 
-### Weg 1 (empfohlen): Alles mit einem Befehl hochladen
+### Weg 1 (empfohlen): Doppelklick auf SPIEL-AKTUALISIEREN.bat (Windows)
 
-1. **API-Schlüssel anlegen:** <https://create.roblox.com/dashboard/credentials> → *Create API Key* → Name z. B. „ParkUpload“ → bei *Access Permissions* die API **Assets** hinzufügen, **Read** und **Write** anhaken → bei *Accepted IP Addresses* `0.0.0.0/0` eintragen → *Save & Generate Key* → Schlüssel kopieren (wird nur einmal gezeigt).
-2. **Deine Benutzer-ID:** dein Roblox-Profil öffnen, die Zahl in der Adresse `roblox.com/users/<ZAHL>/profile`.
-3. Im Repo-Ordner eine Eingabeaufforderung öffnen und ausführen (Python 3 nötig, keine Zusatzpakete):
-   ```
-   python tools/upload_assets.py --key DEIN_SCHLÜSSEL --user DEINE_ID
-   ```
-   Das dauert ein paar Minuten (47 Dateien). Die IDs landen automatisch in `src/shared/AssetIds.lua`. Bricht etwas ab: einfach nochmal starten, Fertiges wird übersprungen.
-4. `python tools/build_rbxlx.py` (oder Rojo) und in Studio auf **Play**. In der Ausgabe steht dann „[MeshLibrary] 44 detaillierte Modelle bereit“.
+1. **API-Schlüssel anlegen** (einmalig, ca. 2 Minuten): <https://create.roblox.com/dashboard/credentials> öffnen → *Create API Key* → Name „ParkUpload“ → unter *Access Permissions* bei *Select API System* **Assets** wählen → *Add API System* → **Read** und **Write** anhaken → bei *Accepted IP Addresses* `0.0.0.0/0` eintragen → *Save & Generate Key* → *Copy Key to Clipboard*. (Der Schlüssel wird nur einmal angezeigt.)
+2. Im entpackten Projektordner **`SPIEL-AKTUALISIEREN.bat` doppelklicken.** Fehlt Python, wird es automatisch installiert; dann die Datei einfach noch einmal doppelklicken.
+3. Wenn das Fenster fragt: **Rechtsklick** (fügt den Schlüssel ein) → **Enter**. Fragt es nach deiner Benutzer-ID: das ist die Zahl in deiner Profiladresse `roblox.com/users/<ZAHL>/profile`.
+4. Warten, bis alles hochgeladen ist (ein paar Minuten, 47 Dateien). Das Skript trägt alle IDs selbst ein und baut am Ende die neue **`ParkBuilderTycoon.rbxlx`** im selben Ordner.
+5. Diese Datei in Roblox Studio öffnen und auf **Play** drücken. In der Ausgabe steht „[MeshLibrary] 44 detaillierte Modelle bereit“.
+
+Bricht etwas ab: einfach nochmal doppelklicken, Fertiges wird übersprungen. Ohne Windows geht dasselbe mit `python tools/upload_assets.py`.
 
 Wichtig: Das Spiel muss **dir** gehören (oder mit `--group GRUPPEN_ID` der Gruppe), sonst darf es die Modelle nicht laden. Audio-Uploads sind bei Roblox auf 10 pro Monat begrenzt (ohne Ausweis-Verifizierung) – wir brauchen nur 3.
 

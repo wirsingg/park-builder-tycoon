@@ -95,6 +95,20 @@ def upload(path, asset_type, name, key, creator, content_type):
     return int(asset_id)
 
 
+def introspect_user(key):
+    """Fragt Roblox, zu welchem Konto der Schlüssel gehört (klappt nicht immer, dann wird gefragt)."""
+    try:
+        req = urllib.request.Request("https://apis.roblox.com/api-keys/v1/introspect",
+                                     data=json.dumps({"apiKey": key}).encode("utf-8"), method="POST")
+        req.add_header("Content-Type", "application/json")
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            data = json.loads(resp.read().decode("utf-8") or "{}")
+        uid = data.get("authorizedUserId") or data.get("ownerId")
+        return str(uid) if uid else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def write_lua(models, sounds):
     with open(ASSET_LUA, encoding="utf-8") as f:
         src = f.read()
@@ -108,14 +122,28 @@ def write_lua(models, sounds):
 
 def main():
     ap = argparse.ArgumentParser(description="Modelle und Sounds zu Roblox hochladen")
-    ap.add_argument("--key", required=True, help="Open-Cloud-API-Schlüssel (Assets: Read + Write)")
+    ap.add_argument("--key", help="Open-Cloud-API-Schlüssel (Assets: Read + Write); fehlt er, wird gefragt")
     ap.add_argument("--user", help="deine Roblox-Benutzer-ID")
     ap.add_argument("--group", help="Gruppen-ID, falls das Spiel einer Gruppe gehört")
     ap.add_argument("--only", default="all", help="all | models | sounds | <ItemId>")
     ap.add_argument("--force", action="store_true", help="auch bereits hochgeladene Dateien neu hochladen")
+    ap.add_argument("--no-build", action="store_true", help="danach KEINE neue .rbxlx bauen")
     args = ap.parse_args()
+    if not args.key:
+        print("Füge deinen Roblox-API-Schlüssel ein (Rechtsklick = Einfügen) und drück Enter:")
+        args.key = input("> ").strip()
+    if not args.key:
+        sys.exit("Kein Schlüssel eingegeben.")
     if not args.user and not args.group:
-        sys.exit("Bitte --user DEINE_USER_ID (oder --group GRUPPEN_ID) angeben.")
+        args.user = introspect_user(args.key)
+        if args.user:
+            print("Dein Roblox-Konto wurde erkannt (Benutzer-ID %s)." % args.user)
+    if not args.user and not args.group:
+        print("Gib deine Roblox-Benutzer-ID ein (die Zahl in der Adresse deines Profils,")
+        print("z. B. roblox.com/users/123456789/profile -> 123456789):")
+        args.user = input("> ").strip()
+    if not args.user and not args.group:
+        sys.exit("Keine Benutzer-ID eingegeben.")
     creator = {"groupId": str(args.group)} if args.group else {"userId": str(args.user)}
 
     state = {}
@@ -164,7 +192,13 @@ def main():
     print("Fertig. %d Modelle und %d Sound-Pakete stehen jetzt in src/shared/AssetIds.lua." % (len(state["models"]), len(state["sounds"])))
     if errors:
         print("%d Fehler - Skript einfach nochmal starten, fertige Dateien werden übersprungen." % errors)
-    print("Danach: python tools/build_rbxlx.py  (oder Rojo) und in Studio testen.")
+    if not args.no_build:
+        import subprocess
+        out = os.path.join(ROOT, "ParkBuilderTycoon.rbxlx")
+        subprocess.run([sys.executable, os.path.join(ROOT, "tools", "build_rbxlx.py"), out], check=False)
+        print()
+        print("NEUE SPIELDATEI: " + out)
+        print("Diese Datei jetzt in Roblox Studio öffnen (Doppelklick) und auf Play drücken.")
 
 
 if __name__ == "__main__":
