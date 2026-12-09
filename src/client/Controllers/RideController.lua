@@ -8,6 +8,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ProximityPromptService = game:GetService("ProximityPromptService")
+local ContextActionService = game:GetService("ContextActionService")
 local CollectionService = game:GetService("CollectionService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -30,6 +31,18 @@ local function applyCamera()
 	else
 		player.CameraMode = Enum.CameraMode.Classic
 	end
+end
+
+function RideController.Leave()
+	task.spawn(function()
+		Remotes.Get("LeaveRide"):InvokeServer()
+	end)
+end
+
+function RideController.SlideGo()
+	task.spawn(function()
+		Remotes.Get("SlideGo"):InvokeServer()
+	end)
 end
 
 function RideController.ToggleCamera()
@@ -74,7 +87,7 @@ local function localizePrompt(prompt)
 		end
 		return
 	end
-	if prompt.Name ~= "RidePrompt" then
+	if prompt.Name ~= "RidePrompt" and prompt.Name ~= "SlidePartyPrompt" then
 		return
 	end
 	local itemId = prompt:GetAttribute("ItemId")
@@ -84,7 +97,12 @@ local function localizePrompt(prompt)
 	end
 	local ticket = prompt:GetAttribute("Ticket") or def.ticket
 	local owner = prompt:GetAttribute("Owner")
-	if owner == player.UserId or ticket <= 0 then
+	local free = owner == player.UserId or ticket <= 0
+	if prompt.Name == "SlidePartyPrompt" then
+		prompt.ActionText = free and State.T("slide_party_prompt") or State.T("slide_party_prompt_paid", ticket)
+	elseif def.lanes then
+		prompt.ActionText = free and State.T("slide_solo_prompt") or State.T("slide_solo_prompt_paid", ticket)
+	elseif free then
 		prompt.ActionText = State.T("ride_prompt")
 	else
 		prompt.ActionText = State.T("ride_prompt_paid", ticket)
@@ -110,13 +128,35 @@ end
 function RideController.Init(controllers)
 	Controllers = controllers
 
-	Remotes.Get("RideState").OnClientEvent:Connect(function(isRiding)
+	Remotes.Get("RideState").OnClientEvent:Connect(function(isRiding, _, extra, exitCFrame)
 		riding = isRiding
 		if not isRiding then
 			firstPerson = false
+			ContextActionService:UnbindAction("LeaveRide")
+			-- sauber aufstehen und vor dem Fahrgeschäft landen
+			local character = player.Character
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+			if humanoid then
+				humanoid.Sit = false
+				humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
+			end
+			local target = exitCFrame or extra
+			if character and typeof(target) == "CFrame" then
+				task.defer(function()
+					character:PivotTo(target)
+				end)
+			end
+		else
+			-- E (Tastatur) / B (Controller) = aussteigen
+			ContextActionService:BindActionAtPriority("LeaveRide", function(_, state)
+				if state == Enum.UserInputState.Begin then
+					RideController.Leave()
+				end
+				return Enum.ContextActionResult.Sink
+			end, false, 3000, Enum.KeyCode.E, Enum.KeyCode.ButtonB)
 		end
 		applyCamera()
-		Controllers.UI.SetRiding(isRiding)
+		Controllers.UI.SetRiding(isRiding, extra == "party")
 		if isRiding and Controllers.BuildController.IsBuilding() then
 			Controllers.BuildController.Exit()
 		end

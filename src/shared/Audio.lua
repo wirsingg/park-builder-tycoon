@@ -23,7 +23,14 @@ local Audio = {}
 local random = Random.new()
 
 -- Zwei Klanggruppen, damit jeder Spieler Musik bzw. alles leiser/stumm stellen kann
-Audio.GROUPS = { "Music", "Effects" }
+Audio.GROUPS = { "Music", "Rides", "Effects" }
+
+-- Geräusche der Fahrgeschäfte (eigener Regler im Ton-Menü)
+local RIDE_KEYS = {
+	loop_carousel = true, loop_teacups = true, loop_ferris = true, loop_bumper = true,
+	loop_coaster_chain = true, loop_coaster_roll = true, loop_drop_lift = true, loop_lava = true,
+	bump = true, drop_release = true,
+}
 
 function Audio.InitGroups()
 	for _, name in ipairs(Audio.GROUPS) do
@@ -37,7 +44,12 @@ function Audio.InitGroups()
 end
 
 function Audio.GroupFor(key)
-	local name = (string.sub(key, 1, 6) == "music_") and "Music" or "Effects"
+	local name = "Effects"
+	if key == "music_park" or key == "music_calm" then
+		name = "Music"
+	elseif string.sub(key, 1, 6) == "music_" or string.sub(key, 1, 5) == "ride_" or string.sub(key, 1, 7) == "scream_" or RIDE_KEYS[key] then
+		name = "Rides"
+	end
 	return SoundService:FindFirstChild(name)
 end
 

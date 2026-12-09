@@ -57,7 +57,9 @@ Config.GUEST_SPAWN_MAX = 7
 Config.HAPPY_THRESHOLD = 60 -- ab dieser Zufriedenheit gibt ein Gast beim Gehen +1 Ruf
 
 -- Fahrgeschäfte
-Config.BOARDING_TIME = 6 -- Sekunden Einstiegsphase vor jeder Fahrt
+Config.BOARDING_TIME = 2 -- Sekunden Einstiegsphase: jede Fahrt startet spätestens 2 Sek. nach dem Einsteigen
+Config.SLIDE_SOLO_DELAY = 1.5 -- Riesenrutsche: allein geht es nach 1,5 Sek. los
+Config.SLIDE_PARTY_SECONDS = 10 -- Rutsch-Gruppe wartet höchstens so lange auf Mitrutscher
 Config.CONTINUOUS_RIDE_SECONDS = 60 -- Autoscooter: so lange fährt man pro Ticket, Einsteigen jederzeit
 
 -- Speichern

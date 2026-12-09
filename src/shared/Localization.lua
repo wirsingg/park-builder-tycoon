@@ -79,6 +79,18 @@ local STRINGS = {
 	ride_closed = { de = "Noch im Bau.", en = "Still under construction." },
 	ride_boarding = { de = "Gleich geht's los!", en = "Starting soon!" },
 	ride_camera = { de = "Kamera", en = "Camera" },
+	ride_leave = { de = "Aussteigen", en = "Get off" },
+	slide_go = { de = "Los!", en = "Go!" },
+	slide_solo_prompt = { de = "Allein rutschen", en = "Slide alone" },
+	slide_solo_prompt_paid = { de = "Allein rutschen ({1} Coins)", en = "Slide alone ({1} coins)" },
+	slide_party_prompt = { de = "Gruppe rutschen 🎉", en = "Group slide 🎉" },
+	slide_party_prompt_paid = { de = "Gruppe rutschen 🎉 ({1} Coins)", en = "Group slide 🎉 ({1} coins)" },
+	slide_solo = { de = "🛝 Gleich geht's los!", en = "🛝 Here you go!" },
+	slide_party_joined = { de = "🎉 Du bist in der Rutsch-Gruppe! Warte auf Freunde oder tippe „Los!“.", en = "🎉 You joined the slide group! Wait for friends or tap “Go!”." },
+	sound_title = { de = "Ton-Einstellungen", en = "Sound settings" },
+	sound_music = { de = "🎵 Hintergrundmusik", en = "🎵 Background music" },
+	sound_rides = { de = "🎢 Fahrgeschäfte", en = "🎢 Rides" },
+	sound_effects = { de = "✨ Effekte (Klicks, Münzen, Essen …)", en = "✨ Effects (clicks, coins, food …)" },
 	paid_ticket = { de = "Ticket bezahlt: {1} Coins", en = "Ticket paid: {1} coins" },
 
 	-- Währungen & Anzeige

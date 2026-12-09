@@ -13,6 +13,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Catalog = require(Shared.Catalog)
 local CoasterTrack = require(Shared.CoasterTrack)
+local SlideTrack = require(Shared.SlideTrack)
 local ModelFactory = require(Shared.ModelFactory)
 local Remotes = require(Shared.Remotes)
 local Audio = require(Shared.Audio)
@@ -342,10 +343,17 @@ local function lockJump(humanoid, lock)
 end
 
 function RideService.ExitCFrame(ride)
-	local post = ride.model:FindFirstChild("EntrancePost")
-	local pos = post and post.Position or ride.base.Position
 	local outward = ride.base:VectorToWorldSpace(Vector3.new(0, 0, 1))
-	return CFrame.new(pos + outward * 3.5 + Vector3.new(0, 3, 0))
+	local post = ride.model:FindFirstChild("EntrancePost")
+	local pos
+	if post then
+		pos = post.Position + outward * 3.5
+	else
+		local size = ride.model:GetExtentsSize()
+		pos = (ride.base * CFrame.new(0, 0, size.Z / 2 + 3)).Position
+	end
+	-- Blick zum Fahrgeschäft, auf Bodenhöhe + etwas Luft
+	return CFrame.lookAt(Vector3.new(pos.X, ride.base.Position.Y + 3.5, pos.Z), Vector3.new(ride.base.Position.X, ride.base.Position.Y + 3.5, ride.base.Position.Z))
 end
 
 local function releaseRider(ride, humanoid, teleport)
@@ -355,29 +363,45 @@ local function releaseRider(ride, humanoid, teleport)
 	end
 	ride.riders[humanoid] = nil
 	ride.reserved[info.seat] = nil
+	if ride.onRelease then
+		ride.onRelease(ride, humanoid, info)
+	end
+	-- Sitz kurz sperren, damit man nicht sofort wieder hineingezogen wird
+	local seat = info.seat
+	seat.Disabled = true
+	task.delay(1.5, function()
+		if seat.Parent then
+			seat.Disabled = false
+		end
+	end)
 	if humanoid.Parent then
 		humanoid.Sit = false
-		local weld = info.seat:FindFirstChild("SeatWeld")
+		local weld = seat:FindFirstChild("SeatWeld")
 		if weld then
 			weld:Destroy()
 		end
 		if info.player then
 			lockJump(humanoid, false)
 			playerRide[info.player] = nil
-			Remotes.Get("RideState"):FireClient(info.player, false)
-			if teleport and humanoid.Parent then
-				humanoid.Parent:PivotTo(RideService.ExitCFrame(ride))
-			end
+			-- Immer sicher vor dem Fahrgeschäft absetzen (auch beim Abspringen mittendrin)
+			local exitCF = info.exitCFrame or RideService.ExitCFrame(ride)
+			Remotes.Get("RideState"):FireClient(info.player, false, nil, exitCF)
+			local character = humanoid.Parent
+			task.defer(function()
+				if character.Parent then
+					character:PivotTo(exitCF)
+				end
+			end)
 		end
 	end
 end
 
 -- Setzt einen Humanoid auf einen freien Sitz. player = nil für NPCs.
-function RideService.TryBoard(ride, humanoid, player)
+function RideService.TryBoard(ride, humanoid, player, mode)
 	if not ride.alive then
 		return false, "ride_closed"
 	end
-	if ride.state ~= "idle" and ride.state ~= "boarding" and not ride.def.continuous then
+	if ride.state ~= "idle" and ride.state ~= "boarding" and not ride.def.continuous and not ride.def.lanes then
 		return false, "ride_running"
 	end
 	local seat = freeSeat(ride)
@@ -393,6 +417,9 @@ function RideService.TryBoard(ride, humanoid, player)
 	}
 	if ride.state == "running" and player then
 		lockJump(humanoid, true)
+	end
+	if ride.def.lanes then
+		RideService.SlideBoarded(ride, humanoid, player, mode)
 	end
 	if humanoid.Sit then
 		humanoid.Sit = false
@@ -410,13 +437,13 @@ function RideService.IsRiding(ride, humanoid)
 	return ride.riders[humanoid] ~= nil
 end
 
-function RideService.PlayerBoard(player, ride)
+function RideService.PlayerBoard(player, ride, mode)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if not humanoid or humanoid.Health <= 0 or playerRide[player] then
 		return
 	end
-	if ride.state ~= "idle" and ride.state ~= "boarding" and not ride.def.continuous then
+	if ride.state ~= "idle" and ride.state ~= "boarding" and not ride.def.continuous and not ride.def.lanes then
 		Services.EconomyService.Notify(player, "ride_running")
 		return
 	end
@@ -435,7 +462,7 @@ function RideService.PlayerBoard(player, ride)
 			return
 		end
 	end
-	local ok, reason = RideService.TryBoard(ride, humanoid, player)
+	local ok, reason = RideService.TryBoard(ride, humanoid, player, mode)
 	if not ok then
 		if price > 0 then
 			Services.EconomyService.AddCoins(player, price) -- Ticket zurück
@@ -449,6 +476,8 @@ function RideService.PlayerBoard(player, ride)
 	end
 	if ride.def.continuous then
 		Services.EconomyService.Notify(player, "ride_continuous", Config.CONTINUOUS_RIDE_SECONDS)
+	elseif ride.def.lanes then
+		Services.EconomyService.Notify(player, (mode == "party") and "slide_party_joined" or "slide_solo")
 	else
 		Services.EconomyService.Notify(player, "ride_boarding")
 	end
@@ -665,7 +694,174 @@ local function cycleContinuous(ride)
 	end
 end
 
+---------------------------------------------------------------------------
+-- Riesenrutsche: 5 Bahnen, einzeln (Start nach 1,5 Sek.) oder als Gruppe (Party)
+---------------------------------------------------------------------------
+local function slideSetup(ride)
+	ride.lanes = {}
+	ride.laneBySeat = {}
+	for i = 1, SlideTrack.LANES do
+		local mat = ride.model:FindFirstChild("Mat" .. i)
+		local seat = mat and mat:FindFirstChildWhichIsA("Seat", true)
+		if mat and seat then
+			local lane = { index = i, mat = mat, seat = seat, home = ride.base:ToObjectSpace(mat:GetPivot()) }
+			ride.lanes[i] = lane
+			ride.laneBySeat[seat] = lane
+		end
+	end
+	-- Anzeige über dem Start: Gruppe x/5 und Countdown
+	local sign = ride.model:FindFirstChild("Sign") or ride.model.PrimaryPart
+	local bb = Instance.new("BillboardGui")
+	bb.Name = "PartyBoard"
+	bb.Size = UDim2.new(8, 0, 2, 0)
+	bb.StudsOffset = Vector3.new(0, -3.5, 0)
+	bb.AlwaysOnTop = true
+	bb.MaxDistance = 90
+	bb.Enabled = false
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.new(1, 0, 1, 0)
+	label.BackgroundColor3 = Color3.fromRGB(255, 110, 170)
+	label.BackgroundTransparency = 0.1
+	label.TextColor3 = Color3.fromRGB(255, 255, 255)
+	label.TextScaled = true
+	label.Font = Enum.Font.FredokaOne
+	label.Parent = bb
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.3, 0)
+	corner.Parent = label
+	bb.Parent = sign
+	ride.partyBoard = bb
+	-- Wer vorzeitig aussteigt, gibt seine Bahn frei
+	ride.onRelease = function(r, humanoid, info)
+		local lane = r.laneBySeat[info.seat]
+		if not lane then
+			return
+		end
+		if r.party then
+			r.party.members[humanoid] = nil
+		end
+		if lane.state ~= "slide" or lane.humanoid == humanoid then
+			lane.state = nil
+			lane.humanoid = nil
+			lane.mat:PivotTo(r.base * lane.home)
+		end
+	end
+end
+
+local function partySize(party)
+	local n = 0
+	for _ in pairs(party.members) do
+		n = n + 1
+	end
+	return n
+end
+
+local function startLane(ride, lane)
+	lane.state = "slide"
+	lane.t = 0
+	Audio.PlayAt("ride_whoosh", lane.mat.PrimaryPart, 0.8)
+end
+
+function RideService.SlideBoarded(ride, humanoid, player, mode)
+	local info = ride.riders[humanoid]
+	local lane = info and ride.laneBySeat[info.seat]
+	if not lane then
+		return
+	end
+	lane.humanoid = humanoid
+	-- Ausstieg unten am Ende der eigenen Bahn
+	local bottom = ride.base * CFrame.new(SlideTrack.LaneX(lane.index), 3.5, SlideTrack.Z_BOTTOM + 6)
+	info.exitCFrame = CFrame.lookAt(bottom.Position, bottom.Position + ride.base.LookVector * -1)
+	if not player and mode == nil then
+		-- NPCs: gern einer Gruppe anschließen, manchmal selbst eine starten
+		if ride.party then
+			mode = (math.random() < 0.7) and "party" or "solo"
+		else
+			mode = (math.random() < 0.25) and "party" or "solo"
+		end
+	end
+	if player then
+		lockJump(humanoid, true)
+	end
+	if mode == "party" then
+		if not ride.party then
+			ride.party = { members = {}, deadline = os.clock() + Config.SLIDE_PARTY_SECONDS, go = false }
+		end
+		ride.party.members[humanoid] = lane
+		lane.state = "party"
+		if player then
+			Remotes.Get("RideState"):FireClient(player, true, ride.entry.data.id, "party")
+		end
+	else
+		lane.state = "wait"
+		lane.startAt = os.clock() + Config.SLIDE_SOLO_DELAY
+	end
+end
+
+function RideService.SlideGo(player)
+	local ride = playerRide[player]
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if ride and ride.party and humanoid and ride.party.members[humanoid] then
+		ride.party.go = true
+		return true
+	end
+	return false
+end
+
+local function cycleSlide(ride)
+	slideSetup(ride)
+	while ride.alive do
+		local dt = RunService.Heartbeat:Wait()
+		local now = os.clock()
+		local party = ride.party
+		if party then
+			local size = partySize(party)
+			if size == 0 then
+				ride.party = nil
+			elseif party.go or now >= party.deadline or freeSeat(ride) == nil then
+				-- Alle zusammen los!
+				for _, lane in pairs(party.members) do
+					startLane(ride, lane)
+				end
+				if size >= 3 then
+					Audio.PlayAt("scream_coaster2", ride.model:FindFirstChild("Sign") or ride.model.PrimaryPart, 0.7)
+				end
+				ride.party = nil
+			end
+		end
+		if ride.partyBoard then
+			local p = ride.party
+			ride.partyBoard.Enabled = p ~= nil
+			if p then
+				ride.partyBoard.TextLabel.Text = string.format("🎉 %d/%d  ⏱ %d", partySize(p), SlideTrack.LANES, math.max(0, math.ceil(p.deadline - now)))
+			end
+		end
+		for _, lane in pairs(ride.lanes) do
+			if lane.state == "wait" and now >= lane.startAt then
+				startLane(ride, lane)
+			elseif lane.state == "slide" then
+				lane.t = lane.t + dt
+				local u = SlideTrack.Progress(lane.t)
+				lane.mat:PivotTo(ride.base * SlideTrack.CFrameAt(lane.index, u))
+				if lane.t >= SlideTrack.SLIDE_SECONDS then
+					local humanoid = lane.humanoid
+					lane.state = "done"
+					if humanoid and ride.riders[humanoid] then
+						releaseRider(ride, humanoid, true)
+					end
+					lane.state = nil
+					lane.humanoid = nil
+					lane.mat:PivotTo(ride.base * lane.home)
+				end
+			end
+		end
+	end
+end
+
 local function cycle(ride)
+	if ride.def.lanes then
+		return cycleSlide(ride)
+	end
 	if ride.def.continuous then
 		return cycleContinuous(ride)
 	end
@@ -719,11 +915,22 @@ function RideService.Register(plot, entry)
 			table.insert(ride.seats, d)
 			d:GetPropertyChangedSignal("Occupant"):Connect(function()
 				if d.Occupant == nil then
-					for humanoid, info in pairs(ride.riders) do
-						if info.seat == d and ride.state ~= "idle" then
-							-- Fahrgast hat den Sitz verlassen
-							releaseRider(ride, humanoid, false)
+					-- kurz warten: beim Einsteigen kann der Sitz kurz leer melden
+					task.delay(0.3, function()
+						if d.Occupant ~= nil then
+							return
 						end
+						for humanoid, info in pairs(ride.riders) do
+							if info.seat == d and info.seated then
+								-- Fahrgast hat den Sitz verlassen -> sicher vor dem Eingang absetzen
+								releaseRider(ride, humanoid, true)
+							end
+						end
+					end)
+				elseif d.Occupant then
+					local info = ride.riders[d.Occupant]
+					if info and info.seat == d then
+						info.seated = true
 					end
 				end
 			end)
@@ -751,9 +958,24 @@ function RideService.Register(plot, entry)
 		prompt:SetAttribute("Owner", plot.ownerUserId)
 		prompt.Parent = post
 		prompt.Triggered:Connect(function(player)
-			RideService.PlayerBoard(player, ride)
+			RideService.PlayerBoard(player, ride, "solo")
 		end)
 		ride.prompt = prompt
+		if def.lanes then
+			-- Zweiter Knopf: gemeinsam als Gruppe rutschen
+			local partyPrompt = prompt:Clone()
+			partyPrompt.Name = "SlidePartyPrompt"
+			partyPrompt.KeyboardKeyCode = Enum.KeyCode.F
+			partyPrompt.ActionText = "🎉"
+			-- beide Knöpfe übereinander statt aufeinander (wichtig am Handy)
+			prompt.UIOffset = Vector2.new(0, -40)
+			partyPrompt.UIOffset = Vector2.new(0, 40)
+			partyPrompt.Parent = post
+			partyPrompt.Triggered:Connect(function(player)
+				RideService.PlayerBoard(player, ride, "party")
+			end)
+			ride.partyPrompt = partyPrompt
+		end
 		RideService.RefreshPrompt(ride)
 	end
 
@@ -763,8 +985,24 @@ end
 
 function RideService.RefreshPrompt(ride)
 	if ride.prompt then
-		ride.prompt:SetAttribute("Ticket", ride.entry.data.ticket or ride.def.ticket)
+		ride.prompt:SetAttribute("Ticket", Catalog.PriceOf(ride.entry.data))
 	end
+	if ride.partyPrompt then
+		ride.partyPrompt:SetAttribute("Ticket", Catalog.PriceOf(ride.entry.data))
+	end
+end
+
+-- Spieler will aussteigen (E-Taste oder Knopf): jederzeit erlaubt
+function RideService.PlayerLeave(player)
+	local ride = playerRide[player]
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not ride or not humanoid then
+		playerRide[player] = nil
+		return false
+	end
+	releaseRider(ride, humanoid, true)
+	return true
 end
 
 function RideService.Unregister(ride)
@@ -807,6 +1045,12 @@ function RideService.Start()
 	Players.PlayerRemoving:Connect(function(player)
 		playerRide[player] = nil
 	end)
+	Remotes.Get("LeaveRide").OnServerInvoke = function(player)
+		return RideService.PlayerLeave(player)
+	end
+	Remotes.Get("SlideGo").OnServerInvoke = function(player)
+		return RideService.SlideGo(player)
+	end
 end
 
 return RideService

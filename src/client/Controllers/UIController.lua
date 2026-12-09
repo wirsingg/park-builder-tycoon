@@ -166,6 +166,7 @@ local banner = {}
 local toastHolder
 local offlinePanel
 local rideHud
+local rideGoButton
 
 local function updateScale()
 	local camera = workspace.CurrentCamera
@@ -265,10 +266,7 @@ local function buildHud_()
 	-- Ton: alles an -> Musik aus -> alles aus
 	local soundButton
 	soundButton = button({ Parent = bar, Text = "🔊", Size = UDim2.new(0, 52, 0, 52), Color = COLORS.blue, Radius = 26, LayoutOrder = 10, MaxTextSize = 26 }, function()
-		local sound = Controllers and Controllers.Sound
-		if sound then
-			soundButton.Text = sound.CycleMode()
-		end
+		UI.OpenSound()
 	end)
 
 	-- Hauptknöpfe rechts (frei von Joystick und Sprungtaste)
@@ -1155,14 +1153,31 @@ end
 local function buildRideHud()
 	rideHud = create("Frame", {
 		Name = "RideHud",
-		Size = UDim2.new(0, 170, 0, 54),
+		Size = UDim2.new(0, 190, 0, 3 * 74),
 		Position = UDim2.new(1, -10, 0.45, 0),
 		AnchorPoint = Vector2.new(1, 0.5),
 		BackgroundTransparency = 1,
 		Visible = false,
 		Parent = gui,
+	}, {
+		create("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
-	local cam = button({ Parent = rideHud, Size = UDim2.new(1, 0, 1, 0), Color = COLORS.purple }, function()
+	-- Großer Aussteigen-Knopf (Handy) – am PC geht auch E
+	local leave = button({ Parent = rideHud, Size = UDim2.new(1, 0, 0, 64), Color = COLORS.red, LayoutOrder = 1, MaxTextSize = 26 }, function()
+		Controllers.RideController.Leave()
+	end)
+	bindText(leave, function()
+		local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+		return "🚪 " .. State.T("ride_leave") .. (touch and "" or "  [E]")
+	end)
+	rideGoButton = button({ Parent = rideHud, Size = UDim2.new(1, 0, 0, 64), Color = COLORS.green, LayoutOrder = 2, MaxTextSize = 28 }, function()
+		Controllers.RideController.SlideGo()
+		rideGoButton.Visible = false
+	end)
+	bindText(rideGoButton, function()
+		return "🚀 " .. State.T("slide_go")
+	end)
+	local cam = button({ Parent = rideHud, Size = UDim2.new(1, 0, 0, 54), Color = COLORS.purple, LayoutOrder = 3 }, function()
 		Controllers.RideController.ToggleCamera()
 	end)
 	bindText(cam, function()
@@ -1170,8 +1185,9 @@ local function buildRideHud()
 	end)
 end
 
-function UI.SetRiding(riding)
+function UI.SetRiding(riding, party)
 	rideHud.Visible = riding
+	rideGoButton.Visible = riding and party == true
 	hud.column.Visible = not riding and not buildHud.frame.Visible
 end
 
@@ -1414,6 +1430,82 @@ function UI.OpenShop(tab)
 	end
 end
 
+---------------------------------------------------------------------------
+-- Ton-Menü: drei Regler mit großen −/+ Knöpfen (gut am Handy bedienbar)
+---------------------------------------------------------------------------
+local soundPanel
+function UI.OpenSound()
+	UI.CloseAll()
+	local sound = Controllers and Controllers.Sound
+	if not sound then
+		return
+	end
+	if soundPanel then
+		soundPanel:Destroy()
+	end
+	soundPanel = panel({ Name = "SoundMenu", Size = UDim2.new(0, 520, 0, 340), Parent = gui, StrokeColor = COLORS.blue })
+	label({ Text = "🔊 " .. State.T("sound_title"), Size = UDim2.new(1, -70, 0, 40), Position = UDim2.new(0, 16, 0, 12), TextXAlignment = Enum.TextXAlignment.Left, MaxTextSize = 28, Parent = soundPanel })
+	button({ Parent = soundPanel, Text = "✖", Size = UDim2.new(0, 44, 0, 44), Position = UDim2.new(1, -10, 0, 10), AnchorPoint = Vector2.new(1, 0), Color = COLORS.red }, function()
+		soundPanel:Destroy()
+		soundPanel = nil
+	end)
+	local rows = { { "music", "sound_music", COLORS.purple }, { "rides", "sound_rides", COLORS.pink }, { "effects", "sound_effects", COLORS.orange } }
+	for i, row in ipairs(rows) do
+		local kind, key, color = row[1], row[2], row[3]
+		local y = 64 + (i - 1) * 88
+		label({ Text = State.T(key), Size = UDim2.new(1, -32, 0, 26), Position = UDim2.new(0, 16, 0, y), TextXAlignment = Enum.TextXAlignment.Left, MaxTextSize = 20, Parent = soundPanel })
+		local track = create("TextButton", {
+			Size = UDim2.new(1, -220, 0, 22), Position = UDim2.new(0, 80, 0, y + 42), BackgroundColor3 = Color3.fromRGB(230, 225, 240),
+			AutoButtonColor = false, Text = "", Parent = soundPanel,
+		}, { corner(11) })
+		local fill = create("Frame", { Size = UDim2.new(0, 0, 1, 0), BackgroundColor3 = color, Parent = track }, { corner(11) })
+		local value = label({ Size = UDim2.new(0, 70, 0, 44), Position = UDim2.new(1, -16, 0, y + 31), AnchorPoint = Vector2.new(1, 0), MaxTextSize = 22, Parent = soundPanel })
+		local function refresh()
+			local v = sound.GetVolume(kind)
+			fill.Size = UDim2.new(v / 100, 0, 1, 0)
+			value.Text = (v == 0) and "🔇" or (v .. " %")
+		end
+		local function set(v)
+			sound.SetVolume(kind, v)
+			refresh()
+		end
+		button({ Parent = soundPanel, Text = "−", Size = UDim2.new(0, 52, 0, 44), Position = UDim2.new(0, 16, 0, y + 31), Color = color, MaxTextSize = 30 }, function()
+			set(sound.GetVolume(kind) - 10)
+		end)
+		button({ Parent = soundPanel, Text = "+", Size = UDim2.new(0, 52, 0, 44), Position = UDim2.new(1, -92, 0, y + 31), AnchorPoint = Vector2.new(1, 0), Color = color, MaxTextSize = 30 }, function()
+			set(sound.GetVolume(kind) + 10)
+		end)
+		-- Antippen/Ziehen auf dem Balken setzt den Wert direkt
+		local dragging = false
+		local function fromInput(input)
+			local rel = (input.Position.X - track.AbsolutePosition.X) / math.max(1, track.AbsoluteSize.X)
+			set(math.floor(math.clamp(rel, 0, 1) * 20 + 0.5) * 5)
+		end
+		track.InputBegan:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				dragging = true
+				fromInput(input)
+			end
+		end)
+		track.InputEnded:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				dragging = false
+			end
+		end)
+		local moveConn
+		moveConn = UserInputService.InputChanged:Connect(function(input)
+			if not track.Parent then
+				moveConn:Disconnect()
+				return
+			end
+			if dragging and soundPanel and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+				fromInput(input)
+			end
+		end)
+		refresh()
+	end
+end
+
 function UI.OpenWelcome()
 	UI.CloseAll()
 	if helpPanel then
@@ -1601,6 +1693,10 @@ end
 
 ---------------------------------------------------------------------------
 function UI.CloseAll()
+	if soundPanel then
+		soundPanel:Destroy()
+		soundPanel = nil
+	end
 	if shopPanel then
 		shopPanel:Destroy()
 		shopPanel = nil

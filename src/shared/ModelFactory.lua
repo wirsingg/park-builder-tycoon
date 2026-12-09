@@ -13,6 +13,7 @@
 local Catalog = require(script.Parent.Catalog)
 local Config = require(script.Parent.Config)
 local CoasterTrack = require(script.Parent.CoasterTrack)
+local SlideTrack = require(script.Parent.SlideTrack)
 local MeshLibrary = require(script.Parent.MeshLibrary)
 
 local ModelFactory = {}
@@ -957,6 +958,74 @@ local FERRIS_RADIUS = 10
 local FERRIS_GONDOLAS = 8
 ModelFactory.FerrisHub = FERRIS_HUB
 ModelFactory.FerrisRadius = FERRIS_RADIUS
+
+-- Riesenrutsche: Turm mit Plattform, 5 bunte Wellenbahnen, Rutschmatten mit Sitz
+builders.GiantSlide = function()
+	local model = newModel("GiantSlide")
+	local top = SlideTrack.TOP_Y
+	local zTop = SlideTrack.Z_TOP
+	local halfW = SlideTrack.LANES * SlideTrack.LANE_WIDTH / 2
+	local laneColors = { C.red, C.orange, C.yellow, C.teal, C.purple }
+	-- Startplattform und Turm
+	part(model, { Name = "Platform", Size = Vector3.new(halfW * 2 + 1, 1, 6), CFrame = CFrame.new(0, top - 0.5, zTop - 3.5), Color = C.wood, Material = Enum.Material.WoodPlanks })
+	for _, x in ipairs({ -halfW, halfW }) do
+		for _, z in ipairs({ zTop - 6, zTop - 1 }) do
+			part(model, { Size = Vector3.new(0.9, top, 0.9), CFrame = CFrame.new(x, top / 2, z), Color = C.white })
+		end
+	end
+	for h = 5, top - 3, 5 do
+		part(model, { Size = Vector3.new(halfW * 2, 0.4, 0.4), CFrame = CFrame.new(0, h, zTop - 6), Color = C.blue })
+		beam(model, Vector3.new(-halfW, h, zTop - 6), Vector3.new(halfW, h + 4, zTop - 6), 0.35, C.blue)
+	end
+	-- Geländer hinten und an den Seiten
+	part(model, { Size = Vector3.new(halfW * 2 + 1, 1.2, 0.3), CFrame = CFrame.new(0, top + 0.6, zTop - 6.4), Color = C.white })
+	for _, x in ipairs({ -halfW - 0.4, halfW + 0.4 }) do
+		part(model, { Size = Vector3.new(0.3, 1.2, 6), CFrame = CFrame.new(x, top + 0.6, zTop - 3.5), Color = C.white })
+	end
+	-- Bunte Zeltdach-Streifen über dem Start
+	for i = 1, SlideTrack.LANES do
+		local x = SlideTrack.LaneX(i)
+		local roof = part(model, { Size = Vector3.new(SlideTrack.LANE_WIDTH, 0.3, 6.5), Color = laneColors[i] })
+		roof.CFrame = CFrame.new(x, top + 5.5, zTop - 3.2) * CFrame.Angles(math.rad(12), 0, 0)
+	end
+	for _, x in ipairs({ -halfW, halfW }) do
+		part(model, { Size = Vector3.new(0.4, 5.5, 0.4), CFrame = CFrame.new(x, top + 2.75, zTop - 0.6), Color = C.white })
+	end
+	-- Leiter (Deko)
+	for h = 1, top - 1, 1.5 do
+		part(model, { Size = Vector3.new(2.4, 0.25, 0.4), CFrame = CFrame.new(halfW - 2, h, zTop - 7), Color = C.wood })
+	end
+	-- Bahnen aus kurzen Segmenten
+	local steps = 28
+	for lane = 1, SlideTrack.LANES do
+		for k = 0, steps - 1 do
+			local a = SlideTrack.Point(lane, k / steps)
+			local b = SlideTrack.Point(lane, (k + 1) / steps)
+			local len = (b - a).Magnitude + 0.3
+			local cf = CFrame.lookAt((a + b) / 2, b) * CFrame.new(0, -0.45, 0)
+			part(model, { Size = Vector3.new(SlideTrack.LANE_WIDTH - 0.5, 0.3, len), CFrame = cf, Color = laneColors[lane], Material = Enum.Material.SmoothPlastic })
+			for _, side in ipairs({ -1, 1 }) do
+				part(model, { Size = Vector3.new(0.25, 0.9, len), CFrame = cf * CFrame.new(side * (SlideTrack.LANE_WIDTH / 2 - 0.2), 0.45, 0), Color = C.white })
+			end
+			if k % 5 == 2 and a.Y > 3 then
+				part(model, { Size = Vector3.new(0.5, a.Y - 0.6, 0.5), CFrame = CFrame.new(a.X, (a.Y - 0.6) / 2, a.Z), Color = C.grey })
+			end
+		end
+		-- Rutschmatte mit Sitz (fährt die Bahn hinunter)
+		local start = SlideTrack.CFrameAt(lane, 0)
+		local mat = subModel(model, "Mat" .. lane, start)
+		part(mat, { Name = "Sack", Size = Vector3.new(2.4, 0.3, 3.4), CFrame = start * CFrame.new(0, -0.1, 0), Color = C.cream, CanCollide = false })
+		seat(mat, start * CFrame.new(0, 0.25, 0.3), laneColors[lane])
+	end
+	-- Weiches Landekissen unten
+	part(model, { Size = Vector3.new(halfW * 2, 0.8, 4), CFrame = CFrame.new(0, 0.5, SlideTrack.Z_BOTTOM + 2.5), Color = C.blue, Material = Enum.Material.Fabric })
+	-- Schild und Einstieg
+	local sign = part(model, { Name = "Sign", Size = Vector3.new(10, 2, 0.3), CFrame = CFrame.new(0, top + 7.5, zTop - 3), Color = C.pink })
+	nameGui(sign)
+	iconBillboard(sign, "🛝", 3)
+	entrancePost(model, halfW - 1.5, SlideTrack.Z_BOTTOM + 4.5, "🛝", C.pink)
+	return model
+end
 
 builders.FerrisWheel = function()
 	local model = newModel("FerrisWheel")

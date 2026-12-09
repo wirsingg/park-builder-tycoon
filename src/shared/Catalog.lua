@@ -92,7 +92,7 @@ Catalog.Items = {
 	},
 	Lamp = {
 		category = "deco", name = { de = "Laterne", en = "Lamp Post" },
-		size = { 1, 1 }, cost = 35, buildTime = 3, rep = 5, icon = "🏮", tags = { light = true },
+		size = { 1, 1 }, cost = 35, buildTime = 3, rep = 5, icon = "🏮", tags = { light = true }, overPath = true,
 	},
 	Fountain = {
 		category = "deco", name = { de = "Springbrunnen", en = "Fountain" },
@@ -189,6 +189,11 @@ Catalog.Items = {
 		size = { 6, 4 }, cost = 12000, buildTime = 1200, rep = 20, icon = "🎡",
 		ticket = 35, capacity = 16, duration = 40, rideType = "FerrisWheel",
 	},
+	GiantSlide = {
+		category = "ride", name = { de = "Riesenrutsche", en = "Giant Slide" },
+		size = { 5, 12 }, cost = 18000, buildTime = 1500, rep = 25, icon = "🛝",
+		ticket = 30, capacity = 5, duration = 8, rideType = "GiantSlide", lanes = true,
+	},
 	BumperCars = {
 		category = "ride", name = { de = "Autoscooter-Arena", en = "Bumper Car Arena" },
 		size = { 8, 6 }, cost = 25000, buildTime = 2700, rep = 35, icon = "🚗",
@@ -217,7 +222,7 @@ Catalog.Order = {
 	deco = { "TreeOak", "TreePine", "Hedge", "FlowerBed", "Bench", "Bin", "Lamp", "Fountain", "TreePalm", "TreeGiant", "TreeCherry" },
 	water = { "Water", "PondSmall", "PondLarge", "BridgeWood", "BridgeStone" },
 	stall = { "Lemonade", "SnackStall", "IceCream", "Popcorn", "Currywurst", "Burger", "Milkshake", "Donut", "Pizza", "Toilet", "Bin" },
-	ride = { "Carousel", "Teacups", "ViewTower", "FerrisWheel", "BumperCars", "WoodenCoaster", "InfernoDrop" },
+	ride = { "Carousel", "Teacups", "ViewTower", "FerrisWheel", "GiantSlide", "BumperCars", "WoodenCoaster", "InfernoDrop" },
 }
 
 -- Aufbau des Baumenüs: Hauptkategorie -> Unterkategorie -> Bauteile
@@ -245,7 +250,7 @@ Catalog.Menu = {
 	} },
 	{ id = "rides", icon = "🎢", subs = {
 		{ id = "rides_small", icon = "🎠", items = { "Carousel", "Teacups" } },
-		{ id = "rides_medium", icon = "🎡", items = { "FerrisWheel", "BumperCars" } },
+		{ id = "rides_medium", icon = "🎡", items = { "FerrisWheel", "GiantSlide", "BumperCars" } },
 		{ id = "rides_large", icon = "🎢", items = { "WoodenCoaster" } },
 		{ id = "attractions", icon = "🗼", items = { "ViewTower" } },
 		{ id = "specials", icon = "🌋", items = { "InfernoDrop" } },

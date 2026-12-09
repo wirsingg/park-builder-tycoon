@@ -2,7 +2,8 @@
 	Client-Sounds: Knopf-Klicks, Münzen, Level-Aufstieg, Robux-Käufe, Parkmusik und Menschenmenge.
 	Die Geräusche in der Welt (Fahrgeschäfte, Stände, Bauen ...) startet der Server (Audio.PlayAt / Audio.Loop).
 
-	🔊-Knopf: Alles an -> Musik aus -> Alles aus (wird pro Gerät gemerkt, solange das Spiel läuft).
+	🔊-Knopf öffnet das Ton-Menü: Hintergrundmusik, Fahrgeschäfte und Effekte getrennt regelbar
+	(0-100 %, wird im Spielstand gespeichert).
 ]]
 
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -13,14 +14,17 @@ local SoundService = game:GetService("SoundService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Audio = require(Shared.Audio)
 local SoundConfig = require(Shared.SoundConfig)
+local Remotes = require(Shared.Remotes)
 
 local State = require(script.Parent.State)
 
 local SoundController = {}
 
 local player = Players.LocalPlayer
-local mode = 1 -- 1 = alles an, 2 = Musik aus, 3 = alles aus
-local MODE_ICONS = { "🔊", "🔉", "🔇" }
+local volumes = { music = 60, rides = 80, effects = 80 } -- Prozent
+local loadedFromSave = false
+local saveToken = 0
+local GROUP_OF = { music = "Music", rides = "Rides", effects = "Effects" }
 local music, crowd
 local lastCoinSound = 0
 local last = nil
@@ -29,26 +33,46 @@ local function group(name)
 	return SoundService:FindFirstChild(name)
 end
 
-local function applyMode()
-	local m = group("Music")
-	local e = group("Effects")
-	if m then
-		m.Volume = (mode == 1) and 1 or 0
+-- 80 % = normale Lautstärke, 100 % = etwas lauter
+local function applyVolumes()
+	for kind, name in pairs(GROUP_OF) do
+		local g = group(name)
+		if g then
+			g.Volume = (volumes[kind] or 80) / 80
+		end
 	end
-	if e then
-		e.Volume = (mode == 3) and 0 or 1
-	end
-	player:SetAttribute("SoundMode", mode)
 end
 
 function SoundController.Icon()
-	return MODE_ICONS[mode]
+	local total = volumes.music + volumes.rides + volumes.effects
+	if total == 0 then
+		return "🔇"
+	elseif total < 120 then
+		return "🔉"
+	end
+	return "🔊"
 end
 
-function SoundController.CycleMode()
-	mode = (mode % 3) + 1
-	applyMode()
-	return MODE_ICONS[mode]
+function SoundController.GetVolume(kind)
+	return volumes[kind] or 0
+end
+
+-- Lautstärke ändern und (kurz verzögert) speichern
+function SoundController.SetVolume(kind, pct)
+	if not GROUP_OF[kind] then
+		return
+	end
+	volumes[kind] = math.clamp(math.floor(pct + 0.5), 0, 100)
+	applyVolumes()
+	saveToken = saveToken + 1
+	local token = saveToken
+	task.delay(1.5, function()
+		if token == saveToken then
+			pcall(function()
+				Remotes.Get("SaveSettings"):InvokeServer(volumes)
+			end)
+		end
+	end)
 end
 
 function SoundController.Play(key, volumeScale)
@@ -74,6 +98,16 @@ end
 -- Münzen, Special Coins, Level: Unterschiede zwischen zwei Zustands-Updates hörbar machen
 local function onState()
 	local d = State.data
+	-- gespeicherte Lautstärken einmal übernehmen
+	if not loadedFromSave and type(d.settings) == "table" then
+		loadedFromSave = true
+		for kind in pairs(GROUP_OF) do
+			if type(d.settings[kind]) == "number" then
+				volumes[kind] = d.settings[kind]
+			end
+		end
+		applyVolumes()
+	end
 	if not last then
 		last = { coins = d.coins, specialCoins = d.specialCoins, reputation = d.reputation }
 		return
@@ -102,7 +136,8 @@ function SoundController.Init()
 	-- Klanggruppen kommen vom Server
 	SoundService:WaitForChild("Music", 10)
 	SoundService:WaitForChild("Effects", 10)
-	applyMode()
+	SoundService:WaitForChild("Rides", 10)
+	applyVolumes()
 
 	local playerGui = player:WaitForChild("PlayerGui")
 	for _, gui in ipairs(playerGui:GetChildren()) do
