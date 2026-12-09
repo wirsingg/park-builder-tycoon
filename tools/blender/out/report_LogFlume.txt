@@ -1,0 +1,1 @@
+LogFlume       tris= 28016 meshparts= 45 fbx=  2.9 MB groups=Boat1,Boat2,Boat3,Static

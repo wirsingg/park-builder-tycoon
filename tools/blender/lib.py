@@ -650,7 +650,7 @@ def tri_count(objs):
     return total
 
 
-def render_preview(objs, path, size=(960, 720), samples=40, yaw=35, pitch=24, ground=True, dist_scale=1.0, focus=None):
+def render_preview(objs, path, size=(960, 720), samples=40, yaw=35, pitch=24, ground=True, dist_scale=1.0, focus=None, clip_above=None):
     """Rendert eine Vorschau (Cycles CPU). objs sind bereits im Blender-Raum."""
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
@@ -728,6 +728,9 @@ def render_preview(objs, path, size=(960, 720), samples=40, yaw=35, pitch=24, gr
     y, p = math.radians(yaw), math.radians(pitch)
     # Blender: Vorderseite (Roblox +Z) = Blender -Y
     off = Vector((math.sin(y) * math.cos(p), -math.cos(y) * math.cos(p), math.sin(p))) * dist
+    if clip_above is not None:
+        # Schnitt-Ansicht: alles oberhalb von (Mitte + clip_above) wird abgeschnitten (Dach weg)
+        cam.clip_start = max(0.1, dist - clip_above / max(0.2, math.sin(p)))
     co.location = center + off
     direction = center - co.location
     co.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()

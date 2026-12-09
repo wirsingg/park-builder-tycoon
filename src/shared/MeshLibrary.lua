@@ -239,15 +239,63 @@ function MeshLibrary.Dress(model, itemId)
 	-- Ursprung des Modells: Mitte der Grundfläche auf Bodenhöhe (Base liegt 0.1 höher)
 	local originCF = base.CFrame * CFrame.new(0, -base.Size.Y / 2, 0)
 
-	-- Platzhalter-Optik ausblenden (Funktion bleibt: Sitze, Kollision, Schilder, Lichter)
-	for _, d in ipairs(model:GetDescendants()) do
-		if d:IsA("BasePart") and d ~= base and d.Name ~= "Pivot" and not KEEP_VISIBLE[d.Name] then
-			d.Transparency = 1
-			d.CastShadow = false
+	-- "Each<Name>"-Gruppen: Mesh wird an JEDES Teil mit diesem Namen geschweißt (z. B. Bowling-Pins)
+	local eachGroups = {}
+	for _, entry in ipairs(p.entries) do
+		local target = entry.group:match("^Each(.+)$")
+		if target then
+			eachGroups[target] = eachGroups[target] or {}
+			table.insert(eachGroups[target], entry)
 		end
 	end
 
+	-- Platzhalter-Optik ausblenden (Funktion bleibt: Sitze, Kollision, Schilder, Lichter)
+	local proxies = {}
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") and d ~= base and d.Name ~= "Pivot" then
+			if eachGroups[d.Name] then
+				table.insert(proxies, d)
+			end
+			if not KEEP_VISIBLE[d.Name] or eachGroups[d.Name] then
+				d.Transparency = 1
+				d.CastShadow = false
+			end
+		end
+	end
+
+	for _, proxy in ipairs(proxies) do
+		-- Lage beim Bau merken: Mesh steht aufrecht wie im Modell, egal wie das Teil gedreht ist
+		local offset = proxy.CFrame:Inverse() * CFrame.new(proxy.Position) * originCF.Rotation
+		for _, entry in ipairs(eachGroups[proxy.Name]) do
+			local clone = entry.source:Clone()
+			for _, child in ipairs(clone:GetChildren()) do
+				if not child:IsA("SurfaceAppearance") then
+					child:Destroy()
+				end
+			end
+			clone.Size = entry.size
+			clone.CFrame = proxy.CFrame * offset * entry.rel
+			styleMesh(clone, entry)
+			clone.Anchored = false
+			clone.Massless = true
+			clone.CanQuery = false
+			clone:SetAttribute("BaseTransparency", clone.Transparency)
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0 = proxy
+			weld.Part1 = clone
+			weld.Parent = clone
+			clone.Parent = proxy
+		end
+		proxy:SetAttribute("MeshProxy", true)
+	end
+
+	local normal = {}
 	for _, entry in ipairs(p.entries) do
+		if not entry.group:match("^Each") then
+			table.insert(normal, entry)
+		end
+	end
+	for _, entry in ipairs(normal) do
 		local clone = entry.source:Clone()
 		for _, child in ipairs(clone:GetChildren()) do
 			if not child:IsA("SurfaceAppearance") then
@@ -272,6 +320,20 @@ function MeshLibrary.Dress(model, itemId)
 	end
 	model:SetAttribute("Meshed", true)
 	return true
+end
+
+-- Ein Teil sichtbar/unsichtbar schalten. Funktioniert mit und ohne detailliertes Mesh
+-- (bei Mesh-Teilen wie Bowling-Pins wird das angeschweißte Mesh geschaltet).
+function MeshLibrary.SetVisible(part, visible)
+	if part:GetAttribute("MeshProxy") then
+		for _, child in ipairs(part:GetChildren()) do
+			if child:IsA("BasePart") then
+				child.Transparency = visible and (child:GetAttribute("BaseTransparency") or 0) or 1
+			end
+		end
+	else
+		part.Transparency = visible and 0 or 1
+	end
 end
 
 -- Server: Modelle aus ServerStorage/AssetIds laden. Wartet höchstens maxWait Sekunden.

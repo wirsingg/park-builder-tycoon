@@ -1,0 +1,2 @@
+WaterSlide     tris= 27352 meshparts= 33 fbx=  2.2 MB groups=Mat1,Mat2,Static
+Restaurant     tris= 26460 meshparts= 46 fbx=  2.4 MB groups=Static
