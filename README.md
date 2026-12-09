@@ -117,6 +117,17 @@ src/client/                 → StarterPlayerScripts.Client
   Controllers/RideController   Kamera, Einsteigen-Knöpfe, Baustellen-Countdown
 ```
 
+## Spielstand speichern (DataStore)
+
+Der Spielstand wird automatisch gespeichert: alle 60 Sek., beim Verlassen und beim Herunterfahren des Servers. Beim nächsten Login ist alles wieder da: Park mit allen Bauteilen (auch Wasser, Brücken, Böden), Baustellen-Timer, Park-Name, Namen und Preise der Fahrgeschäfte und Stände, Coins, Special Coins, Park-Level, Smileys, gekaufte Specials und Freischaltungen. Gamepasses fragt Roblox bei jedem Login neu ab.
+
+Damit das funktioniert:
+1. Spiel einmal veröffentlichen (*File → Publish to Roblox*).
+2. *Home → Game Settings → Security → „Enable Studio Access to API Services“* einschalten (nur für Tests in Studio nötig; im echten Spiel läuft es immer).
+3. Ohne diese Einstellung zeigt das Spiel „Speichern ist in Studio aus“ und startet jedes Mal neu.
+
+Ein Profil ist immer nur auf einem Server aktiv (Sitzungssperre), damit beim Serverwechsel nichts doppelt oder verloren geht.
+
 ## Balancing anpassen
 
 Alle Preise, Bauzeiten und Park-Level-Grenzen stehen in `src/shared/Catalog.lua`, globale Werte (Startgeld, Offline-Anteil, Obergrenze, max. Gäste) in `src/shared/Config.lua`. Das sind erste Vorschläge aus dem Baukatalog.

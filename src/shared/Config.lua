@@ -28,7 +28,12 @@ Config.STARTER_PATHS = {
 Config.START_COINS = 5000
 Config.SELL_REFUND = 0.5 -- Anteil der Kosten beim Abreißen
 Config.TICKET_MAX_FACTOR = 3 -- Besitzer darf Preise bis zum 3-fachen Standardpreis setzen (mind. 5)
-Config.COINS_PER_LEVEL = 250 -- je 250 eingenommene Coins (Tickets + Essen) = +1 Park-Level
+-- Einnahmen (Tickets + Essen) bringen Park-Level: am Anfang schnell, später langsamer
+Config.LEVEL_COINS_BASE = 80 -- Level 0 -> 1 braucht 80 Coins
+Config.LEVEL_COINS_STEP = 6 -- jedes weitere Level +6 Coins (Level 20: 200, Level 60: 440)
+function Config.CoinsForNextLevel(level)
+	return Config.LEVEL_COINS_BASE + level * Config.LEVEL_COINS_STEP
+end
 Config.PRICE_TOO_HIGH = 1.5 -- ab 1,5-fachem Standardpreis lassen manche Gäste es aus
 Config.TOILET_SECONDS = 3 -- so lange ist man in der Toilette verschwunden
 Config.OFFLINE_RATE = 0.5 -- Offline-Einkommen = 50 % der geschätzten Online-Rate
@@ -148,7 +153,8 @@ Config.InstantFinishTiers = {
 	{ maxSeconds = 300, special = 1 },
 	{ maxSeconds = 1800, special = 3 },
 	{ maxSeconds = 7200, special = 6 },
-	{ maxSeconds = math.huge, special = 12 },
+	{ maxSeconds = 14400, special = 12 },
+	{ maxSeconds = math.huge, special = 20 },
 }
 
 function Config.GetInstantFinishTier(remainingSeconds)

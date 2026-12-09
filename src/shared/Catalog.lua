@@ -50,7 +50,7 @@ Catalog.Items = {
 	},
 	PathCandy = {
 		category = "path", name = { de = "Bonbon-Fliesen", en = "Candy Tiles" },
-		size = { 1, 1 }, cost = 12, buildTime = 2, rep = 25, icon = "🍬",
+		size = { 1, 1 }, cost = 12, buildTime = 2, rep = 12, icon = "🍬",
 	},
 
 	-- Deko & Komfort
@@ -68,7 +68,7 @@ Catalog.Items = {
 	},
 	TreeCherry = {
 		category = "deco", name = { de = "Kirschblütenbaum", en = "Cherry Blossom" },
-		size = { 1, 1 }, cost = 120, buildTime = 5, rep = 30, icon = "🌸", tags = { green = true },
+		size = { 1, 1 }, cost = 120, buildTime = 5, rep = 15, icon = "🌸", tags = { green = true },
 	},
 	TreeGiant = {
 		category = "deco", name = { de = "Riesen-Eiche", en = "Giant Oak" },
@@ -102,48 +102,48 @@ Catalog.Items = {
 	-- Stände
 	SnackStall = {
 		category = "stall", name = { de = "Pommesbude", en = "Fries Stand" },
-		size = { 2, 2 }, cost = 500, buildTime = 20, rep = 0, icon = "🍟", price = 8, need = "food",
+		size = { 2, 2 }, cost = 300, buildTime = 8, rep = 0, icon = "🍟", price = 8, need = "food",
 	},
 	IceCream = {
 		category = "stall", name = { de = "Eisstand", en = "Ice Cream Stand" },
-		size = { 2, 2 }, cost = 650, buildTime = 30, rep = 5, icon = "🍦", price = 10, need = "food",
+		size = { 2, 2 }, cost = 450, buildTime = 12, rep = 3, icon = "🍦", price = 10, need = "food",
 	},
 	Lemonade = {
 		category = "stall", name = { de = "Limonadenstand", en = "Lemonade Stand" },
-		size = { 2, 2 }, cost = 400, buildTime = 20, rep = 0, icon = "🍋", price = 6, need = "drink",
+		size = { 2, 2 }, cost = 250, buildTime = 8, rep = 0, icon = "🍋", price = 6, need = "drink",
 	},
 	Burger = {
 		category = "stall", name = { de = "Burgerladen", en = "Burger Shop" },
-		size = { 2, 2 }, cost = 800, buildTime = 40, rep = 5, icon = "🍔", price = 12, need = "food",
+		size = { 2, 2 }, cost = 600, buildTime = 15, rep = 4, icon = "🍔", price = 12, need = "food",
 	},
 	Currywurst = {
 		category = "stall", name = { de = "Wurstbude (Currywurst)", en = "Currywurst Stand" },
-		size = { 2, 2 }, cost = 700, buildTime = 35, rep = 5, icon = "🌭", price = 10, need = "food",
+		size = { 2, 2 }, cost = 500, buildTime = 12, rep = 3, icon = "🌭", price = 10, need = "food",
 	},
 	Pizza = {
 		category = "stall", name = { de = "Pizzastand", en = "Pizza Stand" },
-		size = { 2, 2 }, cost = 900, buildTime = 45, rep = 10, icon = "🍕", price = 12, need = "food",
+		size = { 2, 2 }, cost = 800, buildTime = 20, rep = 8, icon = "🍕", price = 12, need = "food",
 	},
 	Popcorn = {
 		category = "stall", name = { de = "Popcornwagen", en = "Popcorn Cart" },
-		size = { 2, 2 }, cost = 550, buildTime = 25, rep = 0, icon = "🍿", price = 7, need = "food",
+		size = { 2, 2 }, cost = 350, buildTime = 10, rep = 0, icon = "🍿", price = 7, need = "food",
 	},
 	Donut = {
 		category = "stall", name = { de = "Donut-Bäckerei", en = "Donut Bakery" },
-		size = { 2, 2 }, cost = 750, buildTime = 35, rep = 15, icon = "🍩", price = 9, need = "food",
+		size = { 2, 2 }, cost = 650, buildTime = 15, rep = 10, icon = "🍩", price = 9, need = "food",
 	},
 	Milkshake = {
 		category = "stall", name = { de = "Milchshake-Bar", en = "Milkshake Bar" },
-		size = { 2, 2 }, cost = 650, buildTime = 30, rep = 10, icon = "🥤", price = 9, need = "drink",
+		size = { 2, 2 }, cost = 500, buildTime = 12, rep = 6, icon = "🥤", price = 9, need = "drink",
 	},
 	Toilet = {
 		category = "stall", name = { de = "Toilettenhäuschen", en = "Restroom Cottage" },
-		size = { 2, 2 }, cost = 450, buildTime = 25, rep = 0, icon = "🚻", price = 0, need = "toilet",
+		size = { 2, 2 }, cost = 300, buildTime = 10, rep = 0, icon = "🚻", price = 0, need = "toilet",
 		noVendor = true,
 	},
 	ViewTower = {
 		category = "stall", name = { de = "Aussichtsturm", en = "Observation Tower" },
-		size = { 3, 3 }, cost = 3500, buildTime = 300, rep = 25, icon = "🗼", price = 5, need = "view",
+		size = { 3, 3 }, cost = 6000, buildTime = 600, rep = 20, icon = "🗼", price = 5, need = "view",
 		noVendor = true,
 	},
 
@@ -172,33 +172,33 @@ Catalog.Items = {
 	-- Fahrgeschäfte
 	Carousel = {
 		category = "ride", name = { de = "Kinderkarussell", en = "Kiddie Carousel" },
-		size = { 4, 4 }, cost = 1200, buildTime = 45, rep = 0, icon = "🎠",
+		size = { 4, 4 }, cost = 600, buildTime = 15, rep = 0, icon = "🎠",
 		ticket = 12, capacity = 8, duration = 20, rideType = "Carousel",
 	},
 	Teacups = {
 		category = "ride", name = { de = "Teetassenfahrt", en = "Teacup Ride" },
-		size = { 5, 5 }, cost = 2500, buildTime = 180, rep = 15, icon = "☕",
+		size = { 5, 5 }, cost = 1500, buildTime = 60, rep = 5, icon = "☕",
 		ticket = 15, capacity = 12, duration = 25, rideType = "Teacups",
 	},
 	FerrisWheel = {
 		category = "ride", name = { de = "Riesenrad", en = "Ferris Wheel" },
-		size = { 6, 4 }, cost = 6000, buildTime = 900, rep = 40, icon = "🎡",
-		ticket = 25, capacity = 16, duration = 40, rideType = "FerrisWheel",
+		size = { 6, 4 }, cost = 12000, buildTime = 1200, rep = 20, icon = "🎡",
+		ticket = 35, capacity = 16, duration = 40, rideType = "FerrisWheel",
 	},
 	BumperCars = {
 		category = "ride", name = { de = "Autoscooter-Arena", en = "Bumper Car Arena" },
-		size = { 8, 6 }, cost = 8000, buildTime = 1200, rep = 80, icon = "🚗",
-		ticket = 20, capacity = 6, duration = 45, rideType = "BumperCars",
+		size = { 8, 6 }, cost = 25000, buildTime = 2700, rep = 35, icon = "🚗",
+		ticket = 40, capacity = 6, duration = 45, rideType = "BumperCars",
 	},
 	WoodenCoaster = {
 		category = "ride", name = { de = "Holzachterbahn", en = "Wooden Coaster" },
-		size = { 14, 10 }, cost = 25000, buildTime = 7200, rep = 200, icon = "🎢",
-		ticket = 45, capacity = 8, duration = 60, rideType = "WoodenCoaster",
+		size = { 14, 10 }, cost = 90000, buildTime = 10800, rep = 60, icon = "🎢",
+		ticket = 80, capacity = 8, duration = 60, rideType = "WoodenCoaster",
 	},
 	InfernoDrop = {
 		category = "ride", name = { de = "Inferno Drop", en = "Inferno Drop" },
-		size = { 4, 4 }, cost = 15000, buildTime = 14400, rep = 0, icon = "🌋",
-		ticket = 60, capacity = 8, duration = 22, rideType = "InfernoDrop",
+		size = { 4, 4 }, cost = 60000, buildTime = 14400, rep = 0, icon = "🌋",
+		ticket = 100, capacity = 8, duration = 22, rideType = "InfernoDrop",
 		special = true, robux = 399, product = "InfernoDrop",
 		description = {
 			de = "Freifall durch einen beleuchteten Vulkanschacht",

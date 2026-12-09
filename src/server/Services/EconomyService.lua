@@ -130,12 +130,12 @@ function EconomyService.AddLevelProgress(player, coins)
 	end
 	data.levelProgress = (data.levelProgress or 0) + coins
 	local gained = 0
-	while data.levelProgress >= Config.COINS_PER_LEVEL do
-		data.levelProgress = data.levelProgress - Config.COINS_PER_LEVEL
+	while data.levelProgress >= Config.CoinsForNextLevel(data.reputation) do
+		data.levelProgress = data.levelProgress - Config.CoinsForNextLevel(data.reputation)
+		data.reputation = data.reputation + 1
 		gained = gained + 1
 	end
 	if gained > 0 then
-		data.reputation = data.reputation + gained
 		EconomyService.Notify(player, "msg_rep_up", gained)
 	end
 	EconomyService.MarkDirty(player)
