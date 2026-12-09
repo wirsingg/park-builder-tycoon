@@ -35,6 +35,8 @@ def load_registry():
         pass
     import extras
     REGISTRY.update(extras.EXTRAS)
+    import world
+    REGISTRY.update(world.WORLD)
 
 
 def build_one(item_id, render=True, samples=40):

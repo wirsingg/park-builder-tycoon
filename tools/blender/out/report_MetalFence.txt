@@ -1,0 +1,9 @@
+MetalFence     tris=  1540 meshparts=  2 fbx=  0.1 MB groups=Static
+MetalFencePost tris=   492 meshparts=  2 fbx=  0.1 MB groups=Static
+StreetLamp     tris=   680 meshparts=  4 fbx=  0.2 MB groups=Static
+TourBus        tris=  6840 meshparts= 14 fbx=  0.4 MB groups=Static
+TunnelPortal   tris=  4146 meshparts=  8 fbx=  0.6 MB groups=Static
+VisitorCenter  tris=  7840 meshparts= 18 fbx=  0.9 MB groups=Static
+MountainA      tris=  3334 meshparts=  5 fbx=  0.6 MB groups=Static
+MountainB      tris=  3198 meshparts=  5 fbx=  0.6 MB groups=Static
+MountainC      tris=  3300 meshparts=  5 fbx=  0.6 MB groups=Static
