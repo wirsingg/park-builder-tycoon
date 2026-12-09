@@ -40,7 +40,7 @@ function BuildService.Place(player, itemId, x, z, rot)
 	end
 	x, z, rot = math.floor(x), math.floor(z), math.floor(rot) % 4
 	local def = Catalog.Get(itemId)
-	if not def or def.category == "system" then
+	if not def or def.category == "system" or def.category == "mascot" or def.category == "reward" then
 		return false, "msg_blocked"
 	end
 	local data = Services.DataService.Get(player)

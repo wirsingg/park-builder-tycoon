@@ -19,6 +19,17 @@ local Services
 local MAX_FOOD = 2 -- eine Sache pro Hand
 local SIZZLE = { SnackStall = true, Burger = true, Currywurst = true, Pizza = true }
 local BITES = 3
+-- Sachen mit anderer Anzahl "Bissen" (Luftballon: einmal antippen = loslassen)
+local BITES_OF = { BalloonStall = 1, CottonCandy = 4 }
+local NO_LITTER = { BalloonStall = true }
+local BALLOON_COLORS = {
+	Color3.fromRGB(239, 71, 76), Color3.fromRGB(255, 214, 72), Color3.fromRGB(66, 150, 245),
+	Color3.fromRGB(150, 220, 90), Color3.fromRGB(255, 130, 190), Color3.fromRGB(160, 100, 230),
+}
+
+local function bitesOf(id)
+	return BITES_OF[id] or BITES
+end
 
 local function newPart(parent, props)
 	local p = Instance.new("Part")
@@ -175,6 +186,26 @@ local FOOD = {
 		ballAt(tool, handle, Vector3.new(0.15, 0.75, 0.1), 0.2, Color3.fromRGB(120, 70, 40))
 		return "🍝"
 	end,
+	BalloonStall = function(tool)
+		local handle = makeHandle(tool)
+		-- Schnur nach oben, Ballon schwebt über dem Kopf
+		local cord = newPart(tool, { Name = "String", Size = Vector3.new(0.06, 4.6, 0.06), CFrame = CFrame.new(0, 2.3, 0), Color = Color3.fromRGB(250, 250, 250) })
+		weld(handle, cord)
+		local balloon = ballAt(tool, handle, Vector3.new(0, 5.4, 0), 1.8, BALLOON_COLORS[math.random(1, #BALLOON_COLORS)])
+		balloon.Name = "Balloon"
+		local knot = newPart(tool, { Size = Vector3.new(0.3, 0.3, 0.3), CFrame = CFrame.new(0, 4.5, 0), Color = balloon.Color })
+		weld(handle, knot)
+		return "🎈"
+	end,
+	CottonCandy = function(tool)
+		local handle = makeHandle(tool)
+		local stick = newPart(tool, { Size = Vector3.new(0.12, 1.2, 0.12), CFrame = CFrame.new(0, 0.5, 0), Color = Color3.fromRGB(250, 250, 250) })
+		weld(handle, stick)
+		ballAt(tool, handle, Vector3.new(0, 1.5, 0), 1.2, Color3.fromRGB(255, 170, 215))
+		ballAt(tool, handle, Vector3.new(0.3, 1.8, 0.1), 0.8, Color3.fromRGB(255, 190, 225))
+		ballAt(tool, handle, Vector3.new(-0.3, 1.75, -0.1), 0.8, Color3.fromRGB(200, 170, 255))
+		return "🍭"
+	end,
 	Milkshake = function(tool)
 		local handle = makeHandle(tool)
 		upCylinder(tool, handle, 0.35, 1, 0.6, Color3.fromRGB(255, 160, 205))
@@ -221,7 +252,7 @@ local function sendInventory(player)
 	for slot = 1, MAX_FOOD do
 		local item = inv[slot]
 		if item then
-			list[slot] = { id = item.id, bites = item.bites, maxBites = BITES }
+			list[slot] = { id = item.id, bites = item.bites, maxBites = bitesOf(item.id) }
 		end
 	end
 	Remotes.Get("Inventory"):FireClient(player, list)
@@ -278,6 +309,38 @@ function StallService.Eat(player, slot)
 		return false
 	end
 	item.busy = true
+	if item.id == "BalloonStall" then
+		-- Luftballon loslassen: steigt langsam in den Himmel
+		inv[slot] = nil
+		local model = item.model
+		if model then
+			for _, d in ipairs(model:GetDescendants()) do
+				if d:IsA("Weld") and d.Part0 and d.Part0.Parent ~= model then
+					d:Destroy()
+				end
+			end
+			local handle = model:FindFirstChild("Handle")
+			if handle then
+				handle.Anchored = true
+				local start = handle.CFrame
+				task.spawn(function()
+					for i = 1, 120 do
+						if not handle.Parent then
+							break
+						end
+						handle.CFrame = start * CFrame.new(math.sin(i / 8) * 0.8, i * 0.35, 0)
+						task.wait(1 / 30)
+					end
+					model:Destroy()
+				end)
+			end
+			model.Parent = workspace
+		end
+		bubble(player.Character, "🎈")
+		Services.EconomyService.Notify(player, "msg_balloon_away")
+		sendInventory(player)
+		return true
+	end
 	item.bites = item.bites - 1
 	bubble(player.Character, (item.bites > 0) and "😋" or "😄")
 	local itemDef = Catalog.Get(item.id)
@@ -294,9 +357,11 @@ function StallService.Eat(player, slot)
 		end
 		inv[slot] = nil
 		Services.EconomyService.Notify(player, "msg_yum")
-		task.delay(1.5, function()
-			Services.LitterService.PlayerFinished(player)
-		end)
+		if not NO_LITTER[item.id] then
+			task.delay(1.5, function()
+				Services.LitterService.PlayerFinished(player)
+			end)
+		end
 	else
 		task.delay(0.6, function()
 			item.busy = false
@@ -336,12 +401,41 @@ function StallService.Buy(player, plot, entry)
 	end
 	inv[freeSlot] = {
 		id = entry.data.id,
-		bites = BITES,
+		bites = bitesOf(entry.data.id),
 		model = attachFood(character, freeSlot, entry.data.id),
 	}
 	sendInventory(player)
 	Audio.PlayAt("cash_register", entry.model:FindFirstChild("Counter") or entry.model)
 	Services.EconomyService.Notify(player, "msg_bought_food")
+end
+
+-- Geschenk in eine freie Hand legen (z. B. Quiz-Belohnung). Gibt false zurück, wenn beide Hände voll sind.
+function StallService.FreeHands(player)
+	local inv = inventory[player] or {}
+	local n = 0
+	for slot = 1, MAX_FOOD do
+		if not inv[slot] then
+			n = n + 1
+		end
+	end
+	return n
+end
+
+function StallService.GiveItem(player, itemId)
+	local character = player.Character
+	if not character or not FOOD[itemId] then
+		return false
+	end
+	local inv = inventory[player] or {}
+	inventory[player] = inv
+	for slot = 1, MAX_FOOD do
+		if not inv[slot] then
+			inv[slot] = { id = itemId, bites = bitesOf(itemId), model = attachFood(character, slot, itemId) }
+			sendInventory(player)
+			return true
+		end
+	end
+	return false
 end
 
 local function simplePrompt(parent, name, textKey, icon, distance)

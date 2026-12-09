@@ -125,6 +125,19 @@ local function grant(player, key)
 		Economy.Notify(player, "msg_boost_on", Config.BOOST_PRODUCT.minutes)
 		return true
 	end
+	for _, m in ipairs(Config.Mascots) do
+		if m.product == key then
+			data.mascots = data.mascots or {}
+			data.mascots[m.id] = true
+			data.activeMascot = m.id
+			Economy.MarkDirty(player)
+			Economy.Notify(player, "msg_mascot_unlocked", Catalog.Name(m.id, data.lang))
+			if Services.MascotService then
+				Services.MascotService.Refresh(player)
+			end
+			return true
+		end
+	end
 	for _, u in ipairs(Config.UnlockProducts) do
 		if u.product == key then
 			local itemId = pendingUnlock[player]
@@ -185,6 +198,14 @@ function MonetizationService.PromptCoins(player, packIndex)
 		return false
 	end
 	return prompt(player, pack.product)
+end
+
+function MonetizationService.PromptMascot(player, mascotId)
+	local info = Config.MascotInfo(mascotId)
+	if not info or not info.product then
+		return false
+	end
+	return prompt(player, info.product)
 end
 
 function MonetizationService.PromptBoost(player)

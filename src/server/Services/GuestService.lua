@@ -215,6 +215,8 @@ function GuestService.AnimateIdle(model)
 	return nil
 end
 
+local giveBalloon -- weiter unten definiert
+
 local function bubble(model, text)
 	local head = model:FindFirstChild("Head")
 	if not head then
@@ -356,6 +358,8 @@ local function chooseAttraction(plot, guest)
 				weight = (guest.thirst > 35) and 5 or 0.6
 			elseif need == "view" then
 				weight = 1.5
+			elseif need == "fun" then
+				weight = guest.balloon and 0.1 or 1.2
 			else
 				weight = (guest.hunger > 35) and 5 or 0.7
 			end
@@ -510,6 +514,69 @@ local function visitRide(plot, guest, att)
 	return false
 end
 
+-- Luftballon an einer Schnur über der Hand des Gastes
+local BALLOON_COLORS = {
+	Color3.fromRGB(239, 71, 76), Color3.fromRGB(255, 214, 72), Color3.fromRGB(66, 150, 245),
+	Color3.fromRGB(150, 220, 90), Color3.fromRGB(255, 130, 190), Color3.fromRGB(160, 100, 230),
+}
+giveBalloon = function(guest)
+	if guest.balloon then
+		return
+	end
+	local model = guest.model
+	local hand = model:FindFirstChild("RightHand") or model:FindFirstChild("Right Arm") or model.PrimaryPart
+	if not hand then
+		return
+	end
+	local balloon = Instance.new("Part")
+	balloon.Name = "Balloon"
+	balloon.Shape = Enum.PartType.Ball
+	balloon.Size = Vector3.new(1.6, 1.6, 1.6)
+	balloon.Material = Enum.Material.SmoothPlastic
+	balloon.Color = BALLOON_COLORS[math.random(1, #BALLOON_COLORS)]
+	balloon.CanCollide = false
+	balloon.CanQuery = false
+	balloon.CanTouch = false
+	balloon.Massless = true
+	balloon.CFrame = hand.CFrame * CFrame.new(0, 5, 0)
+	local w = Instance.new("Weld")
+	w.Part0 = hand
+	w.Part1 = balloon
+	w.C0 = CFrame.new(0.3, 5, 0)
+	w.Parent = balloon
+	local a0 = Instance.new("Attachment")
+	a0.Parent = hand
+	local a1 = Instance.new("Attachment")
+	a1.Position = Vector3.new(0, -0.8, 0)
+	a1.Parent = balloon
+	local rope = Instance.new("RopeConstraint")
+	rope.Attachment0 = a0
+	rope.Attachment1 = a1
+	rope.Length = 4.2
+	rope.Visible = true
+	rope.Thickness = 0.05
+	rope.Color = BrickColor.new("White")
+	rope.Parent = balloon
+	balloon.Parent = model
+	guest.balloon = balloon
+end
+
+-- Maskottchen in der Nähe: Gäste freuen sich (mit kurzer Sperre pro Gast)
+function GuestService.Cheer(plot, position, radius, amount)
+	local now = os.clock()
+	local count = 0
+	for guest in pairs(plot.guests or {}) do
+		local root = guest.alive and guest.model.PrimaryPart
+		if root and (root.Position - position).Magnitude <= radius and now - (guest.lastCheer or 0) > 20 then
+			guest.lastCheer = now
+			guest.happiness = guest.happiness + amount
+			bubble(guest.model, (math.random() < 0.5) and "😍" or "👋")
+			count = count + 1
+		end
+	end
+	return count
+end
+
 local function visitStall(plot, guest, att)
 	local need = att.def.need
 	local price = Catalog.PriceOf(att.entry.data)
@@ -571,6 +638,9 @@ local function visitStall(plot, guest, att)
 		guest.trashSteps = math.random(3, 8)
 	elseif need == "view" then
 		guest.happiness = guest.happiness + 10
+	elseif need == "fun" then
+		guest.happiness = guest.happiness + 7
+		giveBalloon(guest)
 	else
 		guest.hunger = 0
 		guest.happiness = guest.happiness + 8

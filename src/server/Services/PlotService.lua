@@ -713,6 +713,9 @@ function PlotService.LoadPark(plot, userId, name, data, ownerPlayer, isCopy)
 	end
 	PlotService.Rebuild(plot)
 	Services.GuestService.StartPlot(plot)
+	if Services.MascotService then
+		Services.MascotService.StartPlot(plot)
+	end
 end
 
 function PlotService.ParkName(plot)
@@ -725,11 +728,16 @@ end
 function PlotService.RefreshParkName(plot)
 	local name = PlotService.ParkName(plot)
 	plot.model:SetAttribute("ParkName", name)
+	-- Hat der Besitzer selbst einen Namen vergeben? (dann gibt es oben keinen Umbenennen-Knopf mehr)
+	plot.model:SetAttribute("CustomName", plot.data ~= nil and type(plot.data.parkName) == "string" and plot.data.parkName ~= "")
 	setOwnerSign(plot, name)
 end
 
 function PlotService.ClearPlot(plot)
 	Services.GuestService.StopPlot(plot)
+	if Services.MascotService then
+		Services.MascotService.StopPlot(plot)
+	end
 	Services.LitterService.Clear(plot)
 	for uid in pairs(plot.items) do
 		PlotService.RemoveItem(plot, uid)
@@ -749,6 +757,7 @@ function PlotService.ClearPlot(plot)
 	plot.model:SetAttribute("OwnerName", "")
 	plot.model:SetAttribute("IsCopy", false)
 	plot.model:SetAttribute("ParkName", "")
+	plot.model:SetAttribute("CustomName", false)
 	plot.model:SetAttribute("Rating", 0)
 	plot.model:SetAttribute("GuestCount", 0)
 	setOwnerSign(plot, "PARK")

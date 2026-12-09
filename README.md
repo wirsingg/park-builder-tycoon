@@ -13,13 +13,16 @@ Dieses Repo enthält den kompletten Luau-Code im **Rojo**-Format, dazu 44 detail
 | Welt | Zentraler Platz mit Brunnen und Blumen, 6 Grundstücke pro Server (2 Reihen à 3). Zu jedem Park führt eine Allee mit großen Bäumen, Blumen, Hecken, Laternen und Blumenbogen; zwischen den Parks Baumreihen, außen herum Wald |
 | Wege & Böden | Pflasterweg, Kiesweg, Kopfsteinpflaster, Ziegelmuster, Schachbrett, Holzbohlen, Regenbogenstreifen, Sternfliese, Marmor mit Rosette, Bonbon-Fliesen (PC: gedrückt halten und ziehen zum Malen) |
 | Deko | Eiche, Kiefer, Palme, Kirschblütenbaum, Riesen-Eiche (2×2), Hecke, Blumenbeet, Sitzbank, Mülleimer, Laterne, Springbrunnen |
-| Namen | Park umbenennen (Eingangsbogen anklicken oder ✏️ im Banner oben), jedes Fahrgeschäft und jeden Stand umbenennen (anklicken → ✏️ Umbenennen). Namen laufen durch den Roblox-Textfilter und werden gespeichert |
+| Namen | Park umbenennen: solange der Park noch keinen Namen hat, über ✏️ im Banner oben; danach verschwindet der Knopf und der Name lässt sich nur noch am Eingangsbogen ändern (anklicken/antippen). jedes Fahrgeschäft und jeden Stand umbenennen (anklicken → ✏️ Umbenennen). Namen laufen durch den Roblox-Textfilter und werden gespeichert |
 | Sauberkeit | Gäste werfen Müll in Mülleimer in der Nähe (3 Felder), sonst auf den Weg. Müll stört Gäste (🤢, mehr 😞) und senkt Bewertung und die 💚-Wohlfühl-Anzeige oben (auch fehlende Toiletten/Mülleimer ziehen ab). Müll antippen = aufheben (+2 🪙). Hausmeister-Häuschen räumt automatisch auf |
 | Autoscooter | Jederzeit einsteigen, jedes Ticket = 60 Sek. Fahrzeit |
 | Riesenrutsche | 5 Bahnen nebeneinander. „Allein rutschen“ startet nach 1,5 Sek.; „Gruppe rutschen 🎉“ sammelt bis zu 5 Leute (Anzeige 🎉 x/5 mit Countdown, max. 10 Sek., „🚀 Los!“ startet sofort). NPCs rutschen auch, gern in Gruppen. Platzhalter-Modell (noch kein Blender-Mesh) |
 | Wasserrutsche | 2 geschlängelte Bahnen mit Schwimmreifen, Platsch ins Becken; allein oder als Gruppe wie die Riesenrutsche |
 | Wildwasserbahn | 3 Baumstamm-Boote fahren durch den Kanal, Lifthügel mit Felsen, große Abfahrt mit Platsch-Fontäne |
 | Café & Restaurant | Café-Stand (Kaffee). Restaurant ist begehbar: Essen an der Theke kaufen und an einen der 8 Plätze setzen; NPC-Gäste setzen sich auch an die Tische |
+| Luftballonstand | 🎈 Bunte Ballons an der Theke kaufen. Der Ballon schwebt an einer Schnur über der Hand; in der Hotbar antippen (oder 1/2) = loslassen, er steigt in den Himmel (kein Müll). NPC-Gäste kaufen auch Ballons, tragen sie herum und werden fröhlicher |
+| Maskottchen | 🧸-Knopf rechts: 3 eigene Maskottchen – Sunny die Sonne (gratis ab Park-Level 2), Bruno der Bär (Level 8 + 5.000 🪙 oder 99 R$), Cloudy das Wolkenschaf (Level 15 + 25.000 🪙 oder 149 R$). Eins davon hüpft über die Wege deines Parks, winkt und macht Gäste in der Nähe froh (😍). Auch Besucher sehen es |
+| Maskottchen-Quiz | Maskottchen ansprechen („Quiz spielen“) → Frage für Grundschüler: Rechnen (Plus/Minus bis 100, Einmaleins) oder Lückensatz mit 4 Wörtern (z. B. „Ich gehe mit meinem ___ Gassi.“ → Hund / Tisch / Wolke / Löffel). 4 große Antwort-Knöpfe. Richtig = 🎈 Luftballon, 🍭 Zuckerwatte oder 10–25 🪙 (Coins, wenn beide Hände voll sind). Danach 30 Sek. Pause (nach falscher Antwort 10 Sek.) |
 | Bowlingbahn | 2 Bahnen. „Allein bowlen“ oder „Mit Freunden bowlen 🎉“ (bis 4 Spieler, abwechselnd, „🚀 Los!“). Ziel-Leiste mit pendelndem Pfeil + großer „Werfen!“-Knopf (Handy-tauglich). 5 Runden × 2 Würfe, Strike +10, Spare +5, Anzeigetafel über der Bahn |
 | Fahrgeschäfte allgemein | Fahrt startet spätestens 2 Sek. nach dem Einsteigen. Aussteigen jederzeit mit E oder dem großen 🚪-Knopf (Handy), man landet immer sicher vor dem Eingang |
 | Ton-Menü | 🔊 oben: Hintergrundmusik, Fahrgeschäfte und Effekte getrennt regeln (−/+ oder auf den Balken tippen/ziehen), wird gespeichert |
@@ -89,7 +92,7 @@ Das erzeugt `ParkBuilderTycoon.rbxlx`. Diese Datei per Doppelklick in Roblox Stu
 
 1. Spiel veröffentlichen (*File → Publish to Roblox*).
 2. Im **Creator Dashboard** → dein Spiel → *Monetization*:
-   - **Developer Products** anlegen: `Inferno Drop` (399), `10 Special Coins` (49), `30 Special Coins` (129), `80 Special Coins` (299), `500 Coins` (99), `2.500 Coins` (449), `8.000 Coins` (1299), `20.000 Coins` (2899), `50.000 Coins` (6499), `2× Boost 30 Min.` (59), `Freischalten klein` (49), `Freischalten groß` (149)
+   - **Developer Products** anlegen: `Inferno Drop` (399), `10 Special Coins` (49), `30 Special Coins` (129), `80 Special Coins` (299), `500 Coins` (99), `2.500 Coins` (449), `8.000 Coins` (1299), `20.000 Coins` (2899), `50.000 Coins` (6499), `2× Boost 30 Min.` (59), `Freischalten klein` (49), `Freischalten groß` (149), `Maskottchen Bruno` (99), `Maskottchen Cloudy` (149)
    - **Passes** anlegen: `Offline-Tresor` (149), `Doppelte Coins` (299), `Schnellbau` (199), `VIP` (249)
 3. Die IDs in `src/shared/Config.lua` bei `Config.Products` und `Config.GamePasses` eintragen.
 

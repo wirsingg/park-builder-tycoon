@@ -35,6 +35,9 @@ Remotes.Functions = {
 	"SetLanguage", -- (lang)
 	"GetState", -- () -> state
 	"Eat", -- (slot) -> ok
+	"MascotUnlock", -- (mascotId, useRobux) -> ok
+	"MascotSelect", -- (mascotId | "") -> ok
+	"QuizAnswer", -- (choiceIndex) -> { correct, answer, reward }
 }
 
 Remotes.Events = {
@@ -44,6 +47,7 @@ Remotes.Events = {
 	"RideState", -- Server -> Client: (riding:boolean)
 	"Inventory", -- Server -> Client: gekaufte Sachen in den Händen
 	"Bowling", -- Server -> Client: Spielstand auf der Bowlingbahn
+	"Quiz", -- Server -> Client: Maskottchen-Quiz { mascot, kind, question, choices } oder nil (schließen)
 }
 
 local FOLDER_NAME = "Remotes"

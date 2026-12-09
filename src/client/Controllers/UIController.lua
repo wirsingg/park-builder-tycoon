@@ -272,7 +272,7 @@ local function buildHud_()
 	-- Hauptknöpfe rechts (frei von Joystick und Sprungtaste)
 	local column = create("Frame", {
 		Name = "MainButtons",
-		Size = UDim2.new(0, 150, 0, 5 * 62),
+		Size = UDim2.new(0, 150, 0, 6 * 62),
 		Position = UDim2.new(1, -10, 0.45, 0),
 		AnchorPoint = Vector2.new(1, 0.5),
 		BackgroundTransparency = 1,
@@ -299,7 +299,13 @@ local function buildHud_()
 	bindText(b3, function()
 		return "🏠 " .. State.T("home")
 	end)
-	local b4 = button({ Parent = column, Size = UDim2.new(1, 0, 0, 44), Color = COLORS.purple, LayoutOrder = 4 }, function()
+	local b6 = button({ Parent = column, Size = UDim2.new(1, 0, 0, 54), Color = COLORS.yellow, TextColor = COLORS.text, LayoutOrder = 3 }, function()
+		UI.OpenMascots()
+	end)
+	bindText(b6, function()
+		return "🧸 " .. State.T("mascots")
+	end)
+	local b4 = button({ Parent = column, Size = UDim2.new(1, 0, 0, 44), Color = COLORS.purple, LayoutOrder = 5 }, function()
 		local newLang = (State.Lang() == "de") and "en" or "de"
 		State.data.lang = newLang
 		UI.RefreshTexts()
@@ -1097,10 +1103,16 @@ local function updateBanner()
 	banner.ownerId = ownerId
 	banner.frame.Visible = true
 	local parkName = found:GetAttribute("ParkName")
+	banner.label.Size = UDim2.new(1, -195, 1, -10)
 	if ownerId == player.UserId then
+		local named = found:GetAttribute("CustomName") == true
 		banner.label.Text = "🎪 " .. ((parkName and parkName ~= "") and parkName or State.T("your_park"))
-		banner.fav.Visible = true
+		-- Ist der Park benannt, verschwindet der Knopf oben: Umbenennen nur noch am Eingangstor.
+		banner.fav.Visible = not named
 		banner.fav.Text = State.T("rename")
+		if named then
+			banner.label.Size = UDim2.new(1, -28, 1, -10)
+		end
 	else
 		banner.label.Text = "🎪 " .. ((parkName and parkName ~= "") and parkName or State.T("park_of", found:GetAttribute("OwnerName") or "?"))
 		banner.fav.Visible = true
@@ -1541,6 +1553,7 @@ end
 -- Ton-Menü: drei Regler mit großen −/+ Knöpfen (gut am Handy bedienbar)
 ---------------------------------------------------------------------------
 local soundPanel
+local mascotPanel
 function UI.OpenSound()
 	UI.CloseAll()
 	local sound = Controllers and Controllers.Sound
@@ -1610,6 +1623,175 @@ function UI.OpenSound()
 			end
 		end)
 		refresh()
+	end
+end
+
+---------------------------------------------------------------------------
+-- Park-Maskottchen: auswählen und freischalten
+---------------------------------------------------------------------------
+
+function UI.OpenMascots()
+	UI.CloseAll()
+	mascotPanel = panel({ Name = "Mascots", Size = UDim2.new(0, 660, 0, 400), Parent = gui, StrokeColor = COLORS.yellow })
+	label({ Text = "🧸 " .. State.T("mascots_title"), Size = UDim2.new(1, -80, 0, 40), Position = UDim2.new(0, 16, 0, 10), TextXAlignment = Enum.TextXAlignment.Left, MaxTextSize = 28, Parent = mascotPanel })
+	label({ Text = State.T("mascots_hint"), Size = UDim2.new(1, -32, 0, 24), Position = UDim2.new(0, 16, 0, 50), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = COLORS.muted, MaxTextSize = 16, Parent = mascotPanel })
+	button({ Parent = mascotPanel, Text = "✖", Size = UDim2.new(0, 44, 0, 44), Position = UDim2.new(1, -10, 0, 10), AnchorPoint = Vector2.new(1, 0), Color = COLORS.red }, function()
+		mascotPanel:Destroy()
+		mascotPanel = nil
+	end)
+	local row = create("Frame", { Size = UDim2.new(1, -32, 1, -96), Position = UDim2.new(0, 16, 0, 82), BackgroundTransparency = 1, Parent = mascotPanel }, {
+		create("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 14), SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
+	local owned = State.data.mascots or {}
+	local activeId = State.data.activeMascot or ""
+	local level = State.data.reputation or 0
+	local function act(fn)
+		task.spawn(function()
+			fn()
+			task.wait(0.4)
+			if mascotPanel then
+				UI.OpenMascots()
+			end
+		end)
+	end
+	for i, info in ipairs(Config.Mascots) do
+		local def = Catalog.Get(info.id)
+		local isOwned = owned[info.id] == true
+		local isActive = activeId == info.id
+		local color = isActive and COLORS.green or (isOwned and COLORS.blue or COLORS.grey)
+		local card = create("Frame", { Size = UDim2.new(0, 196, 1, 0), BackgroundColor3 = COLORS.bg, LayoutOrder = i, Parent = row }, { corner(16), stroke(color, 3) })
+		label({ Text = def.icon, Size = UDim2.new(1, 0, 0, 70), Position = UDim2.new(0, 0, 0, 6), MaxTextSize = 60, Parent = card })
+		label({ Text = Catalog.Name(info.id, State.Lang()), Size = UDim2.new(1, -12, 0, 44), Position = UDim2.new(0, 6, 0, 78), TextWrapped = true, MaxTextSize = 20, Parent = card })
+		if isActive then
+			label({ Text = State.T("mascot_active"), Size = UDim2.new(1, -12, 0, 30), Position = UDim2.new(0, 6, 0, 128), TextColor3 = COLORS.green, MaxTextSize = 18, Parent = card })
+			button({ Parent = card, Text = State.T("mascot_rest"), Size = UDim2.new(1, -20, 0, 54), Position = UDim2.new(0, 10, 1, -10), AnchorPoint = Vector2.new(0, 1), Color = COLORS.grey, TextColor = COLORS.text }, function()
+				act(function()
+					Remotes.Get("MascotSelect"):InvokeServer("")
+				end)
+			end)
+		elseif isOwned then
+			button({ Parent = card, Text = State.T("mascot_choose"), Size = UDim2.new(1, -20, 0, 54), Position = UDim2.new(0, 10, 1, -10), AnchorPoint = Vector2.new(0, 1), Color = COLORS.green }, function()
+				act(function()
+					Remotes.Get("MascotSelect"):InvokeServer(info.id)
+				end)
+			end)
+		else
+			local levelOk = level >= info.level
+			label({
+				Text = (levelOk and "✅ " or "🔒 ") .. State.T("mascot_need_level", info.level),
+				Size = UDim2.new(1, -12, 0, 26), Position = UDim2.new(0, 6, 0, 124),
+				TextColor3 = levelOk and COLORS.green or COLORS.red, MaxTextSize = 16, Parent = card,
+			})
+			local coinText = (info.coins > 0) and ("🪙 " .. State.Num(info.coins)) or State.T("mascot_free")
+			local unlockButton = button({
+				Parent = card, Text = coinText, Size = UDim2.new(1, -20, 0, 50),
+				Position = UDim2.new(0, 10, 1, info.robux and -68 or -10), AnchorPoint = Vector2.new(0, 1),
+				Color = levelOk and COLORS.orange or COLORS.grey, TextColor = levelOk and Color3.fromRGB(255, 255, 255) or COLORS.text,
+			}, function()
+				act(function()
+					Remotes.Get("MascotUnlock"):InvokeServer(info.id, false)
+				end)
+			end)
+			unlockButton.AutoButtonColor = levelOk
+			if info.robux then
+				button({ Parent = card, Text = "⚡ " .. info.robux .. " R$", Size = UDim2.new(1, -20, 0, 50), Position = UDim2.new(0, 10, 1, -10), AnchorPoint = Vector2.new(0, 1), Color = COLORS.green }, function()
+					act(function()
+						Remotes.Get("MascotUnlock"):InvokeServer(info.id, true)
+					end)
+				end)
+			end
+		end
+	end
+end
+
+---------------------------------------------------------------------------
+-- Maskottchen-Quiz: Frage mit 4 großen Antwort-Knöpfen (handyfreundlich)
+---------------------------------------------------------------------------
+local quizPanel
+
+local function closeQuiz()
+	if quizPanel then
+		quizPanel:Destroy()
+		quizPanel = nil
+	end
+end
+
+local REWARD_TEXT = {
+	BalloonStall = "quiz_reward_balloon",
+	CottonCandy = "quiz_reward_candy",
+}
+
+function UI.ShowQuiz(q)
+	closeQuiz()
+	if type(q) ~= "table" or type(q.choices) ~= "table" then
+		return
+	end
+	local def = Catalog.Get(q.mascot or "")
+	quizPanel = panel({ Name = "Quiz", Size = UDim2.new(0, 640, 0, 380), Position = UDim2.new(0.5, 0, 0.55, 0), Parent = gui, StrokeColor = COLORS.yellow })
+	local who = def and (def.icon .. " " .. Catalog.Name(q.mascot, State.Lang())) or "🧸"
+	label({ Text = who .. " " .. State.T("quiz_asks"), Size = UDim2.new(1, -80, 0, 34), Position = UDim2.new(0, 16, 0, 10), TextXAlignment = Enum.TextXAlignment.Left, MaxTextSize = 22, Parent = quizPanel })
+	button({ Parent = quizPanel, Text = "✖", Size = UDim2.new(0, 44, 0, 44), Position = UDim2.new(1, -10, 0, 8), AnchorPoint = Vector2.new(1, 0), Color = COLORS.red }, closeQuiz)
+	local question = label({
+		Text = ((q.kind == "math") and "🧮 " or "✏️ ") .. tostring(q.question),
+		Size = UDim2.new(1, -32, 0, 70), Position = UDim2.new(0, 16, 0, 52), TextWrapped = true, MaxTextSize = 34, Parent = quizPanel,
+	})
+	local grid = create("Frame", { Size = UDim2.new(1, -32, 0, 200), Position = UDim2.new(0, 16, 0, 132), BackgroundTransparency = 1, Parent = quizPanel }, {
+		create("UIGridLayout", { CellSize = UDim2.new(0.5, -8, 0, 92), CellPadding = UDim2.new(0, 16, 0, 14), SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
+	local colors = { COLORS.blue, COLORS.pink, COLORS.green, COLORS.orange }
+	local buttons = {}
+	local answered = false
+	local thisPanel = quizPanel
+	for i, choice in ipairs(q.choices) do
+		buttons[i] = button({ Parent = grid, Text = tostring(choice), Color = colors[i] or COLORS.blue, LayoutOrder = i, MaxTextSize = 34, Radius = 18 }, function()
+			if answered then
+				return
+			end
+			answered = true
+			local ok, result = pcall(function()
+				return Remotes.Get("QuizAnswer"):InvokeServer(i)
+			end)
+			if quizPanel ~= thisPanel then
+				return
+			end
+			for j, b in ipairs(buttons) do
+				b.AutoButtonColor = false
+				if j ~= i then
+					b.BackgroundTransparency = 0.5
+				end
+			end
+			if not ok or type(result) ~= "table" then
+				question.Text = State.T("quiz_expired")
+			elseif result.correct then
+				buttons[i].BackgroundColor3 = COLORS.green
+				buttons[i].BackgroundTransparency = 0
+				local gift
+				if result.reward == "coins" then
+					gift = State.T("quiz_reward_coins", result.amount or 0)
+				else
+					gift = State.T(REWARD_TEXT[result.reward] or "quiz_reward_coins", result.amount or 0)
+				end
+				question.Text = State.T("quiz_correct", gift)
+				Audio.Play2D("level_up")
+			else
+				buttons[i].BackgroundColor3 = COLORS.red
+				buttons[i].BackgroundTransparency = 0
+				for j, b in ipairs(buttons) do
+					if b.Text == result.answer then
+						b.BackgroundTransparency = 0
+						b.BackgroundColor3 = COLORS.green
+						buttons[j] = b
+					end
+				end
+				question.Text = State.T("quiz_wrong", tostring(result.answer))
+				Audio.Play2D("ui_error")
+			end
+			task.delay(3, function()
+				if quizPanel == thisPanel then
+					closeQuiz()
+				end
+			end)
+		end)
 	end
 end
 
@@ -1800,6 +1982,10 @@ end
 
 ---------------------------------------------------------------------------
 function UI.CloseAll()
+	if mascotPanel then
+		mascotPanel:Destroy()
+		mascotPanel = nil
+	end
 	if soundPanel then
 		soundPanel:Destroy()
 		soundPanel = nil
@@ -1900,6 +2086,9 @@ function UI.Init(controllers)
 			color = COLORS.green
 		end
 		UI.Toast(text, color)
+	end)
+	Remotes.Get("Quiz").OnClientEvent:Connect(function(q)
+		UI.ShowQuiz(q)
 	end)
 	Remotes.Get("OfflineReport").OnClientEvent:Connect(function(report)
 		UI.ShowOfflineReport(report)
