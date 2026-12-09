@@ -15,6 +15,7 @@ local GuiService = game:GetService("GuiService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Catalog = require(Shared.Catalog)
 local GridUtil = require(Shared.GridUtil)
+local PlotShapes = require(Shared.PlotShapes)
 local ModelFactory = require(Shared.ModelFactory)
 local Remotes = require(Shared.Remotes)
 
@@ -142,6 +143,10 @@ local function updateGhost()
 		return
 	end
 	local floor = plot:FindFirstChild("Floor")
+	local plotCF = plot:GetAttribute("GridCFrame")
+	if not floor or not plotCF then
+		return
+	end
 	local result = screenRay(currentScreenPos(), { floor })
 	if not result then
 		ghost.Parent = nil
@@ -150,11 +155,12 @@ local function updateGhost()
 	end
 	ghost.Parent = workspace.CurrentCamera
 	local w, d = GridUtil.Footprint(currentItem, rotation)
-	local x, z = GridUtil.WorldToAnchor(floor.CFrame * CFrame.new(0, 0.5, 0), result.Position, w, d)
-	x = math.clamp(x, 0, 40 - w)
-	z = math.clamp(z, 0, 40 - d)
+	-- Grundstücksform (Standard, Groß, Riesig; ggf. nur die eigene, gekaufte Teilfläche)
+	local shape = PlotShapes.ForPlot(plot:GetAttribute("Tier"), plot:GetAttribute("BuildTier"))
+	local x, z = GridUtil.WorldToAnchor(plotCF, result.Position, w, d)
+	x = math.clamp(x, 0, shape.w - w)
+	z = math.clamp(z, 0, shape.d - d)
 	anchorX, anchorZ = x, z
-	local plotCF = floor.CFrame * CFrame.new(0, 0.5, 0)
 	ghost:PivotTo(GridUtil.ItemCFrame(plotCF, currentItem, x, z, rotation))
 	local def = Catalog.Get(currentItem)
 	local cost = Controllers.UI.ItemCost(currentItem, def)
@@ -162,7 +168,7 @@ local function updateGhost()
 	local allow = function(uid)
 		return Catalog.CanStackOn(currentItem, ids[uid] or "")
 	end
-	valid = GridUtil.IsFree(occupied, x, z, w, d, nil, allow)
+	valid = GridUtil.IsFree(occupied, x, z, w, d, nil, allow, shape)
 		and State.data.coins >= cost
 		and State.LevelOk(currentItem, def)
 	if highlight then
@@ -271,7 +277,10 @@ end
 function BuildController.Enter(itemId)
 	BuildController.Exit()
 	if not myPlot() then
-		Controllers.UI.Toast(State.T("msg_no_plot"), Controllers.UI.Colors.red)
+		Controllers.UI.Toast(State.T("msg_choose_plot"), Controllers.UI.Colors.red)
+		if Controllers.Land then
+			Controllers.Land.OpenMap()
+		end
 		return
 	end
 	mode = "place"

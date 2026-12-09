@@ -8,9 +8,17 @@ local Config = {}
 -- Raster
 Config.CELL = 4 -- Studs pro Baufeld
 Config.GRID = 40 -- 40 x 40 Baufelder pro Grundstück
-Config.PLOT_COUNT = 6 -- Grundstücke pro Server
-Config.PLOT_GAP = 24 -- Abstand zwischen Grundstücken (Studs)
-Config.PLAZA_DEPTH = 110 -- Tiefe des zentralen Platzes (Studs)
+
+-- Welt & Grundstücke
+-- Lage und Formen der Grundstücke stehen in WorldLayout.lua (erzeugt von tools/world/build_layout.py):
+-- 12 Grundstücke pro Server (8x Standard, 2x Groß, 2x Riesig). Empfohlen: max. 8 Spieler pro Server.
+-- Preise der Grundstücksgrößen. Einmal gekauft gilt die Größe für immer (auch alle kleineren).
+Config.PlotTiers = {
+	S = { coins = 0, robux = 0, product = nil, icon = "🟩" }, -- Standard 40x40, gratis
+	L = { coins = 25000, robux = 349, product = "PlotLarge", icon = "🟨" }, -- Groß (L-Form), ~1,7x Fläche
+	XL = { coins = 75000, robux = 899, product = "PlotHuge", icon = "🟥" }, -- Riesig, ~3,3x Fläche
+}
+Config.RELOCATE_COOLDOWN = 20 -- Sekunden zwischen zwei Umzügen
 
 -- Eingang (feste Felder am Rand zum Platz hin, lokale Rasterkoordinaten)
 Config.ENTRANCE = { x = 18, z = 38, w = 4, d = 2 }
@@ -88,6 +96,8 @@ Config.Products = {
 	Boost2x = 0, -- Developer Product: 30 Min. doppelte Einnahmen
 	UnlockSmall = 0, -- Developer Product: ein Item bis Park-Level 30 sofort freischalten
 	UnlockBig = 0, -- Developer Product: ein Item ab Park-Level 31 sofort freischalten
+	PlotLarge = 0, -- Developer Product, 349 Robux: Grundstücksgröße "Groß" für immer
+	PlotHuge = 0, -- Developer Product, 899 Robux: Grundstücksgröße "Riesig" für immer
 	MascotBruno = 0, -- Developer Product, 99 Robux: Maskottchen Bruno sofort freischalten
 	MascotCloudy = 0, -- Developer Product, 149 Robux: Maskottchen Cloudy sofort freischalten
 }
