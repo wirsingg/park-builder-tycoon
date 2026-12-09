@@ -287,8 +287,33 @@ local function walkPath(plot, guest, path, decay)
 		end
 		if guest.noBins then
 			guest.happiness = guest.happiness - 0.12
-			if math.random() < 0.02 then
+		end
+		-- Müll in der Hand: Eimer in der Nähe benutzen, sonst irgendwann fallen lassen
+		if guest.trash then
+			local cx, cz = GridUtil.KeyToCell(path[i])
+			if Services.LitterService.BinNear(plot, cx, cz) then
+				guest.trash = false
 				bubble(guest.model, "🗑️")
+			else
+				guest.trashSteps = guest.trashSteps - 1
+				if guest.trashSteps <= 0 then
+					guest.trash = false
+					local root = guest.model.PrimaryPart
+					if root then
+						Services.LitterService.Drop(plot, root.Position)
+					end
+				end
+			end
+		end
+		-- Müll in der Nähe gefällt niemandem
+		local root = guest.model.PrimaryPart
+		if root then
+			local dirt = Services.LitterService.CountNear(plot, root.Position, Config.LITTER_ANNOY_RADIUS)
+			if dirt > 0 then
+				guest.happiness = guest.happiness - math.min(2.5, dirt * 0.6)
+				if math.random() < 0.08 then
+					bubble(guest.model, "🤢")
+				end
 			end
 		end
 	end
@@ -512,11 +537,15 @@ local function visitStall(plot, guest, att)
 	elseif need == "drink" then
 		guest.thirst = 0
 		guest.happiness = guest.happiness + 6
+		guest.trash = true
+		guest.trashSteps = math.random(3, 8)
 	elseif need == "view" then
 		guest.happiness = guest.happiness + 10
 	else
 		guest.hunger = 0
 		guest.happiness = guest.happiness + 8
+		guest.trash = true
+		guest.trashSteps = math.random(3, 8)
 	end
 	task.wait(1)
 	return true

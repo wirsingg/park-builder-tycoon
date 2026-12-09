@@ -84,6 +84,7 @@ SoundConfig.Sounds = {
 	loop_birds = { volume = 0.28, min = 8, max = 55 },
 	loop_crowd = { volume = 0.0 }, -- Lautstärke regelt der Client je nach Gästezahl
 	music_park = { volume = 0.22 },
+	music_calm = { volume = 0.32 },
 }
 
 -- Ab wie vielen Gästen die Menschenmenge voll zu hören ist

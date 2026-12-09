@@ -445,6 +445,27 @@ builders.Bench = function()
 	return model
 end
 
+builders.JanitorHut = function()
+	local model = newModel("JanitorHut")
+	part(model, { Size = Vector3.new(7, 0.4, 7), CFrame = CFrame.new(0, 0.2, 0), Color = C.cream })
+	part(model, { Size = Vector3.new(5.6, 4.2, 4.6), CFrame = CFrame.new(0, 2.5, -0.6), Color = C.teal })
+	-- Pultdach
+	local roof = part(model, { Size = Vector3.new(6.4, 0.4, 5.6), Color = C.orange })
+	roof.CFrame = CFrame.new(0, 4.9, -0.6) * CFrame.Angles(math.rad(-10), 0, 0)
+	-- Tür und Fenster
+	part(model, { Size = Vector3.new(1.6, 3, 0.2), CFrame = CFrame.new(-1.2, 1.9, 1.7), Color = C.wood })
+	part(model, { Size = Vector3.new(1.4, 1.2, 0.2), CFrame = CFrame.new(1.4, 2.8, 1.7), Color = Color3.fromRGB(200, 235, 255), Material = Enum.Material.Glass, Transparency = 0.2 })
+	-- Besen an der Wand
+	part(model, { Size = Vector3.new(0.2, 3.6, 0.2), CFrame = CFrame.new(2.4, 2.2, 2.2) * CFrame.Angles(0, 0, math.rad(-8)), Color = C.wood })
+	part(model, { Size = Vector3.new(1, 0.6, 0.4), CFrame = CFrame.new(2.6, 0.6, 2.2), Color = C.yellow })
+	-- Mülltonnen daneben
+	cylinder(model, CFrame.new(-3, 0.9, 2.6), 1.2, 1.4, C.green)
+	cylinder(model, CFrame.new(-3, 1.7, 2.6), 1.3, 0.2, C.darkGreen)
+	local sign = part(model, { Name = "Sign", Size = Vector3.new(3, 0.9, 0.2), CFrame = CFrame.new(0, 4.1, 1.75), Color = C.white })
+	iconBillboard(sign, "🧹", 2.2)
+	return model
+end
+
 builders.Bin = function()
 	local model = newModel("Bin")
 	cylinder(model, CFrame.new(0, 0.9, 0), 1.4, 1.8, C.green)

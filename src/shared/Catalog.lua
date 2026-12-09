@@ -141,6 +141,10 @@ Catalog.Items = {
 		size = { 2, 2 }, cost = 300, buildTime = 10, rep = 0, icon = "🚻", price = 0, need = "toilet",
 		noVendor = true,
 	},
+	JanitorHut = {
+		category = "deco", name = { de = "Hausmeister-Häuschen", en = "Janitor Hut" },
+		size = { 2, 2 }, cost = 900, buildTime = 15, rep = 3, icon = "🧹", tags = { janitor = true },
+	},
 	ViewTower = {
 		category = "stall", name = { de = "Aussichtsturm", en = "Observation Tower" },
 		size = { 3, 3 }, cost = 6000, buildTime = 600, rep = 20, icon = "🗼", price = 5, need = "view",
@@ -188,7 +192,7 @@ Catalog.Items = {
 	BumperCars = {
 		category = "ride", name = { de = "Autoscooter-Arena", en = "Bumper Car Arena" },
 		size = { 8, 6 }, cost = 25000, buildTime = 2700, rep = 35, icon = "🚗",
-		ticket = 40, capacity = 6, duration = 45, rideType = "BumperCars",
+		ticket = 40, capacity = 6, duration = 60, rideType = "BumperCars", continuous = true,
 	},
 	WoodenCoaster = {
 		category = "ride", name = { de = "Holzachterbahn", en = "Wooden Coaster" },
@@ -237,7 +241,7 @@ Catalog.Menu = {
 	{ id = "service", icon = "🍟", subs = {
 		{ id = "food", icon = "🍔", items = { "SnackStall", "Popcorn", "Currywurst", "Burger", "Donut", "Pizza", "IceCream" } },
 		{ id = "drinks", icon = "🥤", items = { "Lemonade", "Milkshake" } },
-		{ id = "facilities", icon = "🚻", items = { "Toilet", "Bin", "Bench" } },
+		{ id = "facilities", icon = "🚻", items = { "Toilet", "Bin", "JanitorHut", "Bench" } },
 	} },
 	{ id = "rides", icon = "🎢", subs = {
 		{ id = "rides_small", icon = "🎠", items = { "Carousel", "Teacups" } },

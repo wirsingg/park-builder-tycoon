@@ -170,7 +170,7 @@ local rideHud
 local function updateScale()
 	local camera = workspace.CurrentCamera
 	local size = camera and camera.ViewportSize or Vector2.new(1280, 720)
-	scale.Scale = math.clamp(math.min(size.X / 1150, size.Y / 650), 0.6, 1.25)
+	scale.Scale = math.clamp(math.min(size.X / 1190, size.Y / 650), 0.6, 1.25)
 end
 
 local function buildHud_()
@@ -211,9 +211,9 @@ local function buildHud_()
 		})
 		return value, frame
 	end
-	bar.Size = UDim2.new(0, 1135, 0, 58)
+	bar.Size = UDim2.new(0, 1180, 0, 58)
 	local coinsFrame
-	hud.coins, coinsFrame = pill(1, "🪙", "cap_coins", COLORS.yellow, 200)
+	hud.coins, coinsFrame = pill(1, "🪙", "cap_coins", COLORS.yellow, 185)
 	hud.coins.Size = UDim2.new(1, -92, 0, 28)
 	button({
 		Parent = coinsFrame, Text = "➕", Size = UDim2.new(0, 40, 0, 40), Position = UDim2.new(1, -6, 0.5, 0),
@@ -240,7 +240,7 @@ local function buildHud_()
 		end
 	end)
 	local specialFrame
-	hud.special, specialFrame = pill(2, "💎", "cap_special", COLORS.blue, 175)
+	hud.special, specialFrame = pill(2, "💎", "cap_special", COLORS.blue, 165)
 	hud.special.Size = UDim2.new(1, -92, 0, 28)
 	button({
 		Parent = specialFrame, Text = "➕", Size = UDim2.new(0, 40, 0, 40), Position = UDim2.new(1, -6, 0.5, 0),
@@ -248,16 +248,23 @@ local function buildHud_()
 	}, function()
 		UI.OpenShop("special")
 	end)
-	hud.rep = pill(3, "🏅", "cap_rep", COLORS.orange, 130)
-	hud.guests = pill(4, "👥", "cap_guests", COLORS.green, 130)
-	hud.rating = pill(5, "🏆", "cap_rating", COLORS.pink, 140)
-	hud.smileys = pill(6, "😊", "cap_smileys", COLORS.purple, 200)
-	button({ Parent = bar, Text = "ℹ️", Size = UDim2.new(0, 52, 0, 52), Color = COLORS.purple, Radius = 26, LayoutOrder = 7, MaxTextSize = 26 }, function()
+	hud.rep = pill(3, "🏅", "cap_rep", COLORS.orange, 120)
+	hud.guests = pill(4, "👥", "cap_guests", COLORS.green, 110)
+	hud.rating = pill(5, "🏆", "cap_rating", COLORS.pink, 115)
+	local wellFrame
+	hud.wellbeing, wellFrame = pill(6, "💚", "cap_wellbeing", COLORS.green, 130)
+	hud.wellbeingFrame = wellFrame
+	local wellTap = create("TextButton", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Text = "", Parent = wellFrame })
+	wellTap.Activated:Connect(function()
+		UI.Toast(State.T("help_wellbeing"), COLORS.green)
+	end)
+	hud.smileys = pill(7, "😊", "cap_smileys", COLORS.purple, 180)
+	button({ Parent = bar, Text = "ℹ️", Size = UDim2.new(0, 52, 0, 52), Color = COLORS.purple, Radius = 26, LayoutOrder = 9, MaxTextSize = 26 }, function()
 		UI.OpenHelp()
 	end)
 	-- Ton: alles an -> Musik aus -> alles aus
 	local soundButton
-	soundButton = button({ Parent = bar, Text = "🔊", Size = UDim2.new(0, 52, 0, 52), Color = COLORS.blue, Radius = 26, LayoutOrder = 8, MaxTextSize = 26 }, function()
+	soundButton = button({ Parent = bar, Text = "🔊", Size = UDim2.new(0, 52, 0, 52), Color = COLORS.blue, Radius = 26, LayoutOrder = 10, MaxTextSize = 26 }, function()
 		local sound = Controllers and Controllers.Sound
 		if sound then
 			soundButton.Text = sound.CycleMode()
@@ -330,6 +337,14 @@ local function updateHud()
 	hud.rep.Text = State.Num(State.data.reputation)
 	hud.guests.Text = tostring(State.data.guests or 0)
 	hud.rating.Text = tostring(State.data.rating or 0) .. " %"
+	local well = State.data.wellbeing or 100
+	hud.wellbeing.Text = tostring(well) .. " %"
+	local wellColor = (well >= 70) and COLORS.green or (well >= 40) and COLORS.orange or COLORS.red
+	hud.wellbeing.TextColor3 = wellColor
+	local wellStroke = hud.wellbeingFrame:FindFirstChildOfClass("UIStroke")
+	if wellStroke then
+		wellStroke.Color = wellColor
+	end
 	hud.smileys.Text = "😊 " .. (State.data.smileysGood or 0) .. "/100   😞 " .. (State.data.smileysBad or 0) .. "/100"
 end
 
@@ -1352,7 +1367,7 @@ function UI.OpenShop(tab)
 		CanvasSize = UDim2.new(), Parent = shopPanel,
 	}, {
 		create("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }),
-		create("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingLeft = UDim.new(0, 4) }),
+		create("UIPadding", { PaddingTop = UDim.new(0, 14), PaddingLeft = UDim.new(0, 4) }),
 	})
 	label({
 		Text = State.T("shop_robux_note"), Size = UDim2.new(1, -32, 0, 30), Position = UDim2.new(0, 16, 1, -44),
@@ -1361,11 +1376,21 @@ function UI.OpenShop(tab)
 
 	if shopTab == "coins" then
 		info.Text = State.T("shop_coins_info")
-		local icons = { "🪙", "🪙🪙", "💰", "💰💰" }
 		for i, pack in ipairs(Config.CoinPacks) do
-			shopCard(row, i, COLORS.yellow, icons[i] or "💰", State.Num(pack.amount), State.T("cap_coins"), pack.robux .. " R$", false, function()
+			local desc = State.T("cap_coins")
+			if (pack.bonus or 0) > 0 then
+				desc = desc .. "\n" .. State.T("pack_bonus", pack.bonus)
+			end
+			local card = shopCard(row, i, pack.best and COLORS.pink or COLORS.yellow, pack.icon or "💰", State.Num(pack.amount), desc, State.Num(pack.robux) .. " R$", false, function()
 				Remotes.Get("BuyCoins"):InvokeServer(i)
 			end)
+			if pack.best or pack.popular then
+				local tag = create("Frame", {
+					Size = UDim2.new(1, -20, 0, 22), Position = UDim2.new(0, 10, 0, -10),
+					BackgroundColor3 = pack.best and COLORS.pink or COLORS.orange, Parent = card,
+				}, { corner(11) })
+				label({ Text = State.T(pack.best and "pack_best" or "pack_popular"), Size = UDim2.new(1, -8, 1, -2), Position = UDim2.new(0, 4, 0, 1), TextColor3 = Color3.fromRGB(255, 255, 255), MaxTextSize = 14, Parent = tag })
+			end
 		end
 	elseif shopTab == "special" then
 		info.Text = State.T("help_special")

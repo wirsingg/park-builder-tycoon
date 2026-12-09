@@ -36,6 +36,14 @@ function Config.CoinsForNextLevel(level)
 end
 Config.PRICE_TOO_HIGH = 1.5 -- ab 1,5-fachem Standardpreis lassen manche Gäste es aus
 Config.TOILET_SECONDS = 3 -- so lange ist man in der Toilette verschwunden
+
+-- Müll & Wohlfühl
+Config.BIN_REACH_CELLS = 3 -- Mülleimer in so vielen Feldern Abstand werden benutzt
+Config.LITTER_MAX = 60 -- höchstens so viel Müll pro Park
+Config.LITTER_WELLBEING = 3 -- jedes Stück Müll: -3 Wohlfühl
+Config.LITTER_PICK_REWARD = 2 -- Coins fürs Aufheben
+Config.LITTER_ANNOY_RADIUS = 8 -- Studs: Müll in dieser Nähe stört Gäste
+Config.JANITOR_INTERVAL = 6 -- Sekunden: jedes Hausmeister-Häuschen räumt 2 Stück Müll weg
 Config.OFFLINE_RATE = 0.5 -- Offline-Einkommen = 50 % der geschätzten Online-Rate
 Config.OFFLINE_CAP_HOURS = 8
 Config.OFFLINE_CAP_HOURS_VAULT = 24 -- mit Gamepass "Offline-Tresor"
@@ -50,6 +58,7 @@ Config.HAPPY_THRESHOLD = 60 -- ab dieser Zufriedenheit gibt ein Gast beim Gehen 
 
 -- Fahrgeschäfte
 Config.BOARDING_TIME = 6 -- Sekunden Einstiegsphase vor jeder Fahrt
+Config.CONTINUOUS_RIDE_SECONDS = 60 -- Autoscooter: so lange fährt man pro Ticket, Einsteigen jederzeit
 
 -- Speichern
 Config.DATASTORE_NAME = "ParkBuilderTycoon_v1"
@@ -69,10 +78,11 @@ Config.Products = {
 	SpecialCoins10 = 0, -- Developer Product: 10 Special Coins
 	SpecialCoins30 = 0, -- Developer Product: 30 Special Coins
 	SpecialCoins80 = 0, -- Developer Product: 80 Special Coins
-	Coins2500 = 0, -- Developer Product: 2.500 Park-Coins
-	Coins10000 = 0, -- Developer Product: 10.000 Park-Coins
-	Coins30000 = 0, -- Developer Product: 30.000 Park-Coins
-	Coins100000 = 0, -- Developer Product: 100.000 Park-Coins
+	Coins500 = 0, -- Developer Product: 500 Park-Coins (99 R$)
+	Coins2500 = 0, -- Developer Product: 2.500 Park-Coins (449 R$)
+	Coins8000 = 0, -- Developer Product: 8.000 Park-Coins (1.299 R$)
+	Coins20000 = 0, -- Developer Product: 20.000 Park-Coins (2.899 R$)
+	Coins50000 = 0, -- Developer Product: 50.000 Park-Coins (6.499 R$)
 	Boost2x = 0, -- Developer Product: 30 Min. doppelte Einnahmen
 	UnlockSmall = 0, -- Developer Product: ein Item bis Park-Level 30 sofort freischalten
 	UnlockBig = 0, -- Developer Product: ein Item ab Park-Level 31 sofort freischalten
@@ -93,11 +103,15 @@ Config.GamePassInfo = {
 }
 
 -- Park-Coins-Pakete für Robux
+-- Größere Pakete geben mehr Coins pro Robux (bonus = Prozent mehr als beim kleinsten Paket).
+-- Richtwert Echtgeld (Robux-Kauf ca. 1,1-1,25 Cent pro Robux): 99 R$ ~ 1 EUR, 449 ~ 5 EUR,
+-- 1.299 ~ 15 EUR, 2.899 ~ 35 EUR, 6.499 ~ 79 EUR.
 Config.CoinPacks = {
-	{ product = "Coins2500", amount = 2500, robux = 25 },
-	{ product = "Coins10000", amount = 10000, robux = 79 },
-	{ product = "Coins30000", amount = 30000, robux = 199 },
-	{ product = "Coins100000", amount = 100000, robux = 499 },
+	{ product = "Coins500", amount = 500, robux = 99, icon = "🪙", bonus = 0 },
+	{ product = "Coins2500", amount = 2500, robux = 449, icon = "🪙🪙", bonus = 10 },
+	{ product = "Coins8000", amount = 8000, robux = 1299, icon = "💰", bonus = 22 },
+	{ product = "Coins20000", amount = 20000, robux = 2899, icon = "💰💰", bonus = 36, popular = true },
+	{ product = "Coins50000", amount = 50000, robux = 6499, icon = "🏦", bonus = 52, best = true },
 }
 
 -- Einnahmen-Boost (stapelbar: jeder Kauf verlängert um 30 Min.)

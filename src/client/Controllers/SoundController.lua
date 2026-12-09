@@ -125,7 +125,8 @@ function SoundController.Init()
 	end)
 
 	-- Hintergrund: Parkmusik + Menschenmenge (beide 2D, nur für diesen Spieler)
-	music = Audio.Make("music_park", true)
+	-- ruhige Musik (Paket "Ambient"), solange die nicht hochgeladen ist: alte Parkmusik
+	music = Audio.Make("music_calm", true) or Audio.Make("music_park", true)
 	if music then
 		music.Parent = SoundService
 		music:Play()

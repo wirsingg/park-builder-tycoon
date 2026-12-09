@@ -28,6 +28,9 @@ local function clamp01(v)
 end
 
 local function ramp(ride)
+	if ride.def.continuous then
+		return clamp01(ride.t / 3) -- läuft durch, solange jemand fährt
+	end
 	local duration = ride.def.duration
 	return clamp01(ride.t / 3) * clamp01((duration - ride.t) / 3)
 end
@@ -374,7 +377,7 @@ function RideService.TryBoard(ride, humanoid, player)
 	if not ride.alive then
 		return false, "ride_closed"
 	end
-	if ride.state ~= "idle" and ride.state ~= "boarding" then
+	if ride.state ~= "idle" and ride.state ~= "boarding" and not ride.def.continuous then
 		return false, "ride_running"
 	end
 	local seat = freeSeat(ride)
@@ -382,7 +385,15 @@ function RideService.TryBoard(ride, humanoid, player)
 		return false, "ride_full"
 	end
 	ride.reserved[seat] = true
-	ride.riders[humanoid] = { seat = seat, player = player }
+	ride.riders[humanoid] = {
+		seat = seat,
+		player = player,
+		-- Dauerbetrieb (Autoscooter): jeder Fahrgast hat seine eigene Fahrzeit
+		untilClock = ride.def.continuous and (os.clock() + Config.CONTINUOUS_RIDE_SECONDS) or nil,
+	}
+	if ride.state == "running" and player then
+		lockJump(humanoid, true)
+	end
 	if humanoid.Sit then
 		humanoid.Sit = false
 		task.wait()
@@ -405,7 +416,7 @@ function RideService.PlayerBoard(player, ride)
 	if not humanoid or humanoid.Health <= 0 or playerRide[player] then
 		return
 	end
-	if ride.state ~= "idle" and ride.state ~= "boarding" then
+	if ride.state ~= "idle" and ride.state ~= "boarding" and not ride.def.continuous then
 		Services.EconomyService.Notify(player, "ride_running")
 		return
 	end
@@ -416,7 +427,7 @@ function RideService.PlayerBoard(player, ride)
 	local plot = ride.plot
 	local price = 0
 	if plot.ownerUserId ~= player.UserId then
-		price = ride.entry.data.ticket or ride.def.ticket
+		price = Catalog.PriceOf(ride.entry.data)
 	end
 	if price > 0 then
 		if not Services.EconomyService.TrySpend(player, price) then
@@ -436,7 +447,11 @@ function RideService.PlayerBoard(player, ride)
 		Services.EconomyService.CreditOwner(plot, price, true)
 		Services.EconomyService.Notify(player, "paid_ticket", price)
 	end
-	Services.EconomyService.Notify(player, "ride_boarding")
+	if ride.def.continuous then
+		Services.EconomyService.Notify(player, "ride_continuous", Config.CONTINUOUS_RIDE_SECONDS)
+	else
+		Services.EconomyService.Notify(player, "ride_boarding")
+	end
 end
 
 
@@ -614,7 +629,46 @@ local function endRun(ride)
 	ride.state = "idle"
 end
 
+-- Dauerbetrieb: einsteigen jederzeit, jeder fährt seine eigene Zeit
+local function cycleContinuous(ride)
+	while ride.alive do
+		if ride.state == "idle" then
+			if riderCount(ride) > 0 then
+				ride.state = "boarding"
+				ride.boardUntil = os.clock() + 2
+			end
+		elseif ride.state == "boarding" then
+			if riderCount(ride) == 0 then
+				ride.state = "idle"
+			elseif os.clock() >= ride.boardUntil then
+				startRun(ride)
+			end
+		elseif ride.state == "running" then
+			local now = os.clock()
+			local expired = {}
+			for humanoid, info in pairs(ride.riders) do
+				if info.untilClock and now >= info.untilClock then
+					table.insert(expired, { humanoid = humanoid, player = info.player })
+				end
+			end
+			for _, e in ipairs(expired) do
+				releaseRider(ride, e.humanoid, true)
+				if e.player then
+					Services.EconomyService.Notify(e.player, "ride_time_up")
+				end
+			end
+			if riderCount(ride) == 0 then
+				endRun(ride)
+			end
+		end
+		task.wait(0.25)
+	end
+end
+
 local function cycle(ride)
+	if ride.def.continuous then
+		return cycleContinuous(ride)
+	end
 	while ride.alive do
 		if ride.state == "idle" then
 			if riderCount(ride) > 0 then

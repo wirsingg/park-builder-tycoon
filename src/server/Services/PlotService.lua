@@ -432,6 +432,9 @@ function PlotService.ComputeRating(plot)
 		+ math.min(7, toilets * 4)
 		+ math.min(5, towers * 5)
 		+ math.min(5, water * 0.5)
+	-- Müll im Park zieht ab
+	local dirt = plot.model:GetAttribute("Litter") or 0
+	score = score - math.min(25, dirt * 2)
 	return math.clamp(math.floor(score), 0, 100)
 end
 
@@ -727,6 +730,7 @@ end
 
 function PlotService.ClearPlot(plot)
 	Services.GuestService.StopPlot(plot)
+	Services.LitterService.Clear(plot)
 	for uid in pairs(plot.items) do
 		PlotService.RemoveItem(plot, uid)
 	end

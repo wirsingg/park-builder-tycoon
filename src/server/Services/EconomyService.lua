@@ -37,6 +37,8 @@ function EconomyService.BuildState(player)
 		favorites = data.favorites,
 		rating = plot and plot.rating or 0,
 		guests = plot and plot.model:GetAttribute("GuestCount") or 0,
+		wellbeing = plot and plot.model:GetAttribute("Wellbeing") or 100,
+		litter = plot and plot.model:GetAttribute("Litter") or 0,
 		hasVault = Services.MonetizationService.HasVault(player),
 		passes = Services.MonetizationService.Passes(player),
 		boostUntil = data.boostUntil or 0,
