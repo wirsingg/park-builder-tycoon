@@ -11,6 +11,16 @@ local Remotes = require(Shared.Remotes)
 
 Remotes.Init()
 
+require(Shared.Audio).InitGroups()
+
+-- Detaillierte 3D-Modelle laden (falls in AssetIds eingetragen), bevor die Welt gebaut wird
+local okMeshes, meshErr = pcall(function()
+	require(Shared.MeshLibrary).LoadAll(20)
+end)
+if not okMeshes then
+	warn("[Park Builder Tycoon] Modelle konnten nicht geladen werden:", meshErr)
+end
+
 local ServicesFolder = script.Parent:WaitForChild("Services")
 local Services = {
 	DataService = require(ServicesFolder.DataService),

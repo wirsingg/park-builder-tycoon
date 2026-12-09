@@ -11,6 +11,7 @@ local Config = require(Shared.Config)
 local Catalog = require(Shared.Catalog)
 local GridUtil = require(Shared.GridUtil)
 local Remotes = require(Shared.Remotes)
+local Audio = require(Shared.Audio)
 
 local BuildService = {}
 
@@ -84,7 +85,10 @@ function BuildService.Place(player, itemId, x, z, rot)
 		paid = cost,
 	}
 	table.insert(data.items, item)
-	Services.PlotService.RenderItem(plot, item)
+	local placed = Services.PlotService.RenderItem(plot, item)
+	if placed and placed.model then
+		Audio.PlayAt((def.category == "path" or def.water) and "place" or "build_hammer", placed.model, (def.category == "path") and 0.5 or 1)
+	end
 	Services.PlotService.Rebuild(plot)
 	Services.EconomyService.MarkDirty(player)
 	if def.category == "ride" or def.category == "stall" then
@@ -116,6 +120,10 @@ function BuildService.Remove(player, uid)
 		refund = 0
 	end
 	table.remove(data.items, index)
+	local old = plot.items[uid]
+	if old and old.model and old.model.PrimaryPart then
+		Audio.PlayAt("demolish", old.model.PrimaryPart.Position, (def.category == "path") and 0.5 or 1)
+	end
 	Services.PlotService.RemoveItem(plot, uid)
 	Services.PlotService.Rebuild(plot)
 	if refund > 0 then
@@ -264,6 +272,9 @@ function BuildService.Complete(plot, entry)
 	local data = entry.data
 	local newEntry = Services.PlotService.RenderItem(plot, data)
 	local def = Catalog.Get(data.id)
+	if newEntry and newEntry.model and def.category ~= "path" and not def.water and (def.buildTime or 0) >= 4 then
+		Audio.PlayAt("build_done", newEntry.model)
+	end
 	local owner = plot.ownerPlayer
 	if owner and (def.category == "ride" or def.category == "stall") then
 		local profile = Services.DataService.Get(owner)

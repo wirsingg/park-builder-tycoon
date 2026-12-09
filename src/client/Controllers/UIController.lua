@@ -13,6 +13,7 @@ local Catalog = require(Shared.Catalog)
 local Config = require(Shared.Config)
 local Localization = require(Shared.Localization)
 local Remotes = require(Shared.Remotes)
+local Audio = require(Shared.Audio)
 
 local State = require(script.Parent.State)
 
@@ -210,7 +211,7 @@ local function buildHud_()
 		})
 		return value, frame
 	end
-	bar.Size = UDim2.new(0, 1075, 0, 58)
+	bar.Size = UDim2.new(0, 1135, 0, 58)
 	local coinsFrame
 	hud.coins, coinsFrame = pill(1, "🪙", "cap_coins", COLORS.yellow, 200)
 	hud.coins.Size = UDim2.new(1, -92, 0, 28)
@@ -253,6 +254,14 @@ local function buildHud_()
 	hud.smileys = pill(6, "😊", "cap_smileys", COLORS.purple, 200)
 	button({ Parent = bar, Text = "ℹ️", Size = UDim2.new(0, 52, 0, 52), Color = COLORS.purple, Radius = 26, LayoutOrder = 7, MaxTextSize = 26 }, function()
 		UI.OpenHelp()
+	end)
+	-- Ton: alles an -> Musik aus -> alles aus
+	local soundButton
+	soundButton = button({ Parent = bar, Text = "🔊", Size = UDim2.new(0, 52, 0, 52), Color = COLORS.blue, Radius = 26, LayoutOrder = 8, MaxTextSize = 26 }, function()
+		local sound = Controllers and Controllers.Sound
+		if sound then
+			soundButton.Text = sound.CycleMode()
+		end
 	end)
 
 	-- Hauptknöpfe rechts (frei von Joystick und Sprungtaste)
@@ -331,6 +340,7 @@ function UI.Toast(text, color)
 	if not toastHolder then
 		return
 	end
+	Audio.Play2D((color == COLORS.red) and "ui_error" or "ui_toast")
 	local t = create("Frame", {
 		Size = UDim2.new(1, 0, 0, 44),
 		BackgroundColor3 = color or COLORS.purple,

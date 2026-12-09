@@ -13,6 +13,9 @@ local Config = require(Shared.Config)
 local Catalog = require(Shared.Catalog)
 local GridUtil = require(Shared.GridUtil)
 local ModelFactory = require(Shared.ModelFactory)
+local Audio = require(Shared.Audio)
+local SoundConfig = require(Shared.SoundConfig)
+local addAmbientSound -- unten definiert
 local Localization = require(Shared.Localization)
 
 local PlotService = {}
@@ -88,6 +91,9 @@ local function placeDeco(parent, itemId, cf, scale)
 	end
 	model:PivotTo(cf)
 	model.Parent = parent
+	if string.sub(itemId, 1, 4) == "Tree" and decoRandom:NextNumber() < 0.2 then
+		Audio.SetPlaying(Audio.Loop("loop_birds", model.PrimaryPart), true)
+	end
 	return model
 end
 
@@ -286,6 +292,7 @@ local function buildWorld()
 	fountain:ScaleTo(2.5)
 	fountain:PivotTo(CFrame.new(0, 0, 0))
 	fountain.Parent = world
+	Audio.SetPlaying(Audio.Loop("loop_fountain", fountain.PrimaryPart), true)
 
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "PlazaSpawn"
@@ -545,6 +552,38 @@ local function applyAttributes(plot, model, data)
 	model:SetAttribute("Ticket", data.ticket or -1)
 end
 
+-- Dauergeräusche: Baustellenlärm, Wasser, Brunnen, Vögel in Bäumen
+local TREES = { TreeOak = true, TreePine = true, TreePalm = true, TreeCherry = true, TreeGiant = true }
+addAmbientSound = function(model, data, def, complete)
+	local key
+	local uid = tonumber(data.uid) or 0
+	if not complete then
+		if def.category ~= "path" and not def.water and (def.buildTime or 0) >= 6 then
+			key = "loop_construction"
+		end
+	elseif data.id == "Fountain" then
+		key = "loop_fountain"
+	elseif data.id == "PondSmall" or data.id == "PondLarge" then
+		key = "loop_water"
+	elseif data.id == "Water" then
+		if (uid * 7919) % 100 < SoundConfig.WATER_TILE_CHANCE * 100 then
+			key = "loop_water"
+		end
+	elseif TREES[data.id] then
+		if data.id == "TreeGiant" or (uid * 104729) % 100 < SoundConfig.BIRD_CHANCE * 100 then
+			key = "loop_birds"
+		end
+	end
+	if key then
+		local s = Audio.Loop(key, model.PrimaryPart)
+		if s then
+			-- versetzt starten, damit nicht alle gleich klingen
+			s.PlaybackSpeed = s.PlaybackSpeed * (0.94 + ((uid * 37) % 13) / 100)
+			Audio.SetPlaying(s, true)
+		end
+	end
+end
+
 function PlotService.RenderItem(plot, data)
 	local existing = plot.items[data.uid]
 	if existing and existing.model then
@@ -590,6 +629,7 @@ function PlotService.RenderItem(plot, data)
 		PlotService.ApplyItemName(plot, entry)
 	end
 	local def = Catalog.Get(data.id)
+	addAmbientSound(model, data, def, complete)
 	if complete and def.category == "ride" then
 		entry.ride = Services.RideService.Register(plot, entry)
 	elseif complete and def.category == "stall" then

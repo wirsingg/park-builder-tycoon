@@ -11,11 +11,13 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Catalog = require(Shared.Catalog)
 local Config = require(Shared.Config)
 local Remotes = require(Shared.Remotes)
+local Audio = require(Shared.Audio)
 
 local StallService = {}
 
 local Services
 local MAX_FOOD = 2 -- eine Sache pro Hand
+local SIZZLE = { SnackStall = true, Burger = true, Currywurst = true, Pizza = true }
 local BITES = 3
 
 local function newPart(parent, props)
@@ -261,6 +263,14 @@ function StallService.Eat(player, slot)
 	item.busy = true
 	item.bites = item.bites - 1
 	bubble(player.Character, (item.bites > 0) and "😋" or "😄")
+	local itemDef = Catalog.Get(item.id)
+	local head = player.Character and player.Character:FindFirstChild("Head")
+	Audio.PlayAt((itemDef and itemDef.need == "drink") and "drink_slurp" or "eat_bite", head)
+	if item.bites <= 0 then
+		task.delay(0.9, function()
+			Audio.PlayAt("eat_finish", head)
+		end)
+	end
 	if item.bites <= 0 then
 		if item.model then
 			item.model:Destroy()
@@ -310,6 +320,7 @@ function StallService.Buy(player, plot, entry)
 		model = attachFood(character, freeSlot, entry.data.id),
 	}
 	sendInventory(player)
+	Audio.PlayAt("cash_register", entry.model:FindFirstChild("Counter") or entry.model)
 	Services.EconomyService.Notify(player, "msg_bought_food")
 end
 
@@ -371,6 +382,10 @@ function StallService.Register(plot, entry)
 			end)
 		end
 		task.spawn(addVendor, entry, def)
+		-- Brutzeln an Fritteuse/Grill/Ofen
+		if SIZZLE[entry.data.id] then
+			Audio.SetPlaying(Audio.Loop("loop_fryer", model:FindFirstChild("Counter") or model), true)
+		end
 	elseif entry.data.id == "ViewTower" then
 		local door = model:FindFirstChild("ElevatorDoor")
 		local panel = model:FindFirstChild("TopPanel")
@@ -380,14 +395,18 @@ function StallService.Register(plot, entry)
 			up.Triggered:Connect(function(player)
 				local character = player.Character
 				if character then
+					Audio.PlayAt("elevator_ding", door)
 					character:PivotTo(topMarker.CFrame)
+					Audio.PlayAt("elevator_ding", panel)
 				end
 			end)
 			local down = simplePrompt(panel, "TowerDown", "tower_down", "⬇️", 8)
 			down.Triggered:Connect(function(player)
 				local character = player.Character
 				if character then
+					Audio.PlayAt("elevator_ding", panel)
 					character:PivotTo(door.CFrame * CFrame.new(0, 1.5, -3.5) * CFrame.Angles(0, math.pi, 0))
+					Audio.PlayAt("elevator_ding", door)
 				end
 			end)
 		end
