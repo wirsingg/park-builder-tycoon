@@ -575,6 +575,11 @@ def get_material(key):
         bsdf.inputs["Base Color"].default_value = lin
         bsdf.inputs["Emission Color"].default_value = lin
         bsdf.inputs["Emission Strength"].default_value = 4.0
+    elif kind in ("skin", "tire", "rim"):
+        # umfärbbar im Spiel: schlichte Farbe ohne Textur
+        bsdf.inputs["Base Color"].default_value = lin
+        bsdf.inputs["Roughness"].default_value = {"skin": 0.3, "tire": 0.85, "rim": 0.25}[kind]
+        bsdf.inputs["Metallic"].default_value = 0.8 if kind == "rim" else 0.0
     elif kind == "glass":
         bsdf.inputs["Base Color"].default_value = lin
         bsdf.inputs["Roughness"].default_value = 0.05

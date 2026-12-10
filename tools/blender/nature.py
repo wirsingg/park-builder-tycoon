@@ -133,13 +133,31 @@ def build_TreeCherry(mb):
 
 
 def build_Hedge(mb):
+    """Hecke: Kern füllt das ganze 4x4-Feld (glatte Seiten -> nebeneinander nahtlos),
+    die runden, buschigen Außenseiten sind EdgeXn/EdgeXp/EdgeZn/EdgeZp und verschwinden beim Verbinden."""
     S = "Static"
-    mb.box((3.9, 3.2, 3.9), T(0, 1.6, 0), m("leaves", "2f7a36"), S, bevel=0.6, segments=3)
+    leaf = m("leaves", "2f7a36")
+    leaf2 = m("leaves", "3b8a3f")
+    mb.box((4.0, 3.0, 4.0), T(0, 1.55, 0), leaf, S, bevel=0.04)
+    mb.box((4.0, 0.25, 4.0), T(0, 0.12, 0), m("soil", "5a3d2a"), S, bevel=0.02)
     rnd = random.Random(8)
-    for k in range(10):
-        p = (rnd.uniform(-1.6, 1.6), rnd.uniform(1.0, 3.2), rnd.uniform(-1.6, 1.6))
-        mb.blob(1.4, T(p), m("leaves", "3b8a3f"), S, subdiv=1, noise=0.2, seed=k)
-    mb.box((4.0, 0.3, 4.0), T(0, 0.15, 0), m("soil", "5a3d2a"), S, bevel=0.05)
+    # buschige Oberseite (bleibt innerhalb des Feldes, damit verbundene Hecken oben durchgehend wirken)
+    for i in range(5):
+        for j in range(5):
+            p = (-1.6 + i * 0.8 + rnd.uniform(-0.1, 0.1), 3.0 + rnd.uniform(0, 0.2), -1.6 + j * 0.8 + rnd.uniform(-0.1, 0.1))
+            mb.blob(1.0, T(p), leaf2 if (i + j) % 2 else leaf, S, subdiv=2, noise=0.12, seed=i * 5 + j, squash=0.65)
+    # runde Außenseiten
+    for name, axis, sgn in (("EdgeXn", "x", -1), ("EdgeXp", "x", 1), ("EdgeZn", "z", -1), ("EdgeZp", "z", 1)):
+        for k in range(5):
+            o = -1.6 + k * 0.8
+            for yy in (0.7, 1.6, 2.5):
+                off = 1.9 + rnd.uniform(-0.05, 0.05)
+                pos = (sgn * off, yy + rnd.uniform(-0.1, 0.1), o) if axis == "x" else (o, yy + rnd.uniform(-0.1, 0.1), sgn * off)
+                mb.blob(0.95, T(pos), leaf2 if (k + int(yy * 2)) % 2 else leaf, name, subdiv=2, noise=0.12, seed=100 + k * 7 + int(yy * 10) + len(name) + sgn, squash=0.9)
+        # Rundung der oberen Kante
+        pos = (sgn * 1.75, 3.0, 0) if axis == "x" else (0, 3.0, sgn * 1.75)
+        size = (0.7, 0.6, 4.0) if axis == "x" else (4.0, 0.6, 0.7)
+        mb.box(size, T(pos), leaf, name, bevel=0.28, segments=3)
 
 
 def build_FlowerBed(mb):

@@ -80,6 +80,13 @@ SoundConfig.Sounds = {
 	music_teacups = { volume = 0.42, min = 14, max = 75 },
 	music_ferris = { volume = 0.4, min = 14, max = 80 },
 
+	-- Fahrzeuge (Loop am Auto, PlaybackSpeed 0.8 Leerlauf bis 1.6 Vollgas, nur solange jemand fährt)
+	engine_hatch = { volume = 0.32, min = 10, max = 80 },
+	engine_sedan = { volume = 0.3, min = 10, max = 80 },
+	engine_van = { volume = 0.34, min = 10, max = 80 },
+	engine_suv = { volume = 0.33, min = 10, max = 80 },
+	engine_kart = { volume = 0.36, min = 8, max = 70 },
+
 	-- Natur & Atmosphäre
 	loop_water = { volume = 0.3, min = 6, max = 45 },
 	loop_fountain = { volume = 0.4, min = 8, max = 60 },

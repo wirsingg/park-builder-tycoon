@@ -131,17 +131,17 @@ def _arch(zc, r, y0, steps=10):
     return [(zc + r, y0)] + pts + [(zc - r, y0)]
 
 
-def alloy_wheel(mb, pos, d, w):
+def alloy_wheel(mb, pos, d, w, g="Static"):
     x, y, z = pos
     side = 1 if x > 0 else -1
-    mb.cyl(d, w, T(x, y, z) @ RZ(math.pi / 2), m("rubber", "1d1e21"), seg=20, bevel=0.16)
+    mb.cyl(d, w, T(x, y, z) @ RZ(math.pi / 2), m("rubber", "1d1e21"), g, seg=20, bevel=0.16)
     rim = m("metal", "c9ccd2")
-    mb.cyl(d * 0.66, 0.06, T(x + side * (w / 2 + 0.01), y, z) @ RZ(math.pi / 2), m("metal", "34373d"), seg=18, bevel=0)
+    mb.cyl(d * 0.66, 0.06, T(x + side * (w / 2 + 0.01), y, z) @ RZ(math.pi / 2), m("metal", "34373d"), g, seg=18, bevel=0)
     for k in range(5):
         a = 2 * math.pi * k / 5
-        mb.box((0.08, d * 0.3, 0.16), T(x + side * (w / 2 + 0.05), y, z) @ RX(a) @ T(0, d * 0.16, 0), rim, bevel=0.02)
-    mb.cyl(d * 0.68, 0.1, T(x + side * (w / 2 + 0.04), y, z) @ RZ(math.pi / 2), rim, seg=18, bevel=0.02, caps=False)
-    mb.cyl(d * 0.16, 0.14, T(x + side * (w / 2 + 0.07), y, z) @ RZ(math.pi / 2), rim, seg=10, bevel=0.02)
+        mb.box((0.08, d * 0.3, 0.16), T(x + side * (w / 2 + 0.05), y, z) @ RX(a) @ T(0, d * 0.16, 0), rim, g, bevel=0.02)
+    mb.cyl(d * 0.68, 0.1, T(x + side * (w / 2 + 0.04), y, z) @ RZ(math.pi / 2), rim, g, seg=18, bevel=0.02, caps=False)
+    mb.cyl(d * 0.16, 0.14, T(x + side * (w / 2 + 0.07), y, z) @ RZ(math.pi / 2), rim, g, seg=10, bevel=0.02)
 
 
 def car_seat(mb, x, z, top_y, fabric, wide=1.8):
@@ -281,7 +281,9 @@ def build_car(mb, spec):
     # Radhausschalen, Räder
     for z in (-axle, axle):
         for sx in (-1, 1):
-            alloy_wheel(mb, (sx * (w / 2 - 0.45), wy, z), wheel_d, 0.8)
+            # eigene Gruppe je Rad (WheelFL/FR/RL/RR, vorne = -Z, links = -X): das Spiel dreht sie
+            g = "Wheel" + ("F" if z < 0 else "R") + ("L" if sx < 0 else "R")
+            alloy_wheel(mb, (sx * (w / 2 - 0.45), wy, z), wheel_d, 0.8, g)
 
 
 def car_builder(car_id):

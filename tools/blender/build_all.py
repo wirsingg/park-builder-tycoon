@@ -38,6 +38,8 @@ def load_registry():
     import world
     REGISTRY.update(world.WORLD)
     import rides3
+    import kart
+    REGISTRY.update(kart.KART)
     REGISTRY.update(rides3.RIDES3)
 
 

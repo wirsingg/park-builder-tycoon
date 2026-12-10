@@ -34,7 +34,7 @@ Audio.GROUPS = { "Music", "Rides", "Effects" }
 local RIDE_KEYS = {
 	loop_carousel = true, loop_teacups = true, loop_ferris = true, loop_bumper = true,
 	loop_coaster_chain = true, loop_coaster_roll = true, loop_drop_lift = true, loop_lava = true,
-	bump = true, drop_release = true,
+	bump = true, drop_release = true, engine_kart = true,
 }
 
 function Audio.InitGroups()

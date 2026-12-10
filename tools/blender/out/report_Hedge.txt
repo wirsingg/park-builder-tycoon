@@ -1,0 +1,1 @@
+Hedge          tris=  7768 meshparts= 11 fbx=  0.6 MB groups=EdgeXn,EdgeXp,EdgeZn,EdgeZp,Static
