@@ -6,7 +6,8 @@
 	- Gas/Bremse/Lenken kommen vom VehicleSeat (WASD, Pfeiltasten, Handy-Joystick, Gamepad).
 	- Tuning-Werte stehen als Attribute am Kart: TopSpeed, Accel, Grip.
 	- Der Client besitzt die Physik (Network Owner) und setzt nur KartVelocity (Plane) und KartAlign.
-	Außerdem: Motorgeräusch aller Karts passend zur Geschwindigkeit (wenn der Sound vorhanden ist).
+	Außerdem: Motorgeräusch aller Karts passend zur Geschwindigkeit, Räder rollen und Vorderräder lenken
+	(für alle Karts in der Nähe, auch NPC-Fahrer: Tempo und Lenkung aus der Bewegung geschätzt).
 ]]
 
 local Players = game:GetService("Players")
@@ -115,6 +116,7 @@ local function step(dt)
 		end
 	end
 	drive.speed = speed
+	drive.steer = steer
 	-- Lenken: bei wenig Tempo weich, bei hohem Tempo etwas weniger (bessere Reifen = mehr Grip)
 	local speedFactor = math.clamp(math.abs(speed) / 8, 0, 1) * (1 - math.clamp((math.abs(speed) - 30) / 40, 0, 0.35))
 	local dirSign = speed >= 0 and 1 or -1
@@ -127,6 +129,71 @@ local function step(dt)
 	local wanted = heading * speed
 	local v = wanted:Lerp(current, slip)
 	drive.linear.PlaneVelocity = Vector2.new(v.X, v.Z)
+end
+
+
+-- Räder rollen lassen und Vorderräder einlenken (rein optisch, für alle Karts)
+local wheelState = {} -- [model] = { motors = { {motor, radius, front, angle} }, lastPos, lastYaw, steer }
+
+local function wheelsOf(model)
+	local st = wheelState[model]
+	if st then
+		return st
+	end
+	st = { motors = {}, steer = 0 }
+	for _, hub in ipairs(model:GetChildren()) do
+		local motor = hub:IsA("BasePart") and hub:FindFirstChild("WheelMotor")
+		if motor then
+			table.insert(st.motors, { motor = motor, radius = hub:GetAttribute("Radius") or 0.55, front = hub:GetAttribute("Front") == true, angle = 0 })
+		end
+	end
+	wheelState[model] = st
+	return st
+end
+
+local function animateWheels(dt)
+	if dt <= 0 then
+		return
+	end
+	local camera = workspace.CurrentCamera
+	local camPos = camera and camera.CFrame.Position or Vector3.zero
+	for _, model in ipairs(CollectionService:GetTagged("KartVehicle")) do
+		local chassis = model.PrimaryPart
+		if chassis and (chassis.Position - camPos).Magnitude < 250 then
+			local st = wheelsOf(model)
+			local cf = chassis.CFrame
+			local yaw = yawOf(cf)
+			local speed, steer = 0, 0
+			if st.lastPos then
+				local delta = cf.Position - st.lastPos
+				speed = flat(delta):Dot(flat(cf.LookVector)) / dt
+				local yawRate = ((yaw - st.lastYaw + math.pi) % (2 * math.pi) - math.pi) / dt
+				-- Lenkwinkel aus Drehgeschwindigkeit und Tempo (wie ein echtes Fahrzeug, Radstand ~3.5)
+				if math.abs(speed) > 1 then
+					steer = math.clamp(-yawRate * 3.5 / speed, -1, 1)
+				end
+			end
+			if drive and drive.model == model then
+				steer = drive.steer or steer
+				speed = drive.speed
+			end
+			if math.abs(speed) > 80 then
+				speed = 0 -- Teleport (Startaufstellung / zurücksetzen)
+			end
+			st.lastPos, st.lastYaw = cf.Position, yaw
+			st.steer = st.steer + (steer - st.steer) * math.min(1, dt * 10)
+			for _, w in ipairs(st.motors) do
+				w.angle = (w.angle - speed / w.radius * dt) % (2 * math.pi)
+				local turn = w.front and CFrame.Angles(0, -st.steer * 0.5, 0) or CFrame.new()
+				w.motor.Transform = turn * CFrame.Angles(w.angle, 0, 0)
+			end
+		end
+	end
+	for model in pairs(wheelState) do
+		if not model.Parent then
+			wheelState[model] = nil
+		end
+	end
 end
 
 -- Motorgeräusch aller Karts: Tonhöhe und Lautstärke nach Tempo (dezent)
@@ -170,6 +237,9 @@ function KartController.Init(controllers)
 	end
 	player.CharacterAdded:Connect(onCharacter)
 	RunService.Heartbeat:Connect(step)
+	RunService.RenderStepped:Connect(function(dt)
+		pcall(animateWheels, dt)
+	end)
 	task.spawn(function()
 		while true do
 			pcall(engineSounds)
