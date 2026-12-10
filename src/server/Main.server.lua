@@ -39,11 +39,12 @@ local Services = {
 	MascotService = require(ServicesFolder.MascotService),
 	CarService = require(ServicesFolder.CarService),
 	JanitorService = require(ServicesFolder.JanitorService),
+	KartService = require(ServicesFolder.KartService),
 }
 
 local ORDER = {
 	"DataService", "WorldService", "PlotService", "LandService", "EconomyService", "MonetizationService",
-	"BuildService", "RideService", "StallService", "GuestService", "VisitService", "LitterService", "BowlingService", "MascotService", "JanitorService",
+	"BuildService", "RideService", "StallService", "GuestService", "VisitService", "LitterService", "BowlingService", "MascotService", "JanitorService", "KartService",
 	"CarService",
 }
 

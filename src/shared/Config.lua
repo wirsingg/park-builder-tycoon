@@ -107,6 +107,8 @@ Config.PENDING_FLUSH_SECONDS = 30
 Config.Products = {
 	InfernoDrop = 0, -- Developer Product, 399 Robux: Baurecht Inferno Drop inkl. erster Platzierung
 	ChainTower = 0, -- Developer Product, 449 Robux: Baurecht Himmels-Kettenkarussell inkl. erster Platzierung
+	KartTrack = 0, -- Developer Product, 499 Robux: Baurecht Große Kartbahn inkl. erster Platzierung
+	KartEngineMax = 0, -- Developer Product, 149 Robux: Kart-Motor Stufe 4 (200 ccm) sofort
 	SpecialCoins10 = 0, -- Developer Product: 10 Special Coins
 	SpecialCoins30 = 0, -- Developer Product: 30 Special Coins
 	SpecialCoins80 = 0, -- Developer Product: 80 Special Coins
@@ -204,6 +206,45 @@ Config.QUIZ_COOLDOWN = 30 -- Sekunden zwischen zwei Quizfragen pro Spieler
 Config.QUIZ_WRONG_COOLDOWN = 10 -- nach einer falschen Antwort darf man schneller nochmal
 Config.QUIZ_COINS_MIN = 10
 Config.QUIZ_COINS_MAX = 25
+
+-- Kartbahn: Tuning (gilt für den Spieler auf jeder Kartbahn). Maßvolle Stufen, Unterschied max. ~40 %.
+Config.Kart = {
+	RACE_LAPS = 3,
+	PRACTICE_SECONDS = 180, -- Trainingsfahrt allein
+	LOBBY_SECONDS = 20, -- Rennen wartet so lange auf Mitfahrer (🚀 Los! ab 2 Fahrern)
+	COUNTDOWN = 3,
+	RACE_TIMEOUT = 45, -- nach dem Sieger haben die anderen noch so lange Zeit
+	REWARDS = { 60, 40, 25, 15, 10, 10 }, -- Coins nach Platz (nur Rennen mit mind. 2 Fahrern)
+	Engines = {
+		{ id = "E1", ccm = 50, ps = 6, top = 30, accel = 16, cost = 0 },
+		{ id = "E2", ccm = 100, ps = 9, top = 34, accel = 19, cost = 2500 },
+		{ id = "E3", ccm = 150, ps = 12, top = 38, accel = 22, cost = 7500 },
+		{ id = "E4", ccm = 200, ps = 15, top = 42, accel = 25, cost = 20000, product = "KartEngineMax", robux = 149 },
+	},
+	Tires = {
+		{ id = "T1", icon = "⚫", grip = 1.0, cost = 0, color = Color3.fromRGB(35, 35, 40) },
+		{ id = "T2", icon = "🟠", grip = 1.12, cost = 2000, color = Color3.fromRGB(60, 50, 45) },
+		{ id = "T3", icon = "🔴", grip = 1.25, cost = 6000, color = Color3.fromRGB(25, 25, 25) },
+	},
+	Skins = {
+		{ id = "Red", color = Color3.fromRGB(239, 71, 76), rim = Color3.fromRGB(250, 250, 250), cost = 0 },
+		{ id = "Blue", color = Color3.fromRGB(66, 150, 245), rim = Color3.fromRGB(250, 250, 250), cost = 0 },
+		{ id = "Lime", color = Color3.fromRGB(150, 220, 90), rim = Color3.fromRGB(60, 60, 70), cost = 800 },
+		{ id = "Orange", color = Color3.fromRGB(255, 150, 60), rim = Color3.fromRGB(60, 60, 70), cost = 800 },
+		{ id = "Purple", color = Color3.fromRGB(160, 100, 230), rim = Color3.fromRGB(255, 214, 72), cost = 1500 },
+		{ id = "Pink", color = Color3.fromRGB(255, 130, 190), rim = Color3.fromRGB(250, 250, 250), cost = 1500 },
+		{ id = "Black", color = Color3.fromRGB(35, 35, 40), rim = Color3.fromRGB(255, 90, 20), cost = 3000 },
+		{ id = "Gold", color = Color3.fromRGB(255, 200, 40), rim = Color3.fromRGB(35, 35, 40), cost = 8000 },
+	},
+}
+function Config.KartPart(list, id)
+	for i, item in ipairs(list) do
+		if item.id == id then
+			return item, i
+		end
+	end
+	return list[1], 1
+end
 
 -- Special Coins (Premium-Währung zum Sofort-Fertigstellen)
 Config.START_SPECIAL_COINS = 10

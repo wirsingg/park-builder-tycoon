@@ -97,7 +97,7 @@ local function grant(player, key)
 		return false
 	end
 	local Economy = Services.EconomyService
-	for _, specialId in ipairs({ "InfernoDrop", "ChainTower" }) do
+	for _, specialId in ipairs({ "InfernoDrop", "ChainTower", "KartTrack" }) do
 		local def = Catalog.Get(specialId)
 		if def and def.product == key then
 			data.specials[specialId] = true
@@ -126,6 +126,15 @@ local function grant(player, key)
 		data.boostUntil = math.max(data.boostUntil or 0, now) + Config.BOOST_PRODUCT.minutes * 60
 		Economy.MarkDirty(player)
 		Economy.Notify(player, "msg_boost_on", Config.BOOST_PRODUCT.minutes)
+		return true
+	end
+	if key == "KartEngineMax" then
+		data.kart = data.kart or { engine = "E1", tire = "T1", skin = "Red", owned = {} }
+		data.kart.owned = data.kart.owned or {}
+		data.kart.owned.E4 = true
+		data.kart.engine = "E4"
+		Economy.MarkDirty(player)
+		Economy.Notify(player, "msg_kart_bought")
 		return true
 	end
 	for _, m in ipairs(Config.Mascots) do
@@ -226,6 +235,10 @@ function MonetizationService.PromptPlotTier(player, tier)
 		return false
 	end
 	return prompt(player, info.product)
+end
+
+function MonetizationService.PromptProduct(player, key)
+	return prompt(player, key)
 end
 
 function MonetizationService.PromptBoost(player)

@@ -46,6 +46,7 @@ function EconomyService.BuildState(player)
 		serverTime = os.time(),
 		unlocked = data.unlocked,
 		mascots = data.mascots,
+		kart = data.kart,
 		activeMascot = data.activeMascot or "",
 		savingEnabled = Services.DataService.Enabled,
 		plotTier = plot and plot.tier or "",

@@ -55,6 +55,10 @@ local function defaultProfile(player)
 		settings = { music = 60, rides = 80, effects = 80 }, -- Ton-Lautstärken in Prozent
 		unlocked = {}, -- [itemId] = true (Level-Sperre mit Robux übersprungen)
 		mascots = {}, -- [mascotId] = true (freigeschaltete Park-Maskottchen)
+		kart = { -- Kart-Tuning (gekauft / ausgewählt)
+			engine = "E1", tire = "T1", skin = "Red",
+			owned = { E1 = true, T1 = true, Red = true, Blue = true },
+		},
 		activeMascot = "", -- dieses Maskottchen läuft im Park herum ("" = keins)
 		boostUntil = 0, -- os.time() bis wann 2x Einnahmen
 		lastVipBonus = 0, -- Tag (os.time()//86400) des letzten VIP-Tagesbonus

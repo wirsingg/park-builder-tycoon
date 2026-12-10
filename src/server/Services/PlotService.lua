@@ -376,6 +376,7 @@ end
 ---------------------------------------------------------------------------
 local JOIN_SIDES = {
 	FlowerBed = { "EdgeXn", "EdgeXp", "EdgeZn", "EdgeZp" },
+	Hedge = { "EdgeXn", "EdgeXp", "EdgeZn", "EdgeZp" },
 	BridgeWood = { "RailXn", "RailXp" },
 	BridgeStone = { "RailXn", "RailXp" },
 }
@@ -432,7 +433,7 @@ local function applyJoins(plot)
 					for _, cell in ipairs(cells) do
 						local other = owners[GridUtil.Key(cell[1] + dx, cell[2] + dz)]
 						if other == nil or other == entry or other.data.id ~= d.id
-							or (d.id ~= "FlowerBed" and (other.data.r % 2) ~= (d.r % 2)) then
+							or (d.id ~= "FlowerBed" and d.id ~= "Hedge" and (other.data.r % 2) ~= (d.r % 2)) then
 							joined = false
 							break
 						end

@@ -12,6 +12,8 @@ local Catalog = require(Shared.Catalog)
 local Config = require(Shared.Config)
 local Remotes = require(Shared.Remotes)
 local Audio = require(Shared.Audio)
+local Balloon = require(Shared.Balloon)
+local MeshLibrary = require(Shared.MeshLibrary)
 
 local StallService = {}
 
@@ -22,10 +24,6 @@ local BITES = 3
 -- Sachen mit anderer Anzahl "Bissen" (Luftballon: einmal antippen = loslassen)
 local BITES_OF = { BalloonStall = 1, CottonCandy = 4 }
 local NO_LITTER = { BalloonStall = true }
-local BALLOON_COLORS = {
-	Color3.fromRGB(239, 71, 76), Color3.fromRGB(255, 214, 72), Color3.fromRGB(66, 150, 245),
-	Color3.fromRGB(150, 220, 90), Color3.fromRGB(255, 130, 190), Color3.fromRGB(160, 100, 230),
-}
 
 local function bitesOf(id)
 	return BITES_OF[id] or BITES
@@ -187,14 +185,9 @@ local FOOD = {
 		return "🍝"
 	end,
 	BalloonStall = function(tool)
+		-- Griff in der Hand; der Ballon selbst ist ein loses Untermodell an einer Schnur (siehe Balloon.lua)
 		local handle = makeHandle(tool)
-		-- Schnur nach oben, Ballon schwebt über dem Kopf
-		local cord = newPart(tool, { Name = "String", Size = Vector3.new(0.06, 4.6, 0.06), CFrame = CFrame.new(0, 2.3, 0), Color = Color3.fromRGB(250, 250, 250) })
-		weld(handle, cord)
-		local balloon = ballAt(tool, handle, Vector3.new(0, 5.4, 0), 1.8, BALLOON_COLORS[math.random(1, #BALLOON_COLORS)])
-		balloon.Name = "Balloon"
-		local knot = newPart(tool, { Size = Vector3.new(0.3, 0.3, 0.3), CFrame = CFrame.new(0, 4.5, 0), Color = balloon.Color })
-		weld(handle, knot)
+		Balloon.Build(tool, handle.CFrame, 4.6)
 		return "🎈"
 	end,
 	CottonCandy = function(tool)
@@ -280,6 +273,22 @@ local function attachFood(character, slot, itemId)
 	builder(model)
 	local handle = model:FindFirstChild("Handle")
 	model.PrimaryPart = handle
+	local balloon = model:FindFirstChild("Balloon")
+	if balloon then
+		-- detailliertes Ballon-Mesh (falls hochgeladen); lose Mesh-Teile am Griff festmachen
+		pcall(MeshLibrary.Dress, model, "ItemBalloon")
+		for _, p in ipairs(model:GetChildren()) do
+			if p:IsA("BasePart") and p ~= handle and #p:GetJoints() == 0 then
+				p.Anchored = false
+				p.Massless = true
+				p.CanCollide = false
+				local wc = Instance.new("WeldConstraint")
+				wc.Part0 = handle
+				wc.Part1 = p
+				wc.Parent = p
+			end
+		end
+	end
 	local w = Instance.new("Weld")
 	w.Part0 = hand
 	w.Part1 = handle
@@ -287,6 +296,9 @@ local function attachFood(character, slot, itemId)
 	w.C0 = CFrame.new(0, -hand.Size.Y / 2 - 0.1, -0.35)
 	w.Parent = handle
 	model.Parent = character
+	if balloon then
+		Balloon.Tie(balloon, handle, Vector3.new(0, 0.2, 0), 3.8, Players:GetPlayerFromCharacter(character))
+	end
 	return model
 end
 
@@ -314,27 +326,11 @@ function StallService.Eat(player, slot)
 		inv[slot] = nil
 		local model = item.model
 		if model then
-			for _, d in ipairs(model:GetDescendants()) do
-				if d:IsA("Weld") and d.Part0 and d.Part0.Parent ~= model then
-					d:Destroy()
-				end
+			local balloon = model:FindFirstChild("Balloon")
+			if balloon then
+				Balloon.Release(balloon)
 			end
-			local handle = model:FindFirstChild("Handle")
-			if handle then
-				handle.Anchored = true
-				local start = handle.CFrame
-				task.spawn(function()
-					for i = 1, 120 do
-						if not handle.Parent then
-							break
-						end
-						handle.CFrame = start * CFrame.new(math.sin(i / 8) * 0.8, i * 0.35, 0)
-						task.wait(1 / 30)
-					end
-					model:Destroy()
-				end)
-			end
-			model.Parent = workspace
+			model:Destroy()
 		end
 		bubble(player.Character, "🎈")
 		Services.EconomyService.Notify(player, "msg_balloon_away")
