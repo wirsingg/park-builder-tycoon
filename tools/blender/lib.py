@@ -96,10 +96,12 @@ def lerp(a, b, t):
 class ModelBuilder:
     def __init__(self, name):
         self.name = name
-        self.parts = {}  # (group, mat) -> bmesh
+        self.parts = {}  # (group, mat, bucket) -> bmesh
+        # bucket != 0 trennt sonst gleiche Gruppe+Material in eigene Teile (z. B. je Kart-Rad ein Reifen)
+        self.bucket = 0
 
     def _bm(self, group, mat):
-        key = (group, mat)
+        key = (group, mat, self.bucket)
         if key not in self.parts:
             bm = bmesh.new()
             bm.loops.layers.uv.new("UVMap")
@@ -462,7 +464,7 @@ class ModelBuilder:
     # -------------------------------------------------------------------
     def finalize(self, markers=True):
         objs = []
-        for (group, mat), bm in self.parts.items():
+        for (group, mat, bucket), bm in self.parts.items():
             bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0005)
             bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
             # Glatte Schattierung mit harten Kanten ab 35° (organische Formen ganz weich)
@@ -480,7 +482,8 @@ class ModelBuilder:
             tris = sum(len(f.verts) - 2 for f in bm.faces)
             chunks = split_bmesh(bm) if tris > MAX_TRIS else [bm]
             for ci, cbm in enumerate(chunks):
-                name = "%s__%s" % (group, mat) + ("" if ci == 0 else "__%d" % (ci + 1))
+                idx = bucket * 100 + ci
+                name = "%s__%s" % (group, mat) + ("" if idx == 0 else "__%d" % (idx + 1))
                 me = bpy.data.meshes.new(name)
                 cbm.to_mesh(me)
                 cbm.free()
