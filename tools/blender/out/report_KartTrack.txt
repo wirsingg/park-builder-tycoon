@@ -1,1 +1,1 @@
-KartTrack      tris= 92490 meshparts=134 fbx=  4.2 MB groups=Asphalt,Barriers,Kart1,Kart2,Kart3,Kart4,Kart5,Kart6,Static
+KartTrack      tris= 92490 meshparts=188 fbx=  4.4 MB groups=Asphalt,Barriers,Kart1,Kart2,Kart3,Kart4,Kart5,Kart6,Static

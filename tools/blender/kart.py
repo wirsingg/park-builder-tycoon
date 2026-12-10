@@ -18,13 +18,17 @@ KART_COLORS = ["e53935", "1e88e5", "fdd835", "43a047", "8e24aa", "fb8c00"]
 # ---------------------------------------------------------------------------
 # Kart (Ursprung Boden-Mitte, Front -Z, 3.2 breit, 5.0 lang, Sitzfläche y 1.0)
 # ---------------------------------------------------------------------------
-def kart_wheel(mb, cf, d, w, g, side):
+def kart_wheel(mb, cf, d, w, g, side, bucket=0):
+    # Eigener Bucket je Rad: ein Reifen- und ein Felgen-Teil pro Rad, Mittelpunkt auf der Achse
+    # (KartService.rigWheels gruppiert sie zum nächsten Radpunkt und dreht sie).
+    prev, mb.bucket = mb.bucket, bucket
     mb.cyl(d, w, cf @ RZ(math.pi / 2), m("tire", "1d1e21"), g, seg=18, bevel=0.12)
     mb.cyl(d * 0.62, w + 0.04, cf @ RZ(math.pi / 2), m("rim", "c9ccd2"), g, seg=16, bevel=0.03)
     mb.cyl(d * 0.2, w + 0.1, cf @ RZ(math.pi / 2), m("metal", "34373d"), g, seg=8, bevel=0.02)
     for k in range(5):
         a = 2 * math.pi * k / 5
         mb.box((0.06, d * 0.22, 0.1), cf @ T(side * (w / 2 + 0.03), 0, 0) @ RX(a) @ T(0, d * 0.14, 0), m("rim", "c9ccd2"), g, bevel=0.01)
+    mb.bucket = prev
 
 
 def kart(mb, cf, g, color, number):
@@ -66,8 +70,8 @@ def kart(mb, cf, g, color, number):
     mb.box((0.5, 0.4, 0.4), cf @ T(-0.75, 0.8, 1.6), m("rubber", "2b2e34"), g, bevel=0.08)  # Tank
     # Räder (statisch im Kart, Reifen/Felgen umfärbbar)
     for sx in (-1, 1):
-        kart_wheel(mb, cf @ T(sx * 1.6, 0.55, -1.7), 1.1, 0.6, g, sx)
-        kart_wheel(mb, cf @ T(sx * 1.6, 0.6, 1.8), 1.2, 0.75, g, sx)
+        kart_wheel(mb, cf @ T(sx * 1.6, 0.55, -1.7), 1.1, 0.6, g, sx, bucket=1 if sx < 0 else 2)
+        kart_wheel(mb, cf @ T(sx * 1.6, 0.6, 1.8), 1.2, 0.75, g, sx, bucket=3 if sx < 0 else 4)
 
 
 SEG7 = {"0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd", "6": "afgedc"}
