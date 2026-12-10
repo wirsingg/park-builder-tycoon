@@ -1571,13 +1571,15 @@ end
 
 -- Kartbahn (16 x 12, Robux-Special): Strecke mit Banden, 6 Karts, Boxen, Tribüne, Bestzeiten-Tafel
 local function buildKart(parent, index, cf)
+	local D = KartTrack.DIM
+	local P = KartTrack.PROP
 	local kart = Instance.new("Model")
 	kart.Name = "Kart" .. index
 	kart:SetAttribute("Kart", true)
 	kart:SetAttribute("Index", index)
 	local chassis = part(kart, {
 		Name = "Chassis",
-		Size = Vector3.new(3.2, 0.5, 5),
+		Size = Vector3.new(D.KART_W, D.KART_H, D.KART_L),
 		CFrame = cf,
 		Color = C.dark,
 		CustomPhysicalProperties = PhysicalProperties.new(1.2, 0, 0, 100, 1),
@@ -1590,29 +1592,32 @@ local function buildKart(parent, index, cf)
 		local p = part(kart, props)
 		return p
 	end
-	-- Karosserie (wird mit dem Skin umgefärbt)
-	local nose = paintPart({ Class = "WedgePart", Name = "Paint", Size = Vector3.new(2.4, 0.8, 1.6) }, CFrame.new(0, 0.6, -2.2))
+	-- Karosserie (wird mit dem Skin umgefärbt); alle Maße x PROP
+	local nose = paintPart({ Class = "WedgePart", Name = "Paint", Size = Vector3.new(2.4, 0.8, 1.6) * P }, CFrame.new(0, 0.6 * P, -2.2 * P))
 	nose:SetAttribute("KartSkin", true)
 	for _, x in ipairs({ -1.35, 1.35 }) do
-		local pod = paintPart({ Name = "Paint", Size = Vector3.new(0.5, 0.6, 2.6) }, CFrame.new(x, 0.55, 0.2))
+		local pod = paintPart({ Name = "Paint", Size = Vector3.new(0.5, 0.6, 2.6) * P }, CFrame.new(x * P, 0.55 * P, 0.2 * P))
 		pod:SetAttribute("KartSkin", true)
 	end
-	local back = paintPart({ Name = "Paint", Size = Vector3.new(2.6, 0.9, 0.5) }, CFrame.new(0, 0.7, 2.3))
+	local back = paintPart({ Name = "Paint", Size = Vector3.new(2.6, 0.9, 0.5) * P }, CFrame.new(0, 0.7 * P, 2.3 * P))
 	back:SetAttribute("KartSkin", true)
-	paintPart({ Size = Vector3.new(1.2, 0.8, 0.9), Color = C.grey, Material = Enum.Material.Metal }, CFrame.new(0, 0.75, 1.7)) -- Motor
-	paintPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.12, 0.9, 0.9), Color = C.black }, CFrame.new(0, 1.15, -0.9) * CFrame.Angles(math.rad(60), math.pi / 2, 0)) -- Lenkrad
-	-- Räder: Reifen + Felge
-	for _, w in ipairs({ { -1.6, -1.7 }, { 1.6, -1.7 }, { -1.6, 1.8 }, { 1.6, 1.8 } }) do
-		local tire = paintPart({ Name = "Tire", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.7, 1.1, 1.1), Color = C.black }, CFrame.new(w[1], 0.3, w[2]))
-		tire:SetAttribute("KartTire", true)
-		local rim = paintPart({ Name = "Rim", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.75, 0.55, 0.55), Color = C.white }, CFrame.new(w[1], 0.3, w[2]))
-		rim:SetAttribute("KartRim", true)
+	paintPart({ Size = Vector3.new(1.2, 0.8, 0.9) * P, Color = C.grey, Material = Enum.Material.Metal }, CFrame.new(0, 0.75 * P, 1.7 * P)) -- Motor
+	paintPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.12, 0.9, 0.9) * P, Color = C.black }, CFrame.new(0, 1.15 * P, -0.9 * P) * CFrame.Angles(math.rad(60), math.pi / 2, 0)) -- Lenkrad
+	-- Räder: Reifen + Felge (Mitte genau auf der Achse, siehe KartTrack.DIM)
+	for _, x in ipairs({ -D.WHEEL_X, D.WHEEL_X }) do
+		for _, z in ipairs({ D.WHEEL_Z_FRONT, D.WHEEL_Z_REAR }) do
+			local d = D.WHEEL_R * 2
+			local tire = paintPart({ Name = "Tire", Shape = Enum.PartType.Cylinder, Size = Vector3.new(D.WHEEL_W, d, d), Color = C.black }, CFrame.new(x, D.WHEEL_Y, z))
+			tire:SetAttribute("KartTire", true)
+			local rim = paintPart({ Name = "Rim", Shape = Enum.PartType.Cylinder, Size = Vector3.new(D.WHEEL_W + 0.05, d * 0.5, d * 0.5), Color = C.white }, CFrame.new(x, D.WHEEL_Y, z))
+			rim:SetAttribute("KartRim", true)
+		end
 	end
 	local vs = part(kart, {
 		Class = "VehicleSeat",
 		Name = "Seat",
-		Size = Vector3.new(1.6, 0.4, 1.6),
-		CFrame = cf * CFrame.new(0, 0.6, 0.5),
+		Size = Vector3.new(1.6, 0.4, 1.6) * P,
+		CFrame = cf * CFrame.new(0, D.SEAT_Y, D.SEAT_Z),
 		Color = C.black,
 		CanTouch = false,
 		HeadsUpDisplay = false,
@@ -1638,8 +1643,13 @@ local function buildKart(parent, index, cf)
 end
 
 builders.KartTrack = function()
+	local D = KartTrack.DIM
 	local model = newModel("KartTrack")
 	part(model, { Name = "Grass", Size = Vector3.new(KartTrack.SIZE.X, 0.2, KartTrack.SIZE.Z), CFrame = CFrame.new(0, 0.1, 0), Color = C.lime, Material = Enum.Material.Grass })
+	-- gepflasterter Vorplatz vorne über die ganze Breite (Eingang + Tuning-Kiosk)
+	local front = -KartTrack.SIZE.Z / 2
+	local plazaD = D.PLAZA_Z - front
+	part(model, { Name = "Plaza", Size = Vector3.new(KartTrack.SIZE.X, 0.25, plazaD), CFrame = CFrame.new(0, 0.13, front + plazaD / 2), Color = Color3.fromRGB(205, 195, 180), Material = Enum.Material.Pavement })
 	local W = KartTrack.WIDTH
 	local samples = KartTrack.Samples()
 	-- Asphalt + Randsteine
@@ -1674,8 +1684,8 @@ builders.KartTrack = function()
 				local color = (math.floor(i / 2) % 2 == 0) and C.red or C.white
 				part(barriers, {
 					Name = "Barrier",
-					Size = Vector3.new(0.8, 1.6, len + 0.4),
-					CFrame = CFrame.lookAt(Vector3.new(mid.X, 0.95, mid.Z), Vector3.new(b.X, 0.95, b.Z)),
+					Size = Vector3.new(D.BARRIER_T, D.BARRIER_H, len + 0.4),
+					CFrame = CFrame.lookAt(Vector3.new(mid.X, 0.15 + D.BARRIER_H / 2, mid.Z), Vector3.new(b.X, 0.15 + D.BARRIER_H / 2, b.Z)),
 					Color = color,
 					CustomPhysicalProperties = PhysicalProperties.new(1, 0.1, 0.3, 1, 1),
 				})
@@ -1699,16 +1709,16 @@ builders.KartTrack = function()
 	gantry.Name = "StartGantry"
 	gantry.Parent = model
 	for _, side in ipairs({ -1, 1 }) do
-		part(gantry, { Size = Vector3.new(0.6, 7, 0.6), CFrame = startCF * CFrame.new(side * (W / 2 + 1.4), 3.2, 0), Color = C.grey, Material = Enum.Material.Metal })
+		part(gantry, { Size = Vector3.new(0.75, D.GANTRY_H, 0.75), CFrame = startCF * CFrame.new(side * D.GANTRY_POST_X, D.GANTRY_H / 2 - 0.3, 0), Color = C.grey, Material = Enum.Material.Metal })
 	end
-	local bar = part(gantry, { Name = "GantryBar", Size = Vector3.new(W + 3.4, 1.2, 0.8), CFrame = startCF * CFrame.new(0, 6.6, 0), Color = C.dark })
+	local bar = part(gantry, { Name = "GantryBar", Size = Vector3.new(D.GANTRY_POST_X * 2 + 0.6, 1.5, 1), CFrame = startCF * CFrame.new(0, D.GANTRY_BAR_Y, 0), Color = C.dark })
 	nameGui(bar)
 	for k = 1, 3 do
 		part(gantry, {
 			Name = "StartLight" .. k,
 			Shape = Enum.PartType.Ball,
-			Size = Vector3.new(0.9, 0.9, 0.9),
-			CFrame = startCF * CFrame.new((k - 2) * 1.4, 6.6, -0.5),
+			Size = Vector3.new(1.1, 1.1, 1.1),
+			CFrame = startCF * CFrame.new((k - 2) * 1.75, D.GANTRY_BAR_Y, -0.65),
 			Color = C.dark,
 			Material = Enum.Material.Neon,
 		})
@@ -1722,20 +1732,22 @@ builders.KartTrack = function()
 	local gw, gd = pit.maxX - pit.minX, pit.maxZ - pit.minZ
 	local gx, gz = (pit.minX + pit.maxX) / 2, (pit.minZ + pit.maxZ) / 2
 	part(garage, { Size = Vector3.new(gw, 0.3, gd), CFrame = CFrame.new(gx, 0.35, gz), Color = C.grey })
-	part(garage, { Size = Vector3.new(gw, 4.6, 0.4), CFrame = CFrame.new(gx, 2.5, pit.maxZ - 0.2), Color = C.white })
-	part(garage, { Size = Vector3.new(gw + 0.6, 0.5, gd + 0.8), CFrame = CFrame.new(gx, 5, gz - 0.2), Color = C.red })
+	local GH = D.GARAGE_H
+	part(garage, { Size = Vector3.new(gw, GH, 0.4), CFrame = CFrame.new(gx, GH / 2 + 0.2, pit.maxZ - 0.2), Color = C.white })
+	part(garage, { Size = Vector3.new(gw + 0.6, 0.5, gd + 0.8), CFrame = CFrame.new(gx, GH + 0.4, gz - 0.2), Color = C.red })
 	for k = 0, 3 do
-		part(garage, { Size = Vector3.new(0.4, 4.6, gd), CFrame = CFrame.new(pit.minX + k * gw / 3, 2.5, gz), Color = C.white })
+		part(garage, { Size = Vector3.new(0.4, GH, gd), CFrame = CFrame.new(pit.minX + k * gw / 3, GH / 2 + 0.2, gz), Color = C.white })
 	end
 	for k = 0, 2 do
-		part(garage, { Size = Vector3.new(gw / 3 - 1, 0.6, 0.2), CFrame = CFrame.new(pit.minX + (k + 0.5) * gw / 3, 4.3, pit.minZ + 0.1), Color = RAINBOW[k * 2 + 1] })
+		part(garage, { Size = Vector3.new(gw / 3 - 1, 0.75, 0.2), CFrame = CFrame.new(pit.minX + (k + 0.5) * gw / 3, GH - 0.3, pit.minZ + 0.1), Color = RAINBOW[k * 2 + 1] })
 	end
 	local shopPos = KartTrack.TUNING_SHOP
-	local shop = part(garage, { Name = "TuningShop", Size = Vector3.new(3, 2.2, 1.4), CFrame = CFrame.new(shopPos.X, 1.6, shopPos.Z + 1), Color = C.orange })
+	local P = KartTrack.PROP
+	local shop = part(garage, { Name = "TuningShop", Size = Vector3.new(3, 2.2, 1.4) * P, CFrame = CFrame.new(shopPos.X, 1.1 * P + 0.5, shopPos.Z + 1), Color = C.orange })
 	iconBillboard(shop, "🔧", 3)
-	part(garage, { Size = Vector3.new(1.6, 1.6, 1.6), CFrame = CFrame.new(shopPos.X - 4.5, 1.3, shopPos.Z + 1), Color = C.black }) -- Reifenstapel
+	part(garage, { Size = Vector3.new(1.6, 1.6, 1.6) * P, CFrame = CFrame.new(shopPos.X - 4.5 * P, 0.8 * P + 0.5, shopPos.Z + 1), Color = C.black }) -- Reifenstapel
 	-- Werkstatt-Kiosk außen am Eingang (ohne über die Bande zu müssen)
-	local kiosk = part(model, { Name = "TuningKiosk", Size = Vector3.new(2.4, 2.6, 1.4), CFrame = CFrame.new(KartTrack.TUNING_KIOSK.X, 1.3, KartTrack.TUNING_KIOSK.Z), Color = C.orange })
+	local kiosk = part(model, { Name = "TuningKiosk", Size = Vector3.new(D.KIOSK_W, D.KIOSK_H, D.KIOSK_D), CFrame = CFrame.new(KartTrack.TUNING_KIOSK.X, D.KIOSK_H / 2 + 0.2, KartTrack.TUNING_KIOSK.Z), Color = C.orange })
 	iconBillboard(kiosk, "🔧", 3)
 
 	-- Tribüne (3 Reihen, Blick auf die Startgerade)
@@ -1745,9 +1757,9 @@ builders.KartTrack = function()
 	stand.Parent = model
 	local sx = (gs.minX + gs.maxX) / 2
 	for r = 0, gs.rows - 1 do
-		local z = gs.minZ + 1 + r * 2.2
-		local h = 0.6 + r * 1.1
-		part(stand, { Size = Vector3.new(gs.maxX - gs.minX, h, 2.2), CFrame = CFrame.new(sx, h / 2 + 0.2, z), Color = C.grey })
+		local z = gs.minZ + 1 + r * D.STAND_ROW_D
+		local h = D.STAND_STEP0 + r * D.STAND_STEP
+		part(stand, { Size = Vector3.new(gs.maxX - gs.minX, h, D.STAND_ROW_D), CFrame = CFrame.new(sx, h / 2 + 0.2, z), Color = C.grey })
 		for c = 0, gs.perRow - 1 do
 			local x = gs.minX + 1.4 + c * ((gs.maxX - gs.minX - 2.8) / (gs.perRow - 1))
 			local pos = Vector3.new(x, h + 0.45, z - 0.2)
@@ -1762,9 +1774,9 @@ builders.KartTrack = function()
 		end
 	end
 	for _, x in ipairs({ gs.minX, gs.maxX }) do
-		part(stand, { Size = Vector3.new(0.5, 6.5, 0.5), CFrame = CFrame.new(x, 3.4, gs.maxZ), Color = C.white })
+		part(stand, { Size = Vector3.new(0.6, D.STAND_ROOF_Y, 0.6), CFrame = CFrame.new(x, D.STAND_ROOF_Y / 2, gs.maxZ), Color = C.white })
 	end
-	part(stand, { Size = Vector3.new(gs.maxX - gs.minX + 1, 0.4, gs.maxZ - gs.minZ + 1), CFrame = CFrame.new(sx, 6.8, (gs.minZ + gs.maxZ) / 2) * CFrame.Angles(math.rad(-8), 0, 0), Color = C.blue })
+	part(stand, { Size = Vector3.new(gs.maxX - gs.minX + 1, 0.4, gs.maxZ - gs.minZ + 1), CFrame = CFrame.new(sx, D.STAND_ROOF_Y, (gs.minZ + gs.maxZ) / 2) * CFrame.Angles(math.rad(-8), 0, 0), Color = C.blue })
 
 	-- Bestzeiten-Würfel auf einem Mast (von allen 4 Seiten lesbar)
 	local lb = KartTrack.LEADERBOARD
@@ -1795,7 +1807,7 @@ builders.KartTrack = function()
 
 	-- 6 Karts in der Startaufstellung
 	for i, gridCF in ipairs(KartTrack.GRID) do
-		buildKart(model, i, gridCF * CFrame.new(0, 0.3, 0))
+		buildKart(model, i, gridCF * CFrame.new(0, D.KART_RIDE, 0))
 	end
 	entrancePost(model, KartTrack.ENTRANCE.X, KartTrack.ENTRANCE.Z, "🏎️", C.red)
 	return model

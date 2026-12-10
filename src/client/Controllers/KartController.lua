@@ -13,6 +13,10 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local KartTrack = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("KartTrack"))
+local WHEELBASE = KartTrack.DIM.WHEEL_Z_REAR - KartTrack.DIM.WHEEL_Z_FRONT
 
 local KartController = {}
 
@@ -144,7 +148,7 @@ local function wheelsOf(model)
 	for _, hub in ipairs(model:GetChildren()) do
 		local motor = hub:IsA("BasePart") and hub:FindFirstChild("WheelMotor")
 		if motor then
-			table.insert(st.motors, { motor = motor, radius = hub:GetAttribute("Radius") or 0.55, front = hub:GetAttribute("Front") == true, angle = 0 })
+			table.insert(st.motors, { motor = motor, radius = hub:GetAttribute("Radius") or KartTrack.DIM.WHEEL_R, front = hub:GetAttribute("Front") == true, angle = 0 })
 		end
 	end
 	wheelState[model] = st
@@ -170,7 +174,7 @@ local function animateWheels(dt)
 				local yawRate = ((yaw - st.lastYaw + math.pi) % (2 * math.pi) - math.pi) / dt
 				-- Lenkwinkel aus Drehgeschwindigkeit und Tempo (wie ein echtes Fahrzeug, Radstand ~3.5)
 				if math.abs(speed) > 1 then
-					steer = math.clamp(-yawRate * 3.5 / speed, -1, 1)
+					steer = math.clamp(-yawRate * WHEELBASE / speed, -1, 1)
 				end
 			end
 			if drive and drive.model == model then

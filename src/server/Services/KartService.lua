@@ -268,11 +268,12 @@ end
 
 -- Räder drehbar machen: je Rad eine unsichtbare Nabe (Motor6D am Chassis), Reifen + Felge daran geschweißt.
 -- Die Clients setzen Motor6D.Transform (rollen + Vorderräder lenken), siehe KartController.
+local D = KartTrack.DIM
 local WHEELS = {
-	{ name = "FL", pos = Vector3.new(-1.6, 0.3, -1.7), front = true },
-	{ name = "FR", pos = Vector3.new(1.6, 0.3, -1.7), front = true },
-	{ name = "RL", pos = Vector3.new(-1.6, 0.3, 1.8), front = false },
-	{ name = "RR", pos = Vector3.new(1.6, 0.3, 1.8), front = false },
+	{ name = "FL", pos = Vector3.new(-D.WHEEL_X, D.WHEEL_Y, D.WHEEL_Z_FRONT), front = true },
+	{ name = "FR", pos = Vector3.new(D.WHEEL_X, D.WHEEL_Y, D.WHEEL_Z_FRONT), front = true },
+	{ name = "RL", pos = Vector3.new(-D.WHEEL_X, D.WHEEL_Y, D.WHEEL_Z_REAR), front = false },
+	{ name = "RR", pos = Vector3.new(D.WHEEL_X, D.WHEEL_Y, D.WHEEL_Z_REAR), front = false },
 }
 
 local function rigWheels(kart)
@@ -282,7 +283,7 @@ local function rigWheels(kart)
 	for _, d in ipairs(kart.model:GetDescendants()) do
 		if d:IsA("BasePart") and d ~= chassis and (d:GetAttribute("KartTire") or d:GetAttribute("KartRim") or d.Name == "Tire" or d.Name == "Rim") then
 			local localPos = cf:PointToObjectSpace(d.Position)
-			local best, bestD = nil, 1.3
+			local best, bestD = nil, 1.3 * KartTrack.PROP
 			for i, w in ipairs(WHEELS) do
 				local dist = Vector3.new(localPos.X - w.pos.X, 0, localPos.Z - w.pos.Z).Magnitude
 				if dist < bestD then
@@ -359,7 +360,7 @@ end
 
 local function placeOnGrid(track, kart, slot)
 	setAnchored(kart, true)
-	kart.model:PivotTo(track.base * KartTrack.GRID[slot] * CFrame.new(0, 0.35, 0))
+	kart.model:PivotTo(track.base * KartTrack.GRID[slot] * CFrame.new(0, D.KART_RIDE, 0))
 end
 
 local function lockKart(kart, locked)
@@ -446,7 +447,7 @@ local function npcStep(track, dt)
 				-- von der Startposition sanft auf die eigene Linie
 				npc.offset = npc.offset + (npc.line - npc.offset) * math.min(1, dt * 0.8)
 				local pos, dir = KartTrack.At(npc.s)
-				local p = pos + KartTrack.Normal(dir) * npc.offset + Vector3.new(0, KartTrack.SURFACE_Y + 0.35, 0)
+				local p = pos + KartTrack.Normal(dir) * npc.offset + Vector3.new(0, KartTrack.SURFACE_Y + D.KART_RIDE, 0)
 				kart.model:PivotTo(track.base * CFrame.lookAt(p, p + dir))
 			end
 		end
@@ -477,7 +478,7 @@ function KartService.NpcBoard(track, humanoid)
 	end
 	local slot = kart.index
 	local slotS = (-4 - (math.ceil(slot / 2) - 1) * 6) * KartTrack.SCALE
-	local side = (slot % 2 == 1) and -2.4 or 2.4
+	local side = (slot % 2 == 1) and -2.4 or 2.4 -- x SCALE unten
 	kart.npc = {
 		humanoid = humanoid,
 		s = slotS,

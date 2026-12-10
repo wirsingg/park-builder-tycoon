@@ -50,6 +50,47 @@ KartTrack.LEADERBOARD_SIZE = 7 -- Kantenlänge des Würfels
 KartTrack.ENTRANCE = Vector3.new(6, 0, -29)
 KartTrack.TUNING_KIOSK = Vector3.new(-6, 0, -29)
 
+-- Alle Maße der Bauteile wachsen mit (PROP = SCALE). ModelFactory, KartService, KartController
+-- und das Blender-Mesh (tools/blender/kart.py) lesen nur von hier.
+local PROP = SCALE
+KartTrack.PROP = PROP
+KartTrack.DIM = {
+	-- Kart (lokal zum Chassis, Front -Z)
+	KART_W = 3.2 * PROP, -- 4.0
+	KART_L = 5 * PROP, -- 6.25
+	KART_H = 0.5 * PROP, -- Chassis-Dicke
+	WHEEL_X = 1.6 * PROP, -- ±2.0
+	WHEEL_Z_FRONT = -1.7 * PROP, -- -2.125
+	WHEEL_Z_REAR = 1.8 * PROP, -- 2.25
+	WHEEL_Y = 0.3 * PROP, -- Radmitte über Chassismitte
+	WHEEL_R = 0.55 * PROP, -- Reifenradius (unterkante = Chassis-Unterkante)
+	WHEEL_W = 0.7 * PROP, -- Reifenbreite
+	SEAT_Y = 0.6 * PROP,
+	SEAT_Z = 0.5 * PROP,
+	-- Chassis-Mitte über dem Asphalt
+	KART_RIDE = 0.5 * PROP / 2 + 0.03,
+	-- Banden
+	BARRIER_H = 1.6 * PROP, -- 2.0
+	BARRIER_T = 0.8 * PROP, -- 1.0
+	-- Start/Ziel-Brücke
+	GANTRY_POST_X = KartTrack.WIDTH / 2 + 1.4 * PROP, -- W/2 + 1.75
+	GANTRY_H = 7 * PROP, -- 8.75
+	GANTRY_BAR_Y = 6.6 * PROP, -- 8.25
+	-- Boxengarage
+	GARAGE_H = 4.6 * PROP, -- 5.75
+	-- Tribüne
+	STAND_ROW_D = 2.2 * PROP, -- 2.75
+	STAND_STEP0 = 0.6 * PROP, -- 0.75
+	STAND_STEP = 1.1 * PROP, -- ~1.4
+	STAND_ROOF_Y = 6.8 * PROP, -- 8.5
+	-- Tuning-Kiosk am Eingang
+	KIOSK_W = 2.4 * PROP, -- 3.0
+	KIOSK_H = 2.6 * PROP, -- 3.25
+	KIOSK_D = 1.4 * PROP,
+	-- gepflasterter Vorplatz: vom Vorderrand (z = -SIZE.Z/2) bis hier
+	PLAZA_Z = -25.6, -- Außenkante der vorderen Bande
+}
+
 local STEPS = 10 -- Unterteilungen je Kurvenstück
 
 local samples -- { {pos, dir, s} }
