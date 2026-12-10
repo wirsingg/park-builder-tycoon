@@ -9,6 +9,7 @@ import re
 
 from common import RAINBOW, entrance_post, m
 from lib import RX, RY, RZ, T, V, look_at
+from mathutils import Matrix
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TRACK_LUA = os.path.join(HERE, "..", "..", "src", "shared", "KartTrack.lua")
@@ -31,19 +32,20 @@ def kart_wheel(mb, cf, d, w, g, side, bucket=0):
     mb.bucket = prev
 
 
-def kart(mb, cf, g, color, number):
+def kart(mb, cf, g, color, number, P=1.0):
+    """cf darf skaliert sein (P = Maßstab); Rohr-Radien werden mit P mitskaliert."""
     paint = m("skin", color)
     dark = m("metal", "2b2e34")
     chrome = m("metal", "c9ccd2")
     # Rahmen aus Rohren
     for x in (-0.7, 0.7):
-        mb.rod(cf @ V(x, 0.35, -2.0), cf @ V(x, 0.35, 2.0), 0.14, dark, g, seg=8)
+        mb.rod(cf @ V(x, 0.35, -2.0), cf @ V(x, 0.35, 2.0), 0.14 * P, dark, g, seg=8)
     for z in (-1.6, -0.4, 0.9, 1.9):
-        mb.rod(cf @ V(-0.75, 0.35, z), cf @ V(0.75, 0.35, z), 0.12, dark, g, seg=8)
+        mb.rod(cf @ V(-0.75, 0.35, z), cf @ V(0.75, 0.35, z), 0.12 * P, dark, g, seg=8)
     mb.box((1.5, 0.06, 3.4), cf @ T(0, 0.38, 0.1), m("metal", "5a5f66"), g, bevel=0.02)
     # Achsen
-    mb.rod(cf @ V(-1.6, 0.6, 1.8), cf @ V(1.6, 0.6, 1.8), 0.16, chrome, g, seg=8)
-    mb.rod(cf @ V(-1.6, 0.55, -1.7), cf @ V(1.6, 0.55, -1.7), 0.12, chrome, g, seg=8)
+    mb.rod(cf @ V(-1.6, 0.6, 1.8), cf @ V(1.6, 0.6, 1.8), 0.16 * P, chrome, g, seg=8)
+    mb.rod(cf @ V(-1.6, 0.55, -1.7), cf @ V(1.6, 0.55, -1.7), 0.12 * P, chrome, g, seg=8)
     # Frontspoiler / Nase, Seitenkästen, Heckstoßfänger (Lack)
     mb.box((2.3, 0.35, 0.5), cf @ T(0, 0.45, -2.3), paint, g, bevel=0.15)
     mb.box((1.3, 0.55, 1.0), cf @ T(0, 0.65, -1.85) @ RX(0.25), paint, g, bevel=0.2)
@@ -59,7 +61,7 @@ def kart(mb, cf, g, color, number):
     mb.box((1.1, 1.2, 0.2), cf @ T(0, 1.5, 1.05) @ RX(-0.25), m("rubber", "1b1d21"), g, bevel=0.08)
     for sx in (-1, 1):
         mb.box((0.15, 0.7, 1.0), cf @ T(sx * 0.6, 1.15, 0.6), m("rubber", "1b1d21"), g, bevel=0.05)
-    mb.rod(cf @ V(0, 0.45, -1.3), cf @ V(0, 1.35, -0.65), 0.1, dark, g, seg=6)
+    mb.rod(cf @ V(0, 0.45, -1.3), cf @ V(0, 1.35, -0.65), 0.1 * P, dark, g, seg=6)
     mb.torus(0.32, 0.05, cf @ T(0, 1.4, -0.6) @ RX(math.pi / 2 - 0.5), m("rubber", "1b1d21"), g, seg=16, segr=5)
     mb.box((0.25, 0.12, 0.06), cf @ T(0, 1.4, -0.6) @ RX(math.pi / 2 - 0.5) @ RX(-math.pi / 2), m("neon", "5fb8ff"), g, bevel=0.01)
     # Motor rechts hinten mit Auspuff
@@ -123,8 +125,12 @@ def _lua_header():
     head = head.replace("local KartTrack = {}", "").replace("local ", "")
     head = head.replace("Vector3.new(", "V3(")
     head = re.sub(r"KartTrack\.(\w+)\s*=", r"KT['\1'] =", head)
+    head = re.sub(r"KartTrack\.(\w+)", r"KT['\1']", head)
     # Tabellen: { k = v, ... } -> dict(...), { a, b } -> [a, b]
-    head = re.sub(r"\{([^{}]*=[^{}]*)\}", r"dict(\1)", head)
+    prev = None
+    while prev != head:  # verschachtelte Tabellen von innen nach außen
+        prev = head
+        head = re.sub(r"\{([^{}]*=[^{}]*)\}", r"dict(\1)", head)
     head = head.replace("{", "[").replace("}", "]")
     env = {"V3": V3, "KT": {}, "dict": dict}
     exec(compile(head, "KartTrack.lua", "exec"), env)
@@ -156,6 +162,8 @@ def lua_info():
         "entrance": g("ENTRANCE", (29, 0, 21)),
         "kiosk": g("TUNING_KIOSK", None),
         "slots": [(a * k, b * k) for a, b in slots],
+        "prop": float(KT.get("PROP", scale)),
+        "dim": KT.get("DIM", {}) or {},
     }
 
 
@@ -220,6 +228,33 @@ def ribbon(mb, left, right, y, mat, group, thick=0.15):
     mb.add(bm, T(0, 0, 0), mat, group, uv="top")
 
 
+def poly_fill(mb, poly, y, mat, group):
+    """Ebene Fläche (auch konkav) innerhalb eines geschlossenen Linienzugs (x, z) auf Höhe y."""
+    import bmesh
+    bm = bmesh.new()
+    vs = []
+    for p in poly:
+        if vs and abs(vs[-1].co.x - p[0]) < 0.02 and abs(vs[-1].co.z - p[1]) < 0.02:
+            continue
+        vs.append(bm.verts.new((p[0], y, p[1])))
+    f = bm.faces.new(vs)
+    f.normal_update()
+    if f.normal.y < 0:
+        bmesh.ops.reverse_faces(bm, faces=[f])
+    bmesh.ops.triangulate(bm, faces=[f])
+    mb.add(bm, T(0, 0, 0), mat, group, uv="top")
+
+
+def inside(poly, x, z):
+    c = False
+    n = len(poly)
+    for i in range(n):
+        (x1, z1), (x2, z2) = poly[i], poly[(i + 1) % n]
+        if (z1 > z) != (z2 > z) and x < (x2 - x1) * (z - z1) / (z2 - z1) + x1:
+            c = not c
+    return c
+
+
 def curvature(pts, i):
     n = len(pts)
     a, b, c = pts[(i - 2) % n], pts[i], pts[(i + 2) % n]
@@ -277,7 +312,25 @@ def build_KartTrack(mb):
     ys = info["surface"]
     bgap = info["gap"]
     sx_, _, sz_ = info["size"]
-    mb.box((sx_, 0.2, sz_), T(0, 0.1, 0), m("grass", "5fae4a"), S, bevel=0.05)
+    P = info["prop"]  # alles außer der Strecke wächst mit (Karts, Banden, Brücke, Boxen, Tribüne, Kiosk)
+    DIM = info["dim"]
+
+    def dv(key, default):
+        v = DIM.get(key, default)
+        return v.t() if hasattr(v, "t") else float(v)
+
+    # Grundfläche bis an den Rand: außen Pflaster (Vorplatz, Ecken), Innenfeld Rasen
+    mb.box((sx_, 0.26, sz_), T(0, 0.13, 0), m("tiles", "c9c2b4"), S, bevel=0.02)
+    inner = None
+    for side in (1, -1):
+        cand = offset_clean(pts, side * (hw + bgap))
+        area = abs(sum(cand[i][0] * cand[(i + 1) % len(cand)][1] - cand[(i + 1) % len(cand)][0] * cand[i][1] for i in range(len(cand)))) / 2
+        if inner is None or area < inner[0]:
+            inner = (area, cand)
+    poly_fill(mb, inner[1], 0.275, m("grass", "5fae4a"), S)
+    # Bordstein-Kante rund um den Plotrand
+    for (bxs, bzs, w_, d_) in ((0, -sz_ / 2 + 0.2, sx_, 0.4), (0, sz_ / 2 - 0.2, sx_, 0.4), (-sx_ / 2 + 0.2, 0, 0.4, sz_), (sx_ / 2 - 0.2, 0, 0.4, sz_)):
+        mb.box((w_, 0.14, d_), T(bxs, 0.3, bzs), m("concrete", "9aa1a8"), S, bevel=0.04)
     # Asphalt + weiße Randlinie + rot/weiße Curbs an der Fahrbahnkante (in Kurven)
     A = "Asphalt"
     ribbon(mb, offset_clean(pts, hw), offset_clean(pts, -hw), ys + 0.02, m("concrete", "4a4d52"), A, thick=0.1)
@@ -303,8 +356,10 @@ def build_KartTrack(mb):
         mb.box((2.4, 0.02, 0.12), cf @ T(0, 0, -2.6), m("paint", "f3f1ea"), A, bevel=0.0)
         for sx in (-1, 1):
             mb.box((0.12, 0.02, 0.8), cf @ T(sx * 1.2, 0, -2.25), m("paint", "f3f1ea"), A, bevel=0.0)
-    # Banden wie die Kollisionsteile (Mitte hw + gap, 0.8 breit, 1.6 hoch)
+    # Banden wie die Kollisionsteile (Mitte hw + gap, dick BT, hoch BH, Unterkante 0.15)
     B = "Barriers"
+    BT, BH = dv("BARRIER_THICK", 1.0), dv("BARRIER_HEIGHT", 2.0)
+    by_ = 0.15 + BH / 2
     for side in (1, -1):
         line = offset_clean(pts, side * (hw + bgap))
         for i in range(n):
@@ -312,28 +367,51 @@ def build_KartTrack(mb):
             if math.hypot(b[0] - a[0], b[1] - a[1]) < 0.05:
                 continue
             col = "e53935" if (i // 2) % 2 else "f3f1ea"
-            mb.beam(V(a[0], 0.95, a[1]), V(b[0], 0.95, b[1]), 0.85, 1.6, m("paint", col), B)
+            mb.beam(V(a[0], by_, a[1]), V(b[0], by_, b[1]), BT + 0.05, BH, m("paint", col), B)
             if i % 3 == 0:
-                mb.cyl(0.2, 1.7, T(a[0], 0.95, a[1]), m("metal", "c9ccd2"), B, seg=8)
+                mb.cyl(0.25, BH + 0.1, T(a[0], by_, a[1]), m("metal", "c9ccd2"), B, seg=8)
         if side == -1:
             for i in range(0, n, 5):
                 if curvature(pts, i) > 0.18:
-                    p = offset_clean(pts, side * (hw + 1.8))[i]
-                    if abs(p[0]) < sx_ / 2 - 1 and abs(p[1]) < sz_ / 2 - 1:
+                    p = offset_clean(pts, side * (hw + bgap + BT / 2 + 0.85 * P))[i]
+                    if abs(p[0]) < sx_ / 2 - 1.2 and abs(p[1]) < sz_ / 2 - 1.2:
                         for k in range(3):
-                            mb.torus(0.42, 0.22, T(p[0], 0.45 + k * 0.42, p[1]), m("rubber", "1d1e21"), B, seg=14, segr=6)
-    # Startbrücke (Pfeiler +-(W/2 + 1.4), Balken y 6.6; Ampel StartLight1-3 vom Spiel)
-    for z in (z0 - hw - 1.4, z0 + hw + 1.4):
-        mb.box((0.7, 7.0, 0.7), T(x0, 3.5, z), m("metal", "34373d"), S, bevel=0.08)
-        mb.box((1.4, 0.4, 1.4), T(x0, 0.4, z), m("concrete", "9aa1a8"), S, bevel=0.06)
-    span = W + 3.4
-    mb.box((0.9, 1.3, span), T(x0, 6.6, z0), m("metal", "34373d"), S, bevel=0.1)
-    cells = int(span)
+                            mb.torus(0.42 * P, 0.22 * P, T(p[0], (0.45 + k * 0.42) * P, p[1]), m("rubber", "1d1e21"), B, seg=14, segr=6)
+    # Ecken außerhalb der Bande: Reifenstapel (dreifach) statt leerer Fläche
+    outer = max((offset_clean(pts, sd * (hw + bgap)) for sd in (1, -1)),
+                key=lambda c: abs(sum(c[i][0] * c[(i + 1) % len(c)][1] - c[(i + 1) % len(c)][0] * c[i][1] for i in range(len(c)))))
+    clear = BT / 2 + 1.0 * P
+
+    def free_spot(x, z):
+        if inside(outer, x, z):
+            return False
+        return min(math.hypot(x - q[0], z - q[1]) for q in outer) > clear
+
+    for cxs in (-1, 1):
+        for czs in (-1, 1):
+            placed = 0
+            for (ox, oz) in ((2.0, 2.0), (4.4, 2.0), (2.0, 4.4), (6.8, 2.0), (2.0, 6.8), (4.4, 4.4)):
+                x, z = cxs * (sx_ / 2 - ox * P / 1.25), czs * (sz_ / 2 - oz * P / 1.25)
+                if free_spot(x, z):
+                    for k in range(3):
+                        mb.torus(0.55 * P, 0.26 * P, T(x, 0.26 + (0.26 + k * 0.5) * P, z), m("rubber", "1d1e21" if k != 1 else "e53935"), S, seg=14, segr=6)
+                    placed += 1
+    # Startbrücke (Ampel StartLight1-3 vom Spiel)
+    # wie die Platzhalter: startCF auf y 0.37, Pfosten +-GANTRY_POST_X (Mitte GH/2 - 0.3), Balken 1.5 x 1 bei GANTRY_BAR_Y
+    GPX, GH = dv("GANTRY_POST_X", hw + 1.4 * P), dv("GANTRY_H", 7.0 * P)
+    GY = 0.37 + dv("GANTRY_BAR_Y", 6.6 * P)
+    for z in (z0 - GPX, z0 + GPX):
+        mb.box((0.8, GH, 0.8), T(x0, 0.37 + GH / 2 - 0.3, z), m("metal", "34373d"), S, bevel=0.08)
+        mb.box((1.4 * P, 0.4 * P, 1.4 * P), T(x0, 0.2 * P + 0.2, z), m("concrete", "9aa1a8"), S, bevel=0.06)
+    span = GPX * 2 + 0.6
+    bh = 1.5
+    mb.box((1.0, bh, span), T(x0, GY, z0), m("metal", "34373d"), S, bevel=0.1)
+    cells = int(span / P)
     for i in range(cells):
         for j in range(2):
-            for xx in (-0.47, 0.47):
-                mb.box((0.04, 0.55, span / cells), T(x0 + xx, 6.33 + j * 0.55, z0 - span / 2 + (i + 0.5) * span / cells), m("paint", "1b1d21" if (i + j) % 2 else "f3f1ea"), S, bevel=0.0)
-    mb.box((0.6, 0.6, 4.6), T(x0 - 0.75, 6.6, z0), m("metal", "1b1d21"), S, bevel=0.08)  # Ampelkasten hinter den Lichtern
+            for xx in (-0.52, 0.52):
+                mb.box((0.04, bh * 0.42, span / cells), T(x0 + xx, GY - bh * 0.21 + j * bh * 0.42, z0 - span / 2 + (i + 0.5) * span / cells), m("paint", "1b1d21" if (i + j) % 2 else "f3f1ea"), S, bevel=0.0)
+    mb.box((0.6 * P, 0.6 * P, 4.6 * P), T(x0 - 0.75 * P, GY, z0), m("metal", "1b1d21"), S, bevel=0.08)  # Ampelkasten hinter den Lichtern
     # Tribüne (Stufen und Sitzplätze wie die Platzhalter)
     gs = info["stand"]
     gx0, gx1, gz0, gz1 = gs["minX"], gs["maxX"], gs["minZ"], gs["maxZ"]
@@ -341,25 +419,27 @@ def build_KartTrack(mb):
     gcx = (gx0 + gx1) / 2
     rows, per = int(gs.get("rows", 3)), int(gs.get("perRow", 6))
     concrete = m("concrete", "c9c4ba")
+    RD, H0, HS = dv("STAND_ROW_D", 2.2 * P), dv("STAND_STEP0", 0.6 * P), dv("STAND_STEP", 1.1 * P)
+    RY_ = dv("STAND_ROOF_Y", 6.8 * P)
     for r in range(rows):
-        z = gz0 + 1 + r * 2.2
-        h = 0.6 + r * 1.1
-        depth = 2.2 if r < rows - 1 else max(2.2, (gz1 - (z - 1.1)))
-        mb.box((gw, h + 0.2, depth), T(gcx, (h + 0.2) / 2, z - 1.1 + depth / 2), concrete, S, bevel=0.05)
-        mb.box((gw, 0.1, 0.25), T(gcx, h + 0.25, z - 1.0), m("paint", "f5c63c"), S, bevel=0.02)
+        z = gz0 + 1 + r * RD
+        h = H0 + r * HS
+        depth = RD if r < rows - 1 else max(RD, (gz1 - (z - RD / 2)))
+        mb.box((gw, h + 0.2, depth), T(gcx, (h + 0.2) / 2, z - RD / 2 + depth / 2), concrete, S, bevel=0.05)
+        mb.box((gw, 0.1, 0.25 * P), T(gcx, h + 0.25, z - RD / 2 + 0.1 * P), m("paint", "f5c63c"), S, bevel=0.02)
         for c in range(per):
             x = gx0 + 1.4 + c * ((gw - 2.8) / (per - 1))
             col = RAINBOW[(c + r) % 8]
-            mb.box((1.5, 0.22, 1.2), T(x, h + 0.42, z - 0.2), m("paint", col), S, bevel=0.08)
-            mb.box((1.5, 1.0, 0.16), T(x, h + 0.95, z + 0.45) @ RX(-0.12), m("paint", col), S, bevel=0.06)
+            mb.box((1.7, 0.3, 1.4), T(x, h + 0.5, z - 0.2), m("paint", col), S, bevel=0.08)
+            mb.box((1.7, 1.25, 0.18), T(x, h + 1.15, z + 0.6) @ RX(-0.12), m("paint", col), S, bevel=0.06)
     for x in (gx0, gx1):
-        mb.box((0.45, 6.6, 0.45), T(x, 3.4, gz1), m("metal", "34373d"), S, bevel=0.05)
-    rd = gz1 - gz0 + 1
-    mb.box((gw + 1, 0.3, rd), T(gcx, 6.8, (gz0 + gz1) / 2) @ RX(-0.14), m("paint", "1e88e5"), S, bevel=0.1)
-    stripes = int(gw / 2)
+        mb.box((0.45 * P, RY_ - 0.2, 0.45 * P), T(x, (RY_ - 0.2) / 2, gz1), m("metal", "34373d"), S, bevel=0.05)
+    rd = gz1 - gz0 + P
+    mb.box((gw + P, 0.3 * P, rd), T(gcx, RY_, (gz0 + gz1) / 2) @ RX(-0.14), m("paint", "1e88e5"), S, bevel=0.1)
+    stripes = int(gw / (2 * P))
     for k in range(stripes):
-        mb.box((gw / stripes, 0.05, rd + 0.1), T(gx0 + (k + 0.5) * gw / stripes, 6.98, (gz0 + gz1) / 2) @ RX(-0.14), m("paint", "f3f1ea" if k % 2 else "1e88e5"), S, bevel=0.0)
-    mb.tube([V(gx0 + 0.2, 1.5, gz0 - 0.2), V(gx1 - 0.2, 1.5, gz0 - 0.2)], 0.08, m("metal", "c9ccd2"), S, seg=6)
+        mb.box((gw / stripes, 0.05, rd + 0.1), T(gx0 + (k + 0.5) * gw / stripes, RY_ + 0.17 * P, (gz0 + gz1) / 2) @ RX(-0.14), m("paint", "f3f1ea" if k % 2 else "1e88e5"), S, bevel=0.0)
+    mb.tube([V(gx0 + 0.2, 1.5 * P, gz0 - 0.2), V(gx1 - 0.2, 1.5 * P, gz0 - 0.2)], 0.08 * P, m("metal", "c9ccd2"), S, seg=6)
     # Boxengasse: 3 Garagen offen nach -Z; Garage mit dem Tuning-Teil = Werkstatt
     pit = info["pit"]
     px0, px1, pz0, pz1 = pit["minX"], pit["maxX"], pit["minZ"], pit["maxZ"]
@@ -367,38 +447,45 @@ def build_KartTrack(mb):
     pd = pz1 - pz0
     pcz = (pz0 + pz1) / 2
     tx, _, tz = info["tuning"]
+    GH_ = dv("GARAGE_H", 4.6 * P)
     for k, label_col in enumerate(("e53935", "fdd835", "1e88e5")):
         x = px0 + (k + 0.5) * bw
         wall = m("paint", "eef0f3")
         mb.box((bw, 0.3, pd), T(x, 0.35, pcz), m("concrete", "8a8f96"), S, bevel=0.02)
-        mb.box((bw, 4.6, 0.4), T(x, 2.5, pz1 - 0.2), wall, S, bevel=0.04)
+        mb.box((bw, GH_, 0.4), T(x, GH_ / 2 + 0.2, pz1 - 0.2), wall, S, bevel=0.04)
         for sx in (-1, 1):
-            mb.box((0.35, 4.6, pd), T(x + sx * (bw / 2 - 0.05), 2.5, pcz), wall, S, bevel=0.04)
-        mb.box((bw + 0.4, 0.5, pd + 0.8), T(x, 5.0, pcz - 0.2), m("paint", "34373d"), S, bevel=0.06)
-        mb.box((bw - 1, 0.6, 0.15), T(x, 4.3, pz0 - 0.1), m("paint", label_col), S, bevel=0.04)
-        mb.cyl(0.45, bw - 0.8, T(x, 3.6, pz0 + 0.15) @ RZ(math.pi / 2), m("metal", "9aa1a8"), S, seg=12)
-        mb.box((bw * 0.6, 2.0, 0.12), T(x, 2.3, pz1 - 0.45), m("planks", "b07a4a"), S, bevel=0.02)
+            mb.box((0.35, GH_, pd), T(x + sx * (bw / 2 - 0.05), GH_ / 2 + 0.2, pcz), wall, S, bevel=0.04)
+        mb.box((bw + 0.4, 0.5, pd + 0.8), T(x, GH_ + 0.4, pcz - 0.2), m("paint", "34373d"), S, bevel=0.06)
+        mb.box((bw - 1, 0.75, 0.15), T(x, GH_ - 0.3, pz0 - 0.1), m("paint", label_col), S, bevel=0.04)
+        mb.cyl(0.45 * P, bw - 0.8, T(x, GH_ - 1.25, pz0 + 0.3) @ RZ(math.pi / 2), m("metal", "9aa1a8"), S, seg=12)
+        mb.box((bw * 0.6, 2.0 * P, 0.12), T(x, 0.5 + 1.4 * P, pz1 - 0.45), m("planks", "b07a4a"), S, bevel=0.02)
         for t in range(5):
-            mb.box((0.12, 0.5, 0.06), T(x - bw * 0.25 + t * bw * 0.125, 2.4, pz1 - 0.55), m("metal", "c9ccd2"), S, bevel=0.01)
+            mb.box((0.12 * P, 0.5 * P, 0.06), T(x - bw * 0.25 + t * bw * 0.125, 0.5 + 1.5 * P, pz1 - 0.55), m("metal", "c9ccd2"), S, bevel=0.01)
         if abs(x - tx) > bw / 2:
             for t in range(3):
-                mb.torus(0.4, 0.2, T(x + bw / 2 - 1.0, 0.7 + t * 0.4, pz1 - 1.2), m("rubber", "1d1e21"), S, seg=14, segr=6)
+                mb.torus(0.4 * P, 0.2 * P, T(x + bw / 2 - 1.0 * P, 0.5 + (0.2 + t * 0.4) * P, pz1 - 1.2 * P), m("rubber", "1d1e21"), S, seg=14, segr=6)
         else:
-            # Werkbank am TuningShop-Teil (tx, 1.6, tz + 1), Motor, Reifen, Leuchtschrift
-            mb.box((3.4, 0.2, 1.6), T(tx, 2.8, tz + 1), m("planks", "8a5a36"), S, bevel=0.04)
+            # Werkbank um das TuningShop-Teil (3 x 2.2 x 1.4 * P bei y 1.1 * P + 0.5), Motor, Reifen, Leuchtschrift
+            top = 0.5 + 2.2 * P
+            mb.box((3.4 * P, 0.2 * P, 1.6 * P), T(tx, top, tz + 1), m("planks", "8a5a36"), S, bevel=0.04)
             for sx in (-1, 1):
-                mb.box((0.2, 2.3, 1.4), T(tx + sx * 1.6, 1.65, tz + 1), m("metal", "e53935"), S, bevel=0.03)
-            mb.box((0.7, 0.6, 0.6), T(tx - 0.8, 3.2, tz + 1), m("metal", "8a8f96"), S, bevel=0.08)
-            mb.torus(0.35, 0.15, T(tx + 0.8, 3.05, tz + 1) @ RX(math.pi / 2), m("tire", "1d1e21"), S, seg=14, segr=6)
-            mb.box((bw - 1.4, 0.6, 0.12), T(x, 5.45, pz0 - 0.4), m("neon", "ff4fc8"), S, bevel=0.04)
+                mb.box((0.2 * P, top - 0.5, 1.4 * P), T(tx + sx * 1.6 * P, 0.5 + (top - 0.5) / 2, tz + 1), m("metal", "e53935"), S, bevel=0.03)
+            mb.box((0.7 * P, 0.6 * P, 0.6 * P), T(tx - 0.8 * P, top + 0.4 * P, tz + 1), m("metal", "8a8f96"), S, bevel=0.08)
+            mb.torus(0.35 * P, 0.15 * P, T(tx + 0.8 * P, top + 0.4 * P, tz + 1) @ RX(math.pi / 2), m("tire", "1d1e21"), S, seg=14, segr=6)
+            for t in range(3):  # Reifenstapel wie das Platzhalter-Teil (tx - 4.5 * P)
+                mb.torus(0.55 * P, 0.25 * P, T(tx - 4.5 * P, 0.5 + (0.25 + t * 0.5) * P, tz + 1), m("rubber", "1d1e21"), S, seg=14, segr=6)
+            mb.box((bw - 1.4, 0.6 * P, 0.12), T(x, GH_ + 0.95, pz0 - 0.4), m("neon", "ff4fc8"), S, bevel=0.04)
     # Tuning-Kiosk vorne (Prompt-Teil TuningKiosk 2.4 x 2.6 x 1.4)
     if info["kiosk"]:
         kx, _, kz = info["kiosk"]
-        mb.box((2.8, 2.9, 1.8), T(kx, 1.45, kz + 0.3), m("paint", "fb8c00"), S, bevel=0.12)
-        mb.box((3.4, 0.3, 2.4), T(kx, 3.05, kz + 0.1), m("paint", "1b1d21"), S, bevel=0.08)
-        mb.box((2.2, 1.2, 0.08), T(kx, 1.9, kz - 0.62), m("neon", "5fb8ff"), S, bevel=0.03)
-        for i in range(6):
-            mb.box((0.55, 0.4, 0.05), T(kx - 1.4 + i * 0.56, 3.4, kz - 1.12), m("paint", "1b1d21" if i % 2 else "f3f1ea"), S, bevel=0.0)
+        KW, KH, KD = dv("KIOSK_W", 2.4 * P), dv("KIOSK_H", 2.6 * P), dv("KIOSK_D", 1.4 * P)
+        mb.box((KW + 0.3, KH + 0.2, KD + 0.3), T(kx, (KH + 0.2) / 2 + 0.1, kz), m("paint", "fb8c00"), S, bevel=0.12)
+        mb.box((KW + 0.9, 0.35, KD + 1.0), T(kx, KH + 0.5, kz - 0.2), m("paint", "1b1d21"), S, bevel=0.08)
+        mb.box((KW - 0.4, KH * 0.42, 0.08), T(kx, 0.2 + KH * 0.6, kz - KD / 2 - 0.17), m("neon", "5fb8ff"), S, bevel=0.03)
+        n6 = 6
+        for i in range(n6):
+            w6 = (KW + 0.9) / n6
+            mb.box((w6, 0.45, 0.05), T(kx - (KW + 0.9) / 2 + (i + 0.5) * w6, KH + 0.9, kz - 0.2 - (KD + 1.0) / 2 + 0.05), m("paint", "1b1d21" if i % 2 else "f3f1ea"), S, bevel=0.0)
     # Bestzeiten-Würfel auf dem Mast: Kantenrahmen, Mast, Lichter; die 4 Flächen bleiben frei
     bx, by, bz = info["board"]
     cs = info["board_size"] or 7.0
@@ -434,8 +521,10 @@ def build_KartTrack(mb):
     entrance_post(mb, ex, ez, "red")
     # 6 Karts in Startaufstellung: Mesh-Ursprung = Boden unter dem Chassis (GRID * (0, 0.05, 0))
     for i, (gp, d) in enumerate(grid):
-        cf = look_at(V(gp[0], ys + 0.05, gp[1]), V(gp[0] + d[0], ys + 0.05, gp[1] + d[1]))
-        kart(mb, cf, "Kart%d" % (i + 1), KART_COLORS[i], i + 1)
+        ride = dv("KART_RIDE", 0.28)
+        chassis_bottom = ys + ride - dv("KART_H", 0.5) / 2
+        cf = look_at(V(gp[0], chassis_bottom, gp[1]), V(gp[0] + d[0], chassis_bottom, gp[1] + d[1]))
+        kart(mb, cf @ Matrix.Diagonal((P, P, P, 1.0)), "Kart%d" % (i + 1), KART_COLORS[i], i + 1, P)
 
 
 KART = {

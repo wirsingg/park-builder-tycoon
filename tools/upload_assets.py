@@ -118,6 +118,8 @@ REBUILT = {
     "Bin": 5, "FlowerBed": 5, "BridgeWood": 5, "BridgeStone": 5, "WaterSlide": 5,
     # Runde 6: Hecke verbindbar, Autos mit drehenden Rädern, Motorgeräusche im Paket Loops2
     "Hedge": 6, "CarHatch": 6, "CarSedan": 6, "CarVan": 6, "CarSUV": 6, "Loops2": 6,
+    # Runde 7: Kartbahn 25 % größer, alles mitgewachsen (alte 64x48-Fassung darf nicht wiederverwendet werden)
+    "KartTrack": 7,
 }
 # IDs der alten Fassungen: stehen sie noch irgendwo (z. B. in uploaded_assets.json), wird neu hochgeladen
 OUTDATED_IDS = {94111390154523, 106777757202096, 83190656325886, 72303511012511, 77290733055277}
