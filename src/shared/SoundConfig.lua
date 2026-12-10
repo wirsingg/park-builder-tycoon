@@ -85,7 +85,7 @@ SoundConfig.Sounds = {
 	engine_sedan = { volume = 0.3, min = 10, max = 80 },
 	engine_van = { volume = 0.34, min = 10, max = 80 },
 	engine_suv = { volume = 0.33, min = 10, max = 80 },
-	loop_kart = { volume = 0.38, min = 8, max = 70 },
+	engine_kart = { volume = 0.36, min = 8, max = 70 },
 
 	-- Natur & Atmosphäre
 	loop_water = { volume = 0.3, min = 6, max = 45 },

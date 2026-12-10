@@ -26,6 +26,11 @@ local MARKER_SPAN = 10 -- Abstand der Achsen-Marker in Blender (Studs)
 
 -- Platzhalter-Teile, die sichtbar bleiben (das Spiel färbt sie um)
 local KEEP_VISIBLE = {
+	-- Kartbahn: Tafel mit Bestzeiten (SurfaceGui) und Startampel schaltet das Spiel
+	Leaderboard = true,
+	StartLight1 = true,
+	StartLight2 = true,
+	StartLight3 = true,
 	Door = true,
 	Door2 = true,
 	-- Bowling: Kugeln, Pins und Anzeigetafel bewegt bzw. beschreibt das Spiel direkt

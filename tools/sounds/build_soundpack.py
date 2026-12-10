@@ -710,7 +710,7 @@ def engine_suv():
     return engine(65.5, res=330, rough=0.25, noise_amt=0.14, cutoff=1000, seed=14)   # großer V6, satt
 
 
-def loop_kart():
+def engine_kart():
     return engine(131.0, res=650, rough=0.6, noise_amt=0.2, cutoff=2200, seed=15)    # Kart: kleiner Einzylinder, sportlich
 
 
@@ -935,7 +935,7 @@ def mastering_for(key):
         return -21, 11000, False
     if key.startswith("scream_"):
         return -23, 5000, True
-    if key.startswith("engine_") or key == "loop_kart":
+    if key.startswith("engine_"):
         return -27, 3000, False  # dezent, ohne Schärfe
     if key in ("loop_crowd", "loop_birds"):
         return -31, 3500, False
@@ -1032,7 +1032,7 @@ def build(only=None):
         ("engine_sedan", engine_sedan),
         ("engine_van", engine_van),
         ("engine_suv", engine_suv),
-        ("loop_kart", loop_kart),
+        ("engine_kart", engine_kart),
     ]
     music = [
         ("music_calm", music_calm),

@@ -66,5 +66,5 @@ return {
 	engine_sedan = { sheet = "Loops2", start = 98.75, length = 4.0, loop = true },
 	engine_van = { sheet = "Loops2", start = 103.25, length = 4.0, loop = true },
 	engine_suv = { sheet = "Loops2", start = 107.75, length = 4.0, loop = true },
-	loop_kart = { sheet = "Loops2", start = 112.25, length = 4.0, loop = true },
+	engine_kart = { sheet = "Loops2", start = 112.25, length = 4.0, loop = true },
 }
