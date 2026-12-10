@@ -5,20 +5,26 @@
 	  ProximityPrompt "Einsteigen". Ist der Fahrersitz frei, wird man Fahrer, sonst Beifahrer.
 	- Alle Teile sind an die unsichtbare "Base" geschweißt. Parkt das Auto, ist die Base verankert.
 	  Beim Fahren wird sie gelöst und der Fahrer bekommt die Physik (Network Owner).
-	- Gefahren wird ohne Radphysik: Vier unsichtbare, reibungsfreie Gleitkugeln (Radius 0,3) tragen
-	  das Auto. Sie kommen über kleine Kanten (Fahrbahnmarkierung, Wiese) aber nicht über Bordsteine
-	  (0,4 hoch) – das Auto bleibt so auf der Straße. Parkplätze haben eine Rampe zur Straße.
+	- Gefahren wird ohne Radphysik: Vier unsichtbare, reibungsfreie Gleitkugeln (Radius 0,6) tragen
+	  das Auto. Sie rollen über Bordsteine (0,4) und Wiese – man kann durch die ganze Welt fahren.
+	  In die Parks kommt man nicht: Zaun, und im Tor eine Sperre, die nur Autos aufhält ("CarBlocker").
+	- Räder (WheelFL/FR/RL/RR) hängen per Motor6D an der Base; drehen tun sie auf jedem Client (CarController).
+	- Motorsound (engine_hatch/sedan/van/suv) läuft, solange jemand am Steuer sitzt.
 	  LinearVelocity (waagerecht) und AlignOrientation (aufrecht + Richtung) steuert der Fahrer-Client
 	  (CarController), die Werte setzt nur der Client, der die Physik besitzt.
 	- Steigt niemand mehr ein, fährt das Auto nach CAR_RETURN_TIME Sekunden zurück auf seinen Platz.
 ]]
 
 local Players = game:GetService("Players")
+local PhysicsService = game:GetService("PhysicsService")
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Localization = require(Shared.Localization)
+local Audio = require(Shared.Audio)
+
+local ENGINE_SOUND = { CarHatch = "engine_hatch", CarSedan = "engine_sedan", CarVan = "engine_van", CarSUV = "engine_suv" }
 
 local CarService = {}
 
@@ -48,7 +54,7 @@ local function setParked(car, parked)
 		car.base.Anchored = true
 	else
 		car.align.CFrame = CFrame.Angles(0, select(2, car.base.CFrame:ToEulerAnglesYXZ()), 0)
-		car.linear.VectorVelocity = Vector3.zero
+		car.linear.PlaneVelocity = Vector2.zero
 		car.base.Anchored = false
 		car.linear.Enabled = true
 		car.align.Enabled = true
@@ -98,9 +104,9 @@ local function prepare(model)
 			local skid = Instance.new("Part")
 			skid.Name = "Skid"
 			skid.Shape = Enum.PartType.Ball
-			skid.Size = Vector3.new(0.6, 0.6, 0.6)
+			skid.Size = Vector3.new(1.2, 1.2, 1.2)
 			-- Base liegt mit der Mitte 0.1 über dem Modell-Ursprung (Unterseite des Autos)
-			skid.CFrame = baseCF * CFrame.new(sx * (width / 2 - 0.7), 0.2, sz * (length / 2 - 1.6))
+			skid.CFrame = baseCF * CFrame.new(sx * (width / 2 - 1), 0.5, sz * (length / 2 - 2))
 			skid.Transparency = 1
 			skid.CanCollide = true
 			skid.CanQuery = false
@@ -111,21 +117,67 @@ local function prepare(model)
 		end
 	end
 
-	-- Alles an die Base schweißen
+	-- Räder: Nabe ("Chassis") auf die Mitte des Rad-Meshes setzen, Teile an die Nabe schweißen,
+	-- Nabe per Motor6D an die Base (dreht sich auf den Clients)
+	local wheelOf = {}
+	for _, wheel in ipairs(model:GetChildren()) do
+		local hub = wheel:IsA("Model") and wheel.PrimaryPart
+		if hub and wheel.Name:match("^Wheel") then
+			local mesh
+			for _, d in ipairs(wheel:GetDescendants()) do
+				if d:IsA("BasePart") and d ~= hub then
+					wheelOf[d] = hub
+					if not mesh or d.Size.Magnitude > mesh.Size.Magnitude then
+						mesh = d
+					end
+				end
+			end
+			if mesh then
+				hub.CFrame = CFrame.new(mesh.Position) * baseCF.Rotation
+				hub:SetAttribute("Radius", math.max(mesh.Size.Y, mesh.Size.Z) / 2)
+			else
+				hub:SetAttribute("Radius", 1.1)
+			end
+			wheelOf[hub] = false
+		end
+	end
+
+	-- Alles an die Base (bzw. Radteile an ihre Nabe) schweißen
 	for _, d in ipairs(model:GetDescendants()) do
 		if d:IsA("BasePart") and d ~= base then
 			d.Anchored = false
 			if d.Name ~= "Skid" and d.Name ~= "Collider" then
 				d.Massless = true
 			end
-			local weld = Instance.new("WeldConstraint")
-			weld.Part0 = base
-			weld.Part1 = d
-			weld.Parent = d
+			if d.CanCollide then
+				d.CollisionGroup = "Cars"
+			end
+			local hub = wheelOf[d]
+			if hub == false then
+				local motor = Instance.new("Motor6D")
+				motor.Name = "WheelMotor"
+				motor.Part0 = base
+				motor.Part1 = d
+				motor.C0 = base.CFrame:ToObjectSpace(d.CFrame)
+				motor.C1 = CFrame.new()
+				motor.Parent = d
+			else
+				local weld = Instance.new("WeldConstraint")
+				weld.Part0 = hub or base
+				weld.Part1 = d
+				weld.Parent = d
+			end
 		end
 	end
 	base.CanCollide = false
 	base.Anchored = true
+
+	local engineKey = ENGINE_SOUND[model.Name]
+	local engine = engineKey and Audio.Available(engineKey) and Audio.Loop(engineKey, base) or nil
+	if engine then
+		engine.Name = "Engine"
+		engine:SetAttribute("BaseVolume", engine.Volume)
+	end
 
 	local attachment = Instance.new("Attachment")
 	attachment.Name = "DriveAttachment"
@@ -165,6 +217,7 @@ local function prepare(model)
 		passengers = passengers,
 		linear = linear,
 		align = align,
+		engine = engine,
 		lastUsed = 0,
 	}
 	cars[model] = car
@@ -201,7 +254,7 @@ local function prepare(model)
 				if seat == drive then
 					-- Fahrer weg: anhalten, Physik zurück an den Server
 					car.driver = nil
-					car.linear.VectorVelocity = Vector3.zero
+					car.linear.PlaneVelocity = Vector2.zero
 					if not car.base.Anchored then
 						pcall(function()
 							car.base:SetNetworkOwner(nil)
@@ -210,6 +263,7 @@ local function prepare(model)
 				end
 			end
 			model:SetAttribute("Driving", drive.Occupant ~= nil)
+			Audio.SetPlaying(car.engine, drive.Occupant ~= nil)
 		end)
 	end
 	watch(drive, -1)
@@ -253,7 +307,20 @@ function CarService.Enter(player, model)
 	end
 end
 
-function CarService.Init() end
+function CarService.Init()
+	-- Autos fahren nicht durch Parktore: Die Sperre dort kollidiert nur mit Autos
+	for _, name in ipairs({ "Cars", "CarBlocker" }) do
+		pcall(function()
+			PhysicsService:RegisterCollisionGroup(name)
+		end)
+	end
+	for _, group in ipairs(PhysicsService:GetRegisteredCollisionGroups()) do
+		if group.name ~= "Cars" then
+			PhysicsService:CollisionGroupSetCollidable("CarBlocker", group.name, false)
+		end
+	end
+	PhysicsService:CollisionGroupSetCollidable("CarBlocker", "Cars", true)
+end
 
 function CarService.Start()
 	for _, model in ipairs(CollectionService:GetTagged("DrivableCar")) do

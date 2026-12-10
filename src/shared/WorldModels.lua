@@ -117,8 +117,8 @@ end
 local CARS = {
 	CarHatch = { w = 6, h = 4.9, l = 12.5, color = rgb(235, 70, 70) },
 	CarSedan = { w = 6.2, h = 4.9, l = 14, color = rgb(70, 130, 230) },
-	CarVan = { w = 6.6, h = 6.2, l = 14, color = rgb(250, 205, 70) },
-	CarSUV = { w = 6.6, h = 5.4, l = 13.5, color = rgb(245, 245, 245) },
+	CarVan = { w = 6.6, h = 6.2, l = 14, color = rgb(250, 205, 70), wheel = 2.3 },
+	CarSUV = { w = 6.6, h = 5.4, l = 13.5, color = rgb(245, 245, 245), wheel = 2.3 },
 }
 WorldModels.CarTypes = { "CarHatch", "CarSedan", "CarVan", "CarSUV" }
 for id, spec in pairs(CARS) do
@@ -130,15 +130,24 @@ for id, spec in pairs(CARS) do
 		local cabinL = (id == "CarVan") and spec.l * 0.8 or spec.l * 0.55
 		local cabinH = spec.h - 1 - bodyH
 		ph(m, { Name = "Cabin", Size = Vector3.new(spec.w * 0.9, cabinH, cabinL), CFrame = CFrame.new(0, 1 + bodyH + cabinH / 2, (id == "CarVan") and spec.l * 0.08 or spec.l * 0.05), Color = rgb(170, 210, 235), Material = Enum.Material.Glass, Transparency = 0.2 })
+		-- Räder als eigene Gruppen (WheelFL/FR/RL/RR, vorne = -Z), damit sie sich drehen können.
+		-- "Chassis" ist die unsichtbare Radnabe (MeshLibrary schweißt die Rad-Meshes der Gruppe daran).
 		for _, sx in ipairs({ -1, 1 }) do
 			for _, sz in ipairs({ -1, 1 }) do
-				ph(m, {
+				local wheel = Instance.new("Model")
+				wheel.Name = "Wheel" .. (sz < 0 and "F" or "R") .. (sx < 0 and "L" or "R")
+				local radius = (spec.wheel or 2.2) / 2
+				local center = CFrame.new(sx * (spec.w / 2 - 0.45), radius, sz * spec.l * 0.32)
+				local hub = part(wheel, { Name = "Chassis", Size = Vector3.new(0.4, 0.4, 0.4), CFrame = center, Transparency = 1, CanCollide = false, CanQuery = false })
+				wheel.PrimaryPart = hub
+				ph(wheel, {
 					Name = "Wheel",
 					Shape = Enum.PartType.Cylinder,
-					Size = Vector3.new(0.9, 2.2, 2.2),
-					CFrame = CFrame.new(sx * (spec.w / 2 - 0.35), 1.1, sz * spec.l * 0.32),
+					Size = Vector3.new(0.9, radius * 2, radius * 2),
+					CFrame = center,
 					Color = rgb(35, 35, 40),
 				})
+				wheel.Parent = m
 			end
 		end
 		-- Sitze (unsichtbar; Einsteigen per ProximityPrompt, siehe CarService)
