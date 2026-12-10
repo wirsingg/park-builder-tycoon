@@ -535,6 +535,10 @@ end
 
 -- Setzt einen Humanoid auf einen freien Sitz. player = nil für NPCs.
 function RideService.TryBoard(ride, humanoid, player, mode)
+	if ride.kart then
+		-- Kartbahn: nur NPC-Gäste kommen hier an (Spieler nutzen die Eingangs-Knöpfe)
+		return Services.KartService.NpcBoard(ride, humanoid)
+	end
 	if not ride.alive then
 		return false, "ride_closed"
 	end
@@ -571,6 +575,9 @@ function RideService.TryBoard(ride, humanoid, player, mode)
 end
 
 function RideService.IsRiding(ride, humanoid)
+	if ride.kart then
+		return Services.KartService.NpcRiding(ride, humanoid)
+	end
 	return ride.riders[humanoid] ~= nil
 end
 

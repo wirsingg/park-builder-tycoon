@@ -13,6 +13,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
+local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Catalog = require(Shared.Catalog)
@@ -253,7 +254,8 @@ end
 ---------------------------------------------------------------------------
 local function setAnchored(kart, anchored)
 	for _, p in ipairs(kart.model:GetDescendants()) do
-		if p:IsA("BasePart") then
+		-- Räder hängen per Motor6D am Chassis und bleiben lose (drehen sich auch im verankerten Kart)
+		if p:IsA("BasePart") and not p:GetAttribute("KartWheelPart") then
 			p.Anchored = anchored
 			if anchored then
 				p.AssemblyLinearVelocity = Vector3.zero
@@ -263,9 +265,92 @@ local function setAnchored(kart, anchored)
 	end
 end
 
+
+-- Räder drehbar machen: je Rad eine unsichtbare Nabe (Motor6D am Chassis), Reifen + Felge daran geschweißt.
+-- Die Clients setzen Motor6D.Transform (rollen + Vorderräder lenken), siehe KartController.
+local WHEELS = {
+	{ name = "FL", pos = Vector3.new(-1.6, 0.3, -1.7), front = true },
+	{ name = "FR", pos = Vector3.new(1.6, 0.3, -1.7), front = true },
+	{ name = "RL", pos = Vector3.new(-1.6, 0.3, 1.8), front = false },
+	{ name = "RR", pos = Vector3.new(1.6, 0.3, 1.8), front = false },
+}
+
+local function rigWheels(kart)
+	local chassis = kart.chassis
+	local cf = chassis.CFrame
+	local groups = {}
+	for _, d in ipairs(kart.model:GetDescendants()) do
+		if d:IsA("BasePart") and d ~= chassis and (d:GetAttribute("KartTire") or d:GetAttribute("KartRim") or d.Name == "Tire" or d.Name == "Rim") then
+			local localPos = cf:PointToObjectSpace(d.Position)
+			local best, bestD = nil, 1.3
+			for i, w in ipairs(WHEELS) do
+				local dist = Vector3.new(localPos.X - w.pos.X, 0, localPos.Z - w.pos.Z).Magnitude
+				if dist < bestD then
+					best, bestD = i, dist
+				end
+			end
+			if best then
+				groups[best] = groups[best] or {}
+				table.insert(groups[best], d)
+			end
+		end
+	end
+	for i, w in ipairs(WHEELS) do
+		local parts = groups[i]
+		if parts then
+			-- Mitte und Radius aus dem größten Teil (Reifen)
+			local big = parts[1]
+			for _, p in ipairs(parts) do
+				if p.Size.Magnitude > big.Size.Magnitude then
+					big = p
+				end
+			end
+			local center = cf:PointToObjectSpace(big.Position)
+			local hub = Instance.new("Part")
+			hub.Name = "WheelHub" .. w.name
+			hub.Size = Vector3.new(0.2, 0.2, 0.2)
+			hub.Transparency = 1
+			hub.CanCollide = false
+			hub.CanTouch = false
+			hub.CanQuery = false
+			hub.Massless = true
+			hub.CFrame = cf * CFrame.new(center)
+			hub:SetAttribute("KartWheelPart", true)
+			hub:SetAttribute("Radius", math.max(big.Size.Y, big.Size.Z) / 2)
+			hub:SetAttribute("Front", w.front)
+			hub.Parent = kart.model
+			for _, p in ipairs(parts) do
+				-- alte Verbindung zum Chassis lösen
+				for _, j in ipairs(kart.model:GetDescendants()) do
+					if (j:IsA("WeldConstraint") or j:IsA("JointInstance")) and (j.Part0 == p or j.Part1 == p) then
+						j:Destroy()
+					end
+				end
+				p.Anchored = false
+				p.Massless = true
+				p.CanCollide = false
+				p:SetAttribute("KartWheelPart", true)
+				local weld = Instance.new("WeldConstraint")
+				weld.Part0 = hub
+				weld.Part1 = p
+				weld.Parent = p
+			end
+			hub.Anchored = false
+			local motor = Instance.new("Motor6D")
+			motor.Name = "WheelMotor"
+			motor.Part0 = chassis
+			motor.Part1 = hub
+			motor.C0 = CFrame.new(center)
+			motor.C1 = CFrame.new()
+			motor.Parent = hub
+		end
+	end
+	CollectionService:AddTag(kart.model, "KartVehicle")
+end
+
 local function freeKart(track)
 	for _, kart in ipairs(track.karts) do
-		if not kart.racer then
+		if not kart.racer and not kart.npc then
 			return kart
 		end
 	end
@@ -285,6 +370,157 @@ local function engineOn(kart, on)
 	if kart.engine then
 		Audio.SetPlaying(kart.engine, on)
 	end
+end
+
+
+---------------------------------------------------------------------------
+-- NPC-Gäste: zahlen Ticket, steigen in ein freies Kart und fahren 2 Runden auf der Ideallinie.
+-- Server-gesteuert (verankert, ohne Kollision), damit sie Spieler nie blockieren.
+-- Spieler haben Vorrang: Rennen beenden alle NPC-Fahrten, beim Training wird notfalls ein Kart frei gemacht.
+---------------------------------------------------------------------------
+local NPC_LAPS = 2
+
+local function setNpcCollision(kart, ghost)
+	for _, p in ipairs(kart.model:GetDescendants()) do
+		if p:IsA("BasePart") then
+			if ghost then
+				p:SetAttribute("KartCollide", p.CanCollide)
+				p.CanCollide = false
+			else
+				local c = p:GetAttribute("KartCollide")
+				if c ~= nil then
+					p.CanCollide = c
+					p:SetAttribute("KartCollide", nil)
+				end
+			end
+		end
+	end
+end
+
+local function endNpc(track, kart)
+	local npc = kart.npc
+	if not npc then
+		return
+	end
+	kart.npc = nil
+	local humanoid = npc.humanoid
+	if humanoid and humanoid.Parent then
+		humanoid.Sit = false
+		local weld = kart.seat:FindFirstChild("SeatWeld")
+		if weld then
+			weld:Destroy()
+		end
+	end
+	engineOn(kart, false)
+	setNpcCollision(kart, false)
+	placeOnGrid(track, kart, kart.index)
+end
+
+local function endAllNpcs(track)
+	for _, kart in ipairs(track.karts) do
+		endNpc(track, kart)
+	end
+end
+
+local function npcStep(track, dt)
+	local length = KartTrack.Length()
+	for _, kart in ipairs(track.karts) do
+		local npc = kart.npc
+		if npc then
+			local humanoid = npc.humanoid
+			if not humanoid.Parent or humanoid.Health <= 0 or (os.clock() - npc.started > 1.5 and humanoid.SeatPart ~= kart.seat) or npc.driven >= NPC_LAPS * length then
+				endNpc(track, kart)
+			else
+				-- vorausschauend in Kurven bremsen
+				local _, dirNow = KartTrack.At(npc.s)
+				local _, dirAhead = KartTrack.At(npc.s + 10)
+				local bend = math.clamp((1 - dirNow:Dot(dirAhead)) * 4, 0, 1)
+				local target = npc.top * (1 - 0.45 * bend)
+				if npc.speed < target then
+					npc.speed = math.min(target, npc.speed + 14 * dt)
+				else
+					npc.speed = math.max(target, npc.speed - 30 * dt)
+				end
+				npc.s = npc.s + npc.speed * dt
+				npc.driven = npc.driven + npc.speed * dt
+				-- von der Startposition sanft auf die eigene Linie
+				npc.offset = npc.offset + (npc.line - npc.offset) * math.min(1, dt * 0.8)
+				local pos, dir = KartTrack.At(npc.s)
+				local p = pos + KartTrack.Normal(dir) * npc.offset + Vector3.new(0, KartTrack.SURFACE_Y + 0.35, 0)
+				kart.model:PivotTo(track.base * CFrame.lookAt(p, p + dir))
+			end
+		end
+	end
+end
+
+-- Von GuestService über RideService.TryBoard
+function KartService.NpcBoard(track, humanoid)
+	if not track.alive then
+		return false
+	end
+	if track.session and track.session.mode == "race" then
+		return false -- Rennen laufen ohne NPCs
+	end
+	-- immer ein Kart für Spieler frei lassen
+	local free = 0
+	for _, k in ipairs(track.karts) do
+		if not k.racer and not k.npc then
+			free = free + 1
+		end
+	end
+	if free < 2 then
+		return false
+	end
+	local kart = freeKart(track)
+	if not kart then
+		return false
+	end
+	local slot = kart.index
+	local slotS = (-4 - (math.ceil(slot / 2) - 1) * 6) * KartTrack.SCALE
+	local side = (slot % 2 == 1) and -2.4 or 2.4
+	kart.npc = {
+		humanoid = humanoid,
+		s = slotS,
+		speed = 0,
+		top = 20 + math.random() * 6,
+		offset = side * KartTrack.SCALE,
+		line = (math.random() - 0.5) * 3,
+		driven = 0,
+		started = os.clock(),
+	}
+	placeOnGrid(track, kart, slot)
+	setNpcCollision(kart, true)
+	if humanoid.Sit then
+		humanoid.Sit = false
+		task.wait()
+	end
+	kart.seat:Sit(humanoid)
+	engineOn(kart, true)
+	return true
+end
+
+function KartService.NpcRiding(track, humanoid)
+	for _, kart in ipairs(track.karts) do
+		if kart.npc and kart.npc.humanoid == humanoid then
+			return true
+		end
+	end
+	return false
+end
+
+-- Spieler will fahren, aber alle Karts sind belegt: ein NPC macht Platz
+local function freeKartForPlayer(track)
+	local kart = freeKart(track)
+	if kart then
+		return kart
+	end
+	for _, k in ipairs(track.karts) do
+		if k.npc and not k.racer then
+			endNpc(track, k)
+			return k
+		end
+	end
+	return nil
 end
 
 ---------------------------------------------------------------------------
@@ -435,7 +671,10 @@ local function join(player, track, mode)
 		Services.EconomyService.Notify(player, "kart_busy_race")
 		return
 	end
-	local kart = freeKart(track)
+	if mode == "race" and not session then
+		endAllNpcs(track) -- Rennen: alle Karts für Spieler
+	end
+	local kart = freeKartForPlayer(track)
 	if not kart then
 		Services.EconomyService.Notify(player, "ride_full")
 		return
@@ -460,7 +699,7 @@ local function join(player, track, mode)
 		slot = used + 1
 		-- Kart passend zum Startplatz wählen
 		for _, k in ipairs(track.karts) do
-			if not k.racer and k.index == slot then
+			if not k.racer and not k.npc and k.index == slot then
 				kart = k
 			end
 		end
@@ -723,6 +962,7 @@ function KartService.Register(plot, entry)
 		if m and m.PrimaryPart then
 			local seat = m:FindFirstChild("Seat", true)
 			local kart = { model = m, chassis = m.PrimaryPart, seat = seat, index = i }
+			pcall(rigWheels, kart)
 			-- Antrieb (Werte setzt der Fahrer-Client)
 			local att = Instance.new("Attachment")
 			att.Name = "KartDrive"
@@ -802,6 +1042,7 @@ end
 
 function KartService.Unregister(track)
 	track.alive = false
+	endAllNpcs(track)
 	local players = {}
 	for player in pairs(track.racers) do
 		table.insert(players, player)
@@ -835,6 +1076,16 @@ function KartService.Init(services)
 end
 
 function KartService.Start()
+	RunService.Heartbeat:Connect(function(dt)
+		for _, track in ipairs(tracks) do
+			if track.alive then
+				local ok, err = pcall(npcStep, track, dt)
+				if not ok then
+					warn("[KartService] NPC", err)
+				end
+			end
+		end
+	end)
 	Remotes.Get("KartShop").OnServerInvoke = function(player, action, id)
 		if type(action) ~= "string" then
 			return false

@@ -289,7 +289,7 @@ Catalog.Items = {
 	KartTrack = {
 		category = "ride", name = { de = "Große Kartbahn", en = "Grand Kart Circuit" },
 		size = { 20, 16 }, cost = 75000, buildTime = 14400, rep = 0, icon = "🏎️",
-		ticket = 40, capacity = 6, duration = 0, rideType = "Kart", noGuests = true,
+		ticket = 40, capacity = 6, duration = 0, rideType = "Kart",
 		special = true, robux = 499, product = "KartTrack",
 		description = {
 			de = "Kartbahn mit Banden, Boxengasse, Tuning-Werkstatt, Tribüne und Bestzeiten – allein oder Rennen mit bis zu 6 Freunden",
