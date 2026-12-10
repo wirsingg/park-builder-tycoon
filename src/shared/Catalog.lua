@@ -288,7 +288,7 @@ Catalog.Items = {
 	},
 	KartTrack = {
 		category = "ride", name = { de = "Große Kartbahn", en = "Grand Kart Circuit" },
-		size = { 16, 12 }, cost = 75000, buildTime = 14400, rep = 0, icon = "🏎️",
+		size = { 20, 16 }, cost = 75000, buildTime = 14400, rep = 0, icon = "🏎️",
 		ticket = 40, capacity = 6, duration = 0, rideType = "Kart", noGuests = true,
 		special = true, robux = 499, product = "KartTrack",
 		description = {

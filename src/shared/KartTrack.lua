@@ -1,43 +1,54 @@
 --[[
-	Kartbahn (Special, 16 x 12 Felder = 64 x 48 Studs): Streckenverlauf und Hilfsfunktionen.
+	Kartbahn (Special, 20 x 16 Felder = 80 x 64 Studs, alles mit SCALE 1.25 gegenüber dem ersten Entwurf): Streckenverlauf und Hilfsfunktionen.
 	Koordinaten sind lokal zum Modell (Mitte der Grundfläche, Boden y = 0, Front -Z).
 	Die Mittellinie ist eine geschlossene Catmull-Rom-Kurve durch CONTROL.
-	Start/Ziel liegt am ersten Punkt (0, -17) auf der unteren Geraden, gefahren wird in +X-Richtung
+	Eingang, Tuning-Kiosk und Start/Ziel liegen alle vorne (-Z). Strecke ist um SHIFT nach +Z verschoben,
+	damit vor der Startgeraden ein Streifen für Eingang und Kiosk frei bleibt.
+	Start/Ziel liegt am ersten Punkt (0, -17 * SCALE + 3) auf der unteren Geraden, gefahren wird in +X-Richtung
 	(gegen den Uhrzeigersinn von oben gesehen).
 ]]
 
 local KartTrack = {}
 
-KartTrack.WIDTH = 10 -- Fahrbahnbreite
+local SCALE = 1.25
+KartTrack.SCALE = SCALE
+KartTrack.SIZE = Vector3.new(80, 0, 64) -- Grundfläche in Studs (20 x 16 Felder)
+local SHIFT = Vector3.new(0, 0, 3) -- Strecke + Innenfeld nach hinten, vorne bleibt Platz für Eingang/Kiosk
+KartTrack.SHIFT = SHIFT
+KartTrack.WIDTH = 10 * SCALE -- Fahrbahnbreite (12.5)
 KartTrack.BARRIER_GAP = 0.6 -- Abstand Fahrbahnrand -> Bande
 KartTrack.SURFACE_Y = 0.35 -- Oberkante Asphalt
 
 KartTrack.CONTROL = {
-	Vector3.new(0, 0, -17),
-	Vector3.new(16, 0, -17),
-	Vector3.new(23, 0, -15),
-	Vector3.new(26, 0, -8),
-	Vector3.new(26, 0, 2),
-	Vector3.new(23, 0, 10),
-	Vector3.new(16, 0, 15),
-	Vector3.new(8, 0, 17),
-	Vector3.new(0, 0, 14),
-	Vector3.new(-6, 0, 9),
-	Vector3.new(-12, 0, 12),
-	Vector3.new(-18, 0, 17),
-	Vector3.new(-24, 0, 13),
-	Vector3.new(-26, 0, 4),
-	Vector3.new(-26, 0, -8),
-	Vector3.new(-23, 0, -15),
-	Vector3.new(-16, 0, -17),
+	Vector3.new(0 * SCALE, 0, -17 * SCALE) + SHIFT,
+	Vector3.new(16 * SCALE, 0, -17 * SCALE) + SHIFT,
+	Vector3.new(23 * SCALE, 0, -15 * SCALE) + SHIFT,
+	Vector3.new(26 * SCALE, 0, -8 * SCALE) + SHIFT,
+	Vector3.new(26 * SCALE, 0, 2 * SCALE) + SHIFT,
+	Vector3.new(23 * SCALE, 0, 10 * SCALE) + SHIFT,
+	Vector3.new(16 * SCALE, 0, 15 * SCALE) + SHIFT,
+	Vector3.new(8 * SCALE, 0, 17 * SCALE) + SHIFT,
+	Vector3.new(0 * SCALE, 0, 14 * SCALE) + SHIFT,
+	Vector3.new(-6 * SCALE, 0, 9 * SCALE) + SHIFT,
+	Vector3.new(-12 * SCALE, 0, 12 * SCALE) + SHIFT,
+	Vector3.new(-18 * SCALE, 0, 17 * SCALE) + SHIFT,
+	Vector3.new(-24 * SCALE, 0, 13 * SCALE) + SHIFT,
+	Vector3.new(-26 * SCALE, 0, 4 * SCALE) + SHIFT,
+	Vector3.new(-26 * SCALE, 0, -8 * SCALE) + SHIFT,
+	Vector3.new(-23 * SCALE, 0, -15 * SCALE) + SHIFT,
+	Vector3.new(-16 * SCALE, 0, -17 * SCALE) + SHIFT,
 }
 
 -- Objekte im Innenfeld (lokale Koordinaten)
-KartTrack.TUNING_SHOP = Vector3.new(-12, 0, -8)
-KartTrack.PIT_GARAGE = { minX = -20, maxX = -4, minZ = -10, maxZ = -5 }
-KartTrack.GRANDSTAND = { minX = 4, maxX = 20, minZ = -10, maxZ = -3, rows = 3, perRow = 6 }
-KartTrack.LEADERBOARD = Vector3.new(12, 5, 2)
-KartTrack.ENTRANCE = Vector3.new(29, 0, 21)
+KartTrack.TUNING_SHOP = Vector3.new(-12, 0, -8) * SCALE + SHIFT
+KartTrack.PIT_GARAGE = { minX = -20 * SCALE, maxX = -4 * SCALE, minZ = -10 * SCALE + 3, maxZ = -5 * SCALE + 3 }
+KartTrack.GRANDSTAND = { minX = 4 * SCALE, maxX = 20 * SCALE, minZ = -10 * SCALE + 3, maxZ = -3 * SCALE + 3, rows = 3, perRow = 6 }
+-- Bestzeiten-Würfel auf einem Mast im Innenfeld, von allen 4 Seiten lesbar
+KartTrack.LEADERBOARD = Vector3.new(12 * SCALE, 14, 2 * SCALE + 3) -- Mitte des Würfels
+KartTrack.LEADERBOARD_SIZE = 7 -- Kantenlänge des Würfels
+-- Vorne vor der Startgeraden (außerhalb der Bande): Eingangsschild rechts, Tuning-Kiosk links der Startbrücke
+KartTrack.ENTRANCE = Vector3.new(6, 0, -29)
+KartTrack.TUNING_KIOSK = Vector3.new(-6, 0, -29)
 
 local STEPS = 10 -- Unterteilungen je Kurvenstück
 
@@ -144,8 +155,8 @@ KartTrack.GRID = {}
 do
 	local slots = { { -4, -2.4 }, { -4, 2.4 }, { -10, -2.4 }, { -10, 2.4 }, { -16, -2.4 }, { -16, 2.4 } }
 	for i, slot in ipairs(slots) do
-		local pos, dir = KartTrack.At(slot[1])
-		local p = pos + KartTrack.Normal(dir) * slot[2] + Vector3.new(0, KartTrack.SURFACE_Y, 0)
+		local pos, dir = KartTrack.At(slot[1] * SCALE)
+		local p = pos + KartTrack.Normal(dir) * slot[2] * SCALE + Vector3.new(0, KartTrack.SURFACE_Y, 0)
 		KartTrack.GRID[i] = CFrame.lookAt(p, p + dir)
 	end
 end

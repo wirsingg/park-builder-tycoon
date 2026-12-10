@@ -292,7 +292,7 @@ end
 ---------------------------------------------------------------------------
 local function exitCFrame(track)
 	local p = KartTrack.ENTRANCE
-	local pos = (track.base * CFrame.new(p.X - 2, 3.5, p.Z + 3.5)).Position
+	local pos = (track.base * CFrame.new(p.X - 3, 3.5, p.Z - 1.5)).Position
 	local center = track.base.Position + Vector3.new(0, 3.5, 0)
 	return CFrame.lookAt(pos, Vector3.new(center.X, pos.Y, center.Z))
 end
@@ -383,7 +383,7 @@ local function release(track, kart, player)
 end
 
 local function newRacer(track, player, kart, slot)
-	local s0 = -4 - (math.ceil(slot / 2) - 1) * 6
+	local s0 = (-4 - (math.ceil(slot / 2) - 1) * 6) * KartTrack.SCALE
 	return {
 		player = player,
 		kart = kart,
@@ -612,7 +612,7 @@ local function tick(track)
 		else
 			local localPos = track.base:PointToObjectSpace(racer.kart.chassis.Position)
 			-- vom Kurs abgekommen / runtergefallen: zurück auf die Strecke
-			if localPos.Y < -6 or math.abs(localPos.X) > 40 or math.abs(localPos.Z) > 32 then
+			if localPos.Y < -6 or math.abs(localPos.X) > KartTrack.SIZE.X / 2 + 2 or math.abs(localPos.Z) > KartTrack.SIZE.Z / 2 + 2 then
 				local pos, dir = KartTrack.At(racer.lastS)
 				racer.kart.model:PivotTo(track.base * CFrame.lookAt(pos + Vector3.new(0, 1, 0), pos + Vector3.new(0, 1, 0) + dir))
 				racer.kart.chassis.AssemblyLinearVelocity = Vector3.zero

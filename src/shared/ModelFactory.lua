@@ -1639,7 +1639,7 @@ end
 
 builders.KartTrack = function()
 	local model = newModel("KartTrack")
-	part(model, { Name = "Grass", Size = Vector3.new(64, 0.2, 48), CFrame = CFrame.new(0, 0.1, 0), Color = C.lime, Material = Enum.Material.Grass })
+	part(model, { Name = "Grass", Size = Vector3.new(KartTrack.SIZE.X, 0.2, KartTrack.SIZE.Z), CFrame = CFrame.new(0, 0.1, 0), Color = C.lime, Material = Enum.Material.Grass })
 	local W = KartTrack.WIDTH
 	local samples = KartTrack.Samples()
 	-- Asphalt + Randsteine
@@ -1735,7 +1735,7 @@ builders.KartTrack = function()
 	iconBillboard(shop, "🔧", 3)
 	part(garage, { Size = Vector3.new(1.6, 1.6, 1.6), CFrame = CFrame.new(shopPos.X - 4.5, 1.3, shopPos.Z + 1), Color = C.black }) -- Reifenstapel
 	-- Werkstatt-Kiosk außen am Eingang (ohne über die Bande zu müssen)
-	local kiosk = part(model, { Name = "TuningKiosk", Size = Vector3.new(2.4, 2.6, 1.4), CFrame = CFrame.new(KartTrack.ENTRANCE.X - 5, 1.3, KartTrack.ENTRANCE.Z + 0.5), Color = C.orange })
+	local kiosk = part(model, { Name = "TuningKiosk", Size = Vector3.new(2.4, 2.6, 1.4), CFrame = CFrame.new(KartTrack.TUNING_KIOSK.X, 1.3, KartTrack.TUNING_KIOSK.Z), Color = C.orange })
 	iconBillboard(kiosk, "🔧", 3)
 
 	-- Tribüne (3 Reihen, Blick auf die Startgerade)
@@ -1766,14 +1766,14 @@ builders.KartTrack = function()
 	end
 	part(stand, { Size = Vector3.new(gs.maxX - gs.minX + 1, 0.4, gs.maxZ - gs.minZ + 1), CFrame = CFrame.new(sx, 6.8, (gs.minZ + gs.maxZ) / 2) * CFrame.Angles(math.rad(-8), 0, 0), Color = C.blue })
 
-	-- Bestzeiten-Tafel
+	-- Bestzeiten-Würfel auf einem Mast (von allen 4 Seiten lesbar)
 	local lb = KartTrack.LEADERBOARD
-	part(model, { Size = Vector3.new(0.5, lb.Y, 0.5), CFrame = CFrame.new(lb.X - 4.5, lb.Y / 2, lb.Z + 0.3), Color = C.grey })
-	part(model, { Size = Vector3.new(0.5, lb.Y, 0.5), CFrame = CFrame.new(lb.X + 4.5, lb.Y / 2, lb.Z + 0.3), Color = C.grey })
-	local board = part(model, { Name = "Leaderboard", Size = Vector3.new(10, 5, 0.4), CFrame = CFrame.new(lb.X, lb.Y + 2.5, lb.Z), Color = C.dark })
-	for _, face in ipairs({ Enum.NormalId.Front, Enum.NormalId.Back }) do
+	local cube = KartTrack.LEADERBOARD_SIZE
+	part(model, { Name = "LeaderboardMast", Size = Vector3.new(0.8, lb.Y - cube / 2, 0.8), CFrame = CFrame.new(lb.X, (lb.Y - cube / 2) / 2, lb.Z), Color = C.grey, Material = Enum.Material.Metal })
+	local board = part(model, { Name = "Leaderboard", Size = Vector3.new(cube, cube, cube), CFrame = CFrame.new(lb.X, lb.Y, lb.Z), Color = C.dark })
+	for _, face in ipairs({ Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right }) do
 		local gui = Instance.new("SurfaceGui")
-		gui.Name = "Board"
+		gui.Name = "Board" .. face.Name
 		gui.Face = face
 		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 		gui.PixelsPerStud = 40
@@ -1781,8 +1781,8 @@ builders.KartTrack = function()
 		local label = Instance.new("TextLabel")
 		label.Name = "Label"
 		label.BackgroundTransparency = 1
-		label.Size = UDim2.new(1, -20, 1, -16)
-		label.Position = UDim2.new(0, 10, 0, 8)
+		label.Size = UDim2.new(1, -24, 1, -24)
+		label.Position = UDim2.new(0, 12, 0, 12)
 		label.Font = Enum.Font.FredokaOne
 		label.TextColor3 = Color3.fromRGB(255, 255, 255)
 		label.TextScaled = true
