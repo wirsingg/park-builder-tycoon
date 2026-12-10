@@ -511,9 +511,66 @@ local function step(dt)
 	drive.yaw = drive.yaw - steer * TURN_RATE * grip * dirSign * dt
 	drive.align.CFrame = CFrame.Angles(0, drive.yaw, 0)
 	local heading = Vector3.new(-math.sin(drive.yaw), 0, -math.cos(drive.yaw))
-	drive.linear.VectorVelocity = heading * speed
+	-- Plane-Modus: Geschwindigkeit in den Achsen X (PrimaryTangentAxis) und Z (SecondaryTangentAxis)
+	drive.linear.PlaneVelocity = Vector2.new(heading.X * speed, heading.Z * speed)
+	drive.steer = steer
 	if hud.speed then
 		hud.speed.Text = tostring(math.floor(math.abs(speed) * 1.3 + 0.5))
+	end
+end
+
+---------------------------------------------------------------------------
+-- Räder drehen + Motorgeräusch (für alle fahrenden Autos in der Nähe)
+---------------------------------------------------------------------------
+local carVisuals = {} -- [model] = { wheels = { { motor, radius, front, angle } }, engine }
+
+local function visualsOf(model)
+	local v = carVisuals[model]
+	if v then
+		return v
+	end
+	v = { wheels = {}, engine = nil }
+	for _, wheel in ipairs(model:GetChildren()) do
+		local hub = wheel:IsA("Model") and wheel.PrimaryPart
+		local motor = hub and hub:FindFirstChild("WheelMotor")
+		if motor then
+			table.insert(v.wheels, {
+				motor = motor,
+				radius = hub:GetAttribute("Radius") or 1.1,
+				front = wheel.Name:sub(6, 6) == "F",
+				angle = 0,
+			})
+		end
+	end
+	local base = model.PrimaryPart
+	v.engine = base and base:FindFirstChild("Engine")
+	carVisuals[model] = v
+	return v
+end
+
+local function animateCars(dt)
+	local camera = workspace.CurrentCamera
+	local camPos = camera and camera.CFrame.Position or Vector3.zero
+	for _, model in ipairs(CollectionService:GetTagged("DrivableCar")) do
+		local base = model.PrimaryPart
+		if base and not base.Anchored and (base.Position - camPos).Magnitude < 300 then
+			local v = visualsOf(model)
+			local forward = base.CFrame.LookVector
+			local speed = base.AssemblyLinearVelocity:Dot(forward)
+			local steer = (drive and drive.model == model) and (drive.steer or 0) or 0
+			for _, w in ipairs(v.wheels) do
+				-- vorwärts (-Z) rollen = negative Drehung um X
+				w.angle = (w.angle - speed / w.radius * dt) % (2 * math.pi)
+				local turn = w.front and CFrame.Angles(0, -steer * 0.45, 0) or CFrame.new()
+				w.motor.Transform = turn * CFrame.Angles(w.angle, 0, 0)
+			end
+			if v.engine then
+				local t = math.clamp(math.abs(speed) / MAX_SPEED, 0, 1)
+				v.engine.PlaybackSpeed = 0.8 + 0.8 * t
+				local baseVolume = v.engine:GetAttribute("BaseVolume") or 0.3
+				v.engine.Volume = baseVolume * (0.6 + 0.4 * t)
+			end
+		end
 	end
 end
 
@@ -574,6 +631,7 @@ function CarController.Init(controllers)
 	end
 	player.CharacterAdded:Connect(onCharacter)
 	RunService.Heartbeat:Connect(step)
+	RunService.RenderStepped:Connect(animateCars)
 	-- Prompt-Texte der Autos in der eigenen Sprache
 	local function localize(model)
 		local prompt = model:FindFirstChild("CarPrompt", true)

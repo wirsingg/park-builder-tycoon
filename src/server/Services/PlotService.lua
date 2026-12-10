@@ -6,6 +6,7 @@
 ]]
 
 local Players = game:GetService("Players")
+local PhysicsService = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
 
@@ -278,6 +279,20 @@ local function buildPlots()
 		entrance.Parent = model
 
 		local gateX = (e.x + e.w / 2) * CELL
+		-- Unsichtbare Sperre im Tor: hält nur Autos auf (Kollisionsgruppe "CarBlocker", siehe CarService)
+		pcall(function()
+			PhysicsService:RegisterCollisionGroup("CarBlocker")
+		end)
+		local blocker = Instance.new("Part")
+		blocker.Name = "CarBlocker"
+		blocker.Size = Vector3.new(e.w * CELL + 4, 10, 1.5)
+		blocker.CFrame = origin * CFrame.new(gateX, 5, D + 1)
+		blocker.Anchored = true
+		blocker.Transparency = 1
+		blocker.CanQuery = false
+		blocker.CanTouch = false
+		blocker.CollisionGroup = "CarBlocker"
+		blocker.Parent = model
 		-- Gehweg vor dem Tor, Blick ins Grundstück
 		local spawnPoint = origin * CFrame.new(gateX, 3.5, D + 3)
 
