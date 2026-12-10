@@ -23,8 +23,8 @@ KartTrack.CONTROL = {
 	Vector3.new(0 * SCALE, 0, -17 * SCALE) + SHIFT,
 	Vector3.new(16 * SCALE, 0, -17 * SCALE) + SHIFT,
 	Vector3.new(23 * SCALE, 0, -15 * SCALE) + SHIFT,
-	Vector3.new(26 * SCALE, 0, -8 * SCALE) + SHIFT,
-	Vector3.new(26 * SCALE, 0, 2 * SCALE) + SHIFT,
+	Vector3.new(25.4 * SCALE, 0, -8 * SCALE) + SHIFT,
+	Vector3.new(25.4 * SCALE, 0, 2 * SCALE) + SHIFT,
 	Vector3.new(23 * SCALE, 0, 10 * SCALE) + SHIFT,
 	Vector3.new(16 * SCALE, 0, 15 * SCALE) + SHIFT,
 	Vector3.new(8 * SCALE, 0, 17 * SCALE) + SHIFT,
@@ -33,16 +33,16 @@ KartTrack.CONTROL = {
 	Vector3.new(-12 * SCALE, 0, 12 * SCALE) + SHIFT,
 	Vector3.new(-18 * SCALE, 0, 17 * SCALE) + SHIFT,
 	Vector3.new(-24 * SCALE, 0, 13 * SCALE) + SHIFT,
-	Vector3.new(-26 * SCALE, 0, 4 * SCALE) + SHIFT,
-	Vector3.new(-26 * SCALE, 0, -8 * SCALE) + SHIFT,
+	Vector3.new(-25.4 * SCALE, 0, 4 * SCALE) + SHIFT,
+	Vector3.new(-25.4 * SCALE, 0, -8 * SCALE) + SHIFT,
 	Vector3.new(-23 * SCALE, 0, -15 * SCALE) + SHIFT,
 	Vector3.new(-16 * SCALE, 0, -17 * SCALE) + SHIFT,
 }
 
 -- Objekte im Innenfeld (lokale Koordinaten)
 KartTrack.TUNING_SHOP = Vector3.new(-12, 0, -8) * SCALE + SHIFT
-KartTrack.PIT_GARAGE = { minX = -20 * SCALE, maxX = -4 * SCALE, minZ = -10 * SCALE + 3, maxZ = -5 * SCALE + 3 }
-KartTrack.GRANDSTAND = { minX = 4 * SCALE, maxX = 20 * SCALE, minZ = -10 * SCALE + 3, maxZ = -3 * SCALE + 3, rows = 3, perRow = 6 }
+KartTrack.PIT_GARAGE = { minX = -23, maxX = -4 * SCALE, minZ = -10 * SCALE + 3, maxZ = -5 * SCALE + 3 }
+KartTrack.GRANDSTAND = { minX = 4 * SCALE, maxX = 23, minZ = -10 * SCALE + 3, maxZ = -3 * SCALE + 3, rows = 3, perRow = 6 }
 -- Bestzeiten-Würfel auf einem Mast im Innenfeld, von allen 4 Seiten lesbar
 KartTrack.LEADERBOARD = Vector3.new(12 * SCALE, 14, 2 * SCALE + 3) -- Mitte des Würfels
 KartTrack.LEADERBOARD_SIZE = 7 -- Kantenlänge des Würfels
@@ -88,7 +88,7 @@ KartTrack.DIM = {
 	KIOSK_H = 2.6 * PROP, -- 3.25
 	KIOSK_D = 1.4 * PROP,
 	-- gepflasterter Vorplatz: vom Vorderrand (z = -SIZE.Z/2) bis hier
-	PLAZA_Z = -25.6, -- Außenkante der vorderen Bande
+	PLAZA_Z = -25.8, -- Außenkante der vorderen Bande
 }
 
 local STEPS = 10 -- Unterteilungen je Kurvenstück
