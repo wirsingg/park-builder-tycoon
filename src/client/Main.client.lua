@@ -11,6 +11,7 @@ local RideController = require(ControllersFolder.RideController)
 local SoundController = require(ControllersFolder.SoundController)
 local LandController = require(ControllersFolder.LandController)
 local CarController = require(ControllersFolder.CarController)
+local KartController = require(ControllersFolder.KartController)
 
 local Controllers = {
 	State = State,
@@ -20,6 +21,7 @@ local Controllers = {
 	Sound = SoundController,
 	Land = LandController,
 	Car = CarController,
+	Kart = KartController,
 }
 
 State.Init()
@@ -27,5 +29,6 @@ task.spawn(SoundController.Init)
 UI.Init(Controllers)
 LandController.Init(Controllers)
 CarController.Init(Controllers)
+KartController.Init(Controllers)
 BuildController.Init(Controllers)
 RideController.Init(Controllers)

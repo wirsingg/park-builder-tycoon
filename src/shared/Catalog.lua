@@ -286,6 +286,16 @@ Catalog.Items = {
 			en = "Giant swing ride: rises up the tower, spins, and the seats fly outward",
 		},
 	},
+	KartTrack = {
+		category = "ride", name = { de = "Große Kartbahn", en = "Grand Kart Circuit" },
+		size = { 16, 12 }, cost = 75000, buildTime = 14400, rep = 0, icon = "🏎️",
+		ticket = 40, capacity = 6, duration = 0, rideType = "Kart", noGuests = true,
+		special = true, robux = 499, product = "KartTrack",
+		description = {
+			de = "Kartbahn mit Banden, Boxengasse, Tuning-Werkstatt, Tribüne und Bestzeiten – allein oder Rennen mit bis zu 6 Freunden",
+			en = "Kart circuit with barriers, pit lane, tuning garage, grandstand and best times – solo or race up to 6 friends",
+		},
+	},
 }
 
 -- Reihenfolge für das Baumenü
@@ -294,7 +304,7 @@ Catalog.Order = {
 	deco = { "TreeOak", "TreePine", "Hedge", "FlowerBed", "Bench", "Bin", "Lamp", "Fountain", "TreePalm", "TreeGiant", "TreeCherry" },
 	water = { "Water", "PondSmall", "PondLarge", "BridgeWood", "BridgeStone" },
 	stall = { "Lemonade", "SnackStall", "IceCream", "Popcorn", "Currywurst", "Burger", "Milkshake", "Donut", "Pizza", "Cafe", "Restaurant", "BalloonStall", "Toilet", "Bin" },
-	ride = { "Carousel", "Teacups", "JumpTower", "SwingShip", "ViewTower", "WaterSlide", "FerrisWheel", "GiantSlide", "BumperCars", "BowlingAlley", "LogFlume", "WoodenCoaster", "InfernoDrop", "ChainTower" },
+	ride = { "Carousel", "Teacups", "JumpTower", "SwingShip", "ViewTower", "WaterSlide", "FerrisWheel", "GiantSlide", "BumperCars", "BowlingAlley", "LogFlume", "WoodenCoaster", "InfernoDrop", "ChainTower", "KartTrack" },
 }
 
 -- Aufbau des Baumenüs: Hauptkategorie -> Unterkategorie -> Bauteile
@@ -327,7 +337,7 @@ Catalog.Menu = {
 		{ id = "rides_medium", icon = "🎡", items = { "SwingShip", "WaterSlide", "FerrisWheel", "GiantSlide", "BumperCars", "BowlingAlley" } },
 		{ id = "rides_large", icon = "🎢", items = { "LogFlume", "WoodenCoaster" } },
 		{ id = "attractions", icon = "🗼", items = { "ViewTower" } },
-		{ id = "specials", icon = "🌋", items = { "InfernoDrop", "ChainTower" } },
+		{ id = "specials", icon = "🌋", items = { "InfernoDrop", "ChainTower", "KartTrack" } },
 	} },
 }
 

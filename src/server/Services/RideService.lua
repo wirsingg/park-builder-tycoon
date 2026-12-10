@@ -1050,6 +1050,9 @@ function RideService.Register(plot, entry)
 	if def.rideType == "Bowling" then
 		return Services.BowlingService.Register(plot, entry)
 	end
+	if def.rideType == "Kart" then
+		return Services.KartService.Register(plot, entry)
+	end
 	local model = entry.model
 	local ride = {
 		plot = plot,
@@ -1144,6 +1147,10 @@ function RideService.RefreshPrompt(ride)
 		Services.BowlingService.RefreshPrice(ride)
 		return
 	end
+	if ride.kart then
+		Services.KartService.RefreshPrice(ride)
+		return
+	end
 	if ride.prompt then
 		ride.prompt:SetAttribute("Ticket", Catalog.PriceOf(ride.entry.data))
 	end
@@ -1153,7 +1160,14 @@ function RideService.RefreshPrompt(ride)
 end
 
 -- Spieler will aussteigen (E-Taste oder Knopf): jederzeit erlaubt
+function RideService.IsPlayerRiding(player)
+	return playerRide[player] ~= nil
+end
+
 function RideService.PlayerLeave(player)
+	if Services.KartService and Services.KartService.IsDriving(player) then
+		return Services.KartService.Leave(player)
+	end
 	local ride = playerRide[player]
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -1168,6 +1182,10 @@ end
 function RideService.Unregister(ride)
 	if ride.bowling then
 		Services.BowlingService.Unregister(ride)
+		return
+	end
+	if ride.kart then
+		Services.KartService.Unregister(ride)
 		return
 	end
 	ride.alive = false

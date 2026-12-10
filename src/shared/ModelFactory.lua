@@ -15,6 +15,7 @@ local Config = require(script.Parent.Config)
 local CoasterTrack = require(script.Parent.CoasterTrack)
 local SlideTrack = require(script.Parent.SlideTrack)
 local FlumeTrack = require(script.Parent.FlumeTrack)
+local KartTrack = require(script.Parent.KartTrack)
 local MeshLibrary = require(script.Parent.MeshLibrary)
 
 local ModelFactory = {}
@@ -416,13 +417,6 @@ builders.TreeCherry = function()
 	return model
 end
 
-builders.Hedge = function()
-	local model = newModel("Hedge")
-	part(model, { Size = Vector3.new(3.9, 3.4, 3.9), CFrame = CFrame.new(0, 1.7, 0), Color = C.darkGreen })
-	ball(model, Vector3.new(0, 3.6, 0), 2.2, C.green)
-	return model
-end
-
 -- Randstücke als Untermodelle (EdgeXn/EdgeXp/EdgeZn/EdgeZp bzw. RailXn/RailXp):
 -- liegen gleiche Bauteile nebeneinander, blendet der Server die gemeinsamen Ränder aus -> ein großes Element
 local function edgeGroup(model, name)
@@ -430,6 +424,21 @@ local function edgeGroup(model, name)
 	m.Name = name
 	m.Parent = model
 	return m
+end
+
+builders.Hedge = function()
+	local model = newModel("Hedge")
+	-- Kern füllt das ganze Feld (nebeneinander keine Lücke);
+	-- die abgerundeten Kanten (Edge*) verschwinden, wenn Hecken aneinander stehen -> eine lange Hecke
+	part(model, { Name = "HedgeCore", Size = Vector3.new(4, 3.2, 4), CFrame = CFrame.new(0, 1.6, 0), Color = C.darkGreen })
+	part(model, { Size = Vector3.new(4, 0.3, 4), CFrame = CFrame.new(0, 3.3, 0), Color = C.green })
+	for _, e in ipairs({ { "EdgeXn", -1, 0 }, { "EdgeXp", 1, 0 }, { "EdgeZn", 0, -1 }, { "EdgeZp", 0, 1 } }) do
+		local g = edgeGroup(model, e[1])
+		local along = (e[2] ~= 0) and CFrame.Angles(0, math.pi / 2, 0) or CFrame.new()
+		local cap = part(g, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(4, 0.9, 0.9), Color = C.green })
+		cap.CFrame = CFrame.new(e[2] * 1.75, 3.3, e[3] * 1.75) * along
+	end
+	return model
 end
 
 builders.FlowerBed = function()
@@ -1557,6 +1566,238 @@ builders.WoodenCoaster = function()
 		car:SetAttribute("Index", i)
 	end
 	entrancePost(model, -6, 19.4, "🎢", C.red)
+	return model
+end
+
+-- Kartbahn (16 x 12, Robux-Special): Strecke mit Banden, 6 Karts, Boxen, Tribüne, Bestzeiten-Tafel
+local function buildKart(parent, index, cf)
+	local kart = Instance.new("Model")
+	kart.Name = "Kart" .. index
+	kart:SetAttribute("Kart", true)
+	kart:SetAttribute("Index", index)
+	local chassis = part(kart, {
+		Name = "Chassis",
+		Size = Vector3.new(3.2, 0.5, 5),
+		CFrame = cf,
+		Color = C.dark,
+		CustomPhysicalProperties = PhysicalProperties.new(1.2, 0, 0, 100, 1),
+	})
+	kart.PrimaryPart = chassis
+	local paint = RAINBOW[((index - 1) % #RAINBOW) + 1]
+	local function paintPart(props, offset)
+		props.Color = props.Color or paint
+		props.CFrame = cf * offset
+		local p = part(kart, props)
+		return p
+	end
+	-- Karosserie (wird mit dem Skin umgefärbt)
+	local nose = paintPart({ Class = "WedgePart", Name = "Paint", Size = Vector3.new(2.4, 0.8, 1.6) }, CFrame.new(0, 0.6, -2.2))
+	nose:SetAttribute("KartSkin", true)
+	for _, x in ipairs({ -1.35, 1.35 }) do
+		local pod = paintPart({ Name = "Paint", Size = Vector3.new(0.5, 0.6, 2.6) }, CFrame.new(x, 0.55, 0.2))
+		pod:SetAttribute("KartSkin", true)
+	end
+	local back = paintPart({ Name = "Paint", Size = Vector3.new(2.6, 0.9, 0.5) }, CFrame.new(0, 0.7, 2.3))
+	back:SetAttribute("KartSkin", true)
+	paintPart({ Size = Vector3.new(1.2, 0.8, 0.9), Color = C.grey, Material = Enum.Material.Metal }, CFrame.new(0, 0.75, 1.7)) -- Motor
+	paintPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.12, 0.9, 0.9), Color = C.black }, CFrame.new(0, 1.15, -0.9) * CFrame.Angles(math.rad(60), math.pi / 2, 0)) -- Lenkrad
+	-- Räder: Reifen + Felge
+	for _, w in ipairs({ { -1.6, -1.7 }, { 1.6, -1.7 }, { -1.6, 1.8 }, { 1.6, 1.8 } }) do
+		local tire = paintPart({ Name = "Tire", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.7, 1.1, 1.1), Color = C.black }, CFrame.new(w[1], 0.3, w[2]))
+		tire:SetAttribute("KartTire", true)
+		local rim = paintPart({ Name = "Rim", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.75, 0.55, 0.55), Color = C.white }, CFrame.new(w[1], 0.3, w[2]))
+		rim:SetAttribute("KartRim", true)
+	end
+	local vs = part(kart, {
+		Class = "VehicleSeat",
+		Name = "Seat",
+		Size = Vector3.new(1.6, 0.4, 1.6),
+		CFrame = cf * CFrame.new(0, 0.6, 0.5),
+		Color = C.black,
+		CanTouch = false,
+		HeadsUpDisplay = false,
+		MaxSpeed = 0,
+		Torque = 0,
+		Massless = true,
+	})
+	vs:SetAttribute("KartSeat", true)
+	for _, child in ipairs(kart:GetChildren()) do
+		if child:IsA("BasePart") and child ~= chassis then
+			child.Massless = true
+			if child ~= vs then
+				child.CanCollide = false
+			end
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0 = chassis
+			weld.Part1 = child
+			weld.Parent = chassis
+		end
+	end
+	kart.Parent = parent
+	return kart
+end
+
+builders.KartTrack = function()
+	local model = newModel("KartTrack")
+	part(model, { Name = "Grass", Size = Vector3.new(64, 0.2, 48), CFrame = CFrame.new(0, 0.1, 0), Color = C.lime, Material = Enum.Material.Grass })
+	local W = KartTrack.WIDTH
+	local samples = KartTrack.Samples()
+	-- Asphalt + Randsteine
+	local asphalt = Instance.new("Model")
+	asphalt.Name = "Asphalt"
+	asphalt.Parent = model
+	local slick = PhysicalProperties.new(1, 0.05, 0, 1, 1)
+	for i, smp in ipairs(samples) do
+		local nextS = samples[(i % #samples) + 1]
+		local a, b = smp.pos, nextS.pos
+		local mid = (a + b) / 2
+		local len = (b - a).Magnitude
+		local cf = CFrame.lookAt(Vector3.new(mid.X, 0.2, mid.Z), Vector3.new(b.X, 0.2, b.Z))
+		part(asphalt, { Name = "Road", Size = Vector3.new(W, 0.3, len + 0.8), CFrame = cf, Color = Color3.fromRGB(70, 70, 80), Material = Enum.Material.Asphalt, CustomPhysicalProperties = slick })
+		local kerb = (i % 2 == 0) and C.red or C.white
+		for _, side in ipairs({ -1, 1 }) do
+			part(asphalt, { Name = "Kerb", Size = Vector3.new(0.6, 0.32, len + 0.4), CFrame = cf * CFrame.new(side * (W / 2 - 0.3), 0.01, 0), Color = kerb, CustomPhysicalProperties = slick })
+		end
+	end
+	-- Banden innen und außen
+	local barriers = Instance.new("Model")
+	barriers.Name = "Barriers"
+	barriers.Parent = model
+	for _, side in ipairs({ -1, 1 }) do
+		local pts = KartTrack.BarrierPoints(side)
+		for i = 1, #pts, 2 do
+			local a = pts[i]
+			local b = pts[((i + 1) % #pts) + 1]
+			local len = (b - a).Magnitude
+			if len > 0.2 then
+				local mid = (a + b) / 2
+				local color = (math.floor(i / 2) % 2 == 0) and C.red or C.white
+				part(barriers, {
+					Name = "Barrier",
+					Size = Vector3.new(0.8, 1.6, len + 0.4),
+					CFrame = CFrame.lookAt(Vector3.new(mid.X, 0.95, mid.Z), Vector3.new(b.X, 0.95, b.Z)),
+					Color = color,
+					CustomPhysicalProperties = PhysicalProperties.new(1, 0.1, 0.3, 1, 1),
+				})
+			end
+		end
+	end
+	-- Start/Ziel: Schachbrett-Linie und Startampel-Portal
+	local startPos, startDir = KartTrack.At(0)
+	local startCF = CFrame.lookAt(startPos + Vector3.new(0, 0.37, 0), startPos + Vector3.new(0, 0.37, 0) + startDir)
+	for k = 0, 9 do
+		for row = 0, 1 do
+			part(model, {
+				Size = Vector3.new(W / 10, 0.02, 0.6),
+				CFrame = startCF * CFrame.new(-W / 2 + W / 20 + k * W / 10, 0, -0.3 + row * 0.6),
+				Color = ((k + row) % 2 == 0) and C.black or C.white,
+				CanCollide = false,
+			})
+		end
+	end
+	local gantry = Instance.new("Model")
+	gantry.Name = "StartGantry"
+	gantry.Parent = model
+	for _, side in ipairs({ -1, 1 }) do
+		part(gantry, { Size = Vector3.new(0.6, 7, 0.6), CFrame = startCF * CFrame.new(side * (W / 2 + 1.4), 3.2, 0), Color = C.grey, Material = Enum.Material.Metal })
+	end
+	local bar = part(gantry, { Name = "GantryBar", Size = Vector3.new(W + 3.4, 1.2, 0.8), CFrame = startCF * CFrame.new(0, 6.6, 0), Color = C.dark })
+	nameGui(bar)
+	for k = 1, 3 do
+		part(gantry, {
+			Name = "StartLight" .. k,
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.new(0.9, 0.9, 0.9),
+			CFrame = startCF * CFrame.new((k - 2) * 1.4, 6.6, -0.5),
+			Color = C.dark,
+			Material = Enum.Material.Neon,
+		})
+	end
+
+	-- Boxen mit Tuning-Werkstatt
+	local pit = KartTrack.PIT_GARAGE
+	local garage = Instance.new("Model")
+	garage.Name = "PitGarage"
+	garage.Parent = model
+	local gw, gd = pit.maxX - pit.minX, pit.maxZ - pit.minZ
+	local gx, gz = (pit.minX + pit.maxX) / 2, (pit.minZ + pit.maxZ) / 2
+	part(garage, { Size = Vector3.new(gw, 0.3, gd), CFrame = CFrame.new(gx, 0.35, gz), Color = C.grey })
+	part(garage, { Size = Vector3.new(gw, 4.6, 0.4), CFrame = CFrame.new(gx, 2.5, pit.maxZ - 0.2), Color = C.white })
+	part(garage, { Size = Vector3.new(gw + 0.6, 0.5, gd + 0.8), CFrame = CFrame.new(gx, 5, gz - 0.2), Color = C.red })
+	for k = 0, 3 do
+		part(garage, { Size = Vector3.new(0.4, 4.6, gd), CFrame = CFrame.new(pit.minX + k * gw / 3, 2.5, gz), Color = C.white })
+	end
+	for k = 0, 2 do
+		part(garage, { Size = Vector3.new(gw / 3 - 1, 0.6, 0.2), CFrame = CFrame.new(pit.minX + (k + 0.5) * gw / 3, 4.3, pit.minZ + 0.1), Color = RAINBOW[k * 2 + 1] })
+	end
+	local shopPos = KartTrack.TUNING_SHOP
+	local shop = part(garage, { Name = "TuningShop", Size = Vector3.new(3, 2.2, 1.4), CFrame = CFrame.new(shopPos.X, 1.6, shopPos.Z + 1), Color = C.orange })
+	iconBillboard(shop, "🔧", 3)
+	part(garage, { Size = Vector3.new(1.6, 1.6, 1.6), CFrame = CFrame.new(shopPos.X - 4.5, 1.3, shopPos.Z + 1), Color = C.black }) -- Reifenstapel
+	-- Werkstatt-Kiosk außen am Eingang (ohne über die Bande zu müssen)
+	local kiosk = part(model, { Name = "TuningKiosk", Size = Vector3.new(2.4, 2.6, 1.4), CFrame = CFrame.new(KartTrack.ENTRANCE.X - 5, 1.3, KartTrack.ENTRANCE.Z + 0.5), Color = C.orange })
+	iconBillboard(kiosk, "🔧", 3)
+
+	-- Tribüne (3 Reihen, Blick auf die Startgerade)
+	local gs = KartTrack.GRANDSTAND
+	local stand = Instance.new("Model")
+	stand.Name = "Grandstand"
+	stand.Parent = model
+	local sx = (gs.minX + gs.maxX) / 2
+	for r = 0, gs.rows - 1 do
+		local z = gs.minZ + 1 + r * 2.2
+		local h = 0.6 + r * 1.1
+		part(stand, { Size = Vector3.new(gs.maxX - gs.minX, h, 2.2), CFrame = CFrame.new(sx, h / 2 + 0.2, z), Color = C.grey })
+		for c = 0, gs.perRow - 1 do
+			local x = gs.minX + 1.4 + c * ((gs.maxX - gs.minX - 2.8) / (gs.perRow - 1))
+			local pos = Vector3.new(x, h + 0.45, z - 0.2)
+			local st = part(stand, {
+				Class = "Seat",
+				Name = "StandSeat",
+				Size = Vector3.new(1.6, 0.4, 1.4),
+				CFrame = CFrame.lookAt(pos, pos + Vector3.new(0, 0, -1)),
+				Color = RAINBOW[((c + r) % #RAINBOW) + 1],
+			})
+			st:SetAttribute("Spectator", true)
+		end
+	end
+	for _, x in ipairs({ gs.minX, gs.maxX }) do
+		part(stand, { Size = Vector3.new(0.5, 6.5, 0.5), CFrame = CFrame.new(x, 3.4, gs.maxZ), Color = C.white })
+	end
+	part(stand, { Size = Vector3.new(gs.maxX - gs.minX + 1, 0.4, gs.maxZ - gs.minZ + 1), CFrame = CFrame.new(sx, 6.8, (gs.minZ + gs.maxZ) / 2) * CFrame.Angles(math.rad(-8), 0, 0), Color = C.blue })
+
+	-- Bestzeiten-Tafel
+	local lb = KartTrack.LEADERBOARD
+	part(model, { Size = Vector3.new(0.5, lb.Y, 0.5), CFrame = CFrame.new(lb.X - 4.5, lb.Y / 2, lb.Z + 0.3), Color = C.grey })
+	part(model, { Size = Vector3.new(0.5, lb.Y, 0.5), CFrame = CFrame.new(lb.X + 4.5, lb.Y / 2, lb.Z + 0.3), Color = C.grey })
+	local board = part(model, { Name = "Leaderboard", Size = Vector3.new(10, 5, 0.4), CFrame = CFrame.new(lb.X, lb.Y + 2.5, lb.Z), Color = C.dark })
+	for _, face in ipairs({ Enum.NormalId.Front, Enum.NormalId.Back }) do
+		local gui = Instance.new("SurfaceGui")
+		gui.Name = "Board"
+		gui.Face = face
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 40
+		gui.LightInfluence = 0
+		local label = Instance.new("TextLabel")
+		label.Name = "Label"
+		label.BackgroundTransparency = 1
+		label.Size = UDim2.new(1, -20, 1, -16)
+		label.Position = UDim2.new(0, 10, 0, 8)
+		label.Font = Enum.Font.FredokaOne
+		label.TextColor3 = Color3.fromRGB(255, 255, 255)
+		label.TextScaled = true
+		label.TextXAlignment = Enum.TextXAlignment.Left
+		label.TextYAlignment = Enum.TextYAlignment.Top
+		label.Text = "🏆"
+		label.Parent = gui
+		gui.Parent = board
+	end
+
+	-- 6 Karts in der Startaufstellung
+	for i, gridCF in ipairs(KartTrack.GRID) do
+		buildKart(model, i, gridCF * CFrame.new(0, 0.3, 0))
+	end
+	entrancePost(model, KartTrack.ENTRANCE.X, KartTrack.ENTRANCE.Z, "🏎️", C.red)
 	return model
 end
 

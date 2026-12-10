@@ -41,6 +41,8 @@ Remotes.Functions = {
 	"HireJanitor", -- (uid des Hausmeister-Häuschens) -> ok
 	"ClaimPlot", -- (plotIndex, keepPark) -> { ok, message, needBuy = tier } (Grundstück nehmen / umziehen)
 	"BuyPlotTier", -- (tier, "coins"|"robux", plotIndex?, keepPark) -> { ok, message }
+	"KartShop", -- (action "buy"|"equip"|"robux", partId) -> ok (Tuning-Werkstatt)
+	"KartGo", -- () -> ok (Rennen sofort starten, ab 2 Fahrern)
 	"SavedPark", -- ("load"|"delete", id, force?) -> { ok, message, missing, total } (gespeicherte Parks)
 }
 
@@ -51,6 +53,7 @@ Remotes.Events = {
 	"RideState", -- Server -> Client: (riding:boolean)
 	"Inventory", -- Server -> Client: gekaufte Sachen in den Händen
 	"Bowling", -- Server -> Client: Spielstand auf der Bowlingbahn
+	"Kart", -- Server -> Client: Kartbahn-Status (Runde, Zeiten, Platz, Ampel) / { shop = true } / { record = t }
 	"Quiz", -- Server -> Client: Maskottchen-Quiz { mascot, kind, question, choices } oder nil (schließen)
 }
 

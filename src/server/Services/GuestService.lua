@@ -11,6 +11,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Catalog = require(Shared.Catalog)
+local MeshLibrary = require(Shared.MeshLibrary)
+local Balloon = require(Shared.Balloon)
 local GridUtil = require(Shared.GridUtil)
 local Audio = require(Shared.Audio)
 
@@ -257,6 +259,8 @@ function GuestService.CreateJanitor()
 		attach(torso, { Name = "Stripe", Size = Vector3.new(torso.Size.X + 0.05, 0.25, torso.Size.Z + 0.05), Color = Color3.fromRGB(250, 250, 250), Material = Enum.Material.Neon }, CFrame.new(0, -0.2, 0))
 	end
 	humanoid.WalkSpeed = Config.JANITOR_WALKSPEED
+	-- Detaillierte Hausmeister-Figur aus Blender (Each-Gruppen je R15-Teil), sobald hochgeladen
+	pcall(MeshLibrary.Dress, model, "Janitor")
 	setupAnimations(humanoid)
 	return model, humanoid
 end
@@ -575,11 +579,7 @@ local function visitRide(plot, guest, att)
 	return false
 end
 
--- Luftballon an einer Schnur über der Hand des Gastes
-local BALLOON_COLORS = {
-	Color3.fromRGB(239, 71, 76), Color3.fromRGB(255, 214, 72), Color3.fromRGB(66, 150, 245),
-	Color3.fromRGB(150, 220, 90), Color3.fromRGB(255, 130, 190), Color3.fromRGB(160, 100, 230),
-}
+-- Luftballon an einer Schnur über der Hand des Gastes (schwebt mit Physik, siehe Balloon.lua)
 giveBalloon = function(guest)
 	if guest.balloon then
 		return
@@ -589,36 +589,9 @@ giveBalloon = function(guest)
 	if not hand then
 		return
 	end
-	local balloon = Instance.new("Part")
-	balloon.Name = "Balloon"
-	balloon.Shape = Enum.PartType.Ball
-	balloon.Size = Vector3.new(1.6, 1.6, 1.6)
-	balloon.Material = Enum.Material.SmoothPlastic
-	balloon.Color = BALLOON_COLORS[math.random(1, #BALLOON_COLORS)]
-	balloon.CanCollide = false
-	balloon.CanQuery = false
-	balloon.CanTouch = false
-	balloon.Massless = true
-	balloon.CFrame = hand.CFrame * CFrame.new(0, 5, 0)
-	local w = Instance.new("Weld")
-	w.Part0 = hand
-	w.Part1 = balloon
-	w.C0 = CFrame.new(0.3, 5, 0)
-	w.Parent = balloon
-	local a0 = Instance.new("Attachment")
-	a0.Parent = hand
-	local a1 = Instance.new("Attachment")
-	a1.Position = Vector3.new(0, -0.8, 0)
-	a1.Parent = balloon
-	local rope = Instance.new("RopeConstraint")
-	rope.Attachment0 = a0
-	rope.Attachment1 = a1
-	rope.Length = 4.2
-	rope.Visible = true
-	rope.Thickness = 0.05
-	rope.Color = BrickColor.new("White")
-	rope.Parent = balloon
-	balloon.Parent = model
+	local balloon = Balloon.Build(model, hand.CFrame, 4.6)
+	pcall(MeshLibrary.Dress, balloon, "ItemBalloon")
+	Balloon.Tie(balloon, hand, Vector3.new(0, -0.3, 0), 3.8, nil)
 	guest.balloon = balloon
 end
 

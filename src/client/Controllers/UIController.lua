@@ -1409,6 +1409,262 @@ function UI.ShowBowling(data)
 	bowling.go.Visible = data.state == "joining"
 end
 
+---------------------------------------------------------------------------
+-- Kartbahn: Rundenanzeige (oben), Ampel-Countdown, Rennen-Lobby, Ergebnis, Tuning-Werkstatt
+---------------------------------------------------------------------------
+local kartHud = {}
+local tuningPanel
+
+local function fmtLap(t)
+	if not t then
+		return "–:––"
+	end
+	local m = math.floor(t / 60)
+	return string.format("%d:%05.2f", m, t - m * 60)
+end
+
+local function buildKartHud()
+	local frame = panel({
+		Name = "KartHud", Size = UDim2.new(0, 420, 0, 118), Position = UDim2.new(0.5, 0, 0, 120),
+		AnchorPoint = Vector2.new(0.5, 0), Visible = false, Parent = gui, StrokeColor = COLORS.red,
+	})
+	kartHud.frame = frame
+	kartHud.title = label({ Size = UDim2.new(0.5, -14, 0, 30), Position = UDim2.new(0, 14, 0, 6), TextXAlignment = Enum.TextXAlignment.Left, MaxTextSize = 22, Parent = frame })
+	kartHud.pos = label({ Size = UDim2.new(0.5, -14, 0, 30), Position = UDim2.new(0.5, 0, 0, 6), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = COLORS.red, MaxTextSize = 26, Parent = frame })
+	kartHud.time = label({ Size = UDim2.new(1, -28, 0, 42), Position = UDim2.new(0, 14, 0, 36), MaxTextSize = 38, Parent = frame })
+	kartHud.info = label({ Size = UDim2.new(1, -28, 0, 28), Position = UDim2.new(0, 14, 0, 82), TextColor3 = COLORS.muted, MaxTextSize = 18, Parent = frame })
+	-- großer Countdown in der Bildschirmmitte
+	kartHud.count = label({
+		Size = UDim2.new(0, 300, 0, 160), Position = UDim2.new(0.5, 0, 0.38, 0), AnchorPoint = Vector2.new(0.5, 0.5),
+		TextColor3 = COLORS.yellow, TextStrokeTransparency = 0.2, Visible = false, MaxTextSize = 140, Parent = gui,
+	})
+	-- Rennen sofort starten (ab 2 Fahrern)
+	kartHud.go = button({ Parent = gui, Size = UDim2.new(0, 240, 0, 66), Position = UDim2.new(0.5, 0, 0, 246), AnchorPoint = Vector2.new(0.5, 0), Color = COLORS.green, MaxTextSize = 30 }, function()
+		task.spawn(function()
+			Remotes.Get("KartGo"):InvokeServer()
+		end)
+	end)
+	kartHud.go.Visible = false
+	bindText(kartHud.go, function()
+		return "🚀 " .. State.T("slide_go")
+	end)
+	game:GetService("RunService").RenderStepped:Connect(function()
+		UI.UpdateKartHud()
+	end)
+	Remotes.Get("Kart").OnClientEvent:Connect(function(data)
+		UI.ShowKart(data)
+	end)
+end
+
+function UI.UpdateKartHud()
+	local d = kartHud.data
+	if not d or not kartHud.frame.Visible then
+		kartHud.count.Visible = false
+		return
+	end
+	local now = workspace:GetServerTimeNow()
+	-- Countdown (Ampel)
+	local goAt = d.goAt
+	if goAt and now < goAt + 0.8 then
+		kartHud.count.Visible = true
+		local left = goAt - now
+		kartHud.count.Text = (left > 0) and tostring(math.ceil(left)) or State.T("kart_go")
+		kartHud.count.TextColor3 = (left > 0) and COLORS.red or COLORS.green
+	else
+		kartHud.count.Visible = false
+	end
+	if d.state == "lobby" then
+		local left = math.max(0, math.ceil((d.lobbyUntil or now) - now))
+		kartHud.time.Text = "⏳ " .. left .. " s"
+		kartHud.info.Text = State.T("kart_lobby", d.total or 1)
+		return
+	end
+	if d.finished then
+		kartHud.time.Text = "🏁 " .. State.T("kart_finished_short")
+	elseif d.lapStart and (not goAt or now >= goAt) then
+		kartHud.time.Text = "⏱ " .. fmtLap(now - d.lapStart)
+	else
+		kartHud.time.Text = "⏱ " .. fmtLap(0)
+	end
+	local extra = ""
+	if d.mode == "practice" and d.endsAt then
+		extra = "   ⌛ " .. math.max(0, math.ceil(d.endsAt - now)) .. " s"
+	end
+	kartHud.info.Text = State.T("kart_best_last", fmtLap(d.best), fmtLap(d.lastLap)) .. extra
+end
+
+local function showKartResults(results)
+	local p = panel({ Name = "KartResults", Size = UDim2.new(0, 460, 0, 120 + #results * 40), Parent = gui, StrokeColor = COLORS.yellow })
+	label({ Text = "🏁 " .. State.T("kart_results"), Size = UDim2.new(1, -20, 0, 40), Position = UDim2.new(0, 10, 0, 10), MaxTextSize = 30, Parent = p })
+	for i, r in ipairs(results) do
+		local medal = (i == 1) and "🥇" or (i == 2) and "🥈" or (i == 3) and "🥉" or (i .. ".")
+		local line = medal .. "  " .. r.name .. "   " .. (r.time and fmtLap(r.time) or "DNF")
+		if (r.reward or 0) > 0 then
+			line = line .. "   +" .. r.reward .. " 🪙"
+		end
+		label({ Text = line, Size = UDim2.new(1, -30, 0, 34), Position = UDim2.new(0, 15, 0, 54 + (i - 1) * 40), TextXAlignment = Enum.TextXAlignment.Left, MaxTextSize = 22, Parent = p })
+	end
+	button({ Parent = p, Text = "OK", Size = UDim2.new(0, 140, 0, 46), Position = UDim2.new(0.5, 0, 1, -10), AnchorPoint = Vector2.new(0.5, 1), Color = COLORS.green }, function()
+		p:Destroy()
+	end)
+	task.delay(12, function()
+		if p.Parent then
+			p:Destroy()
+		end
+	end)
+end
+
+function UI.ShowKart(data)
+	if type(data) ~= "table" or not kartHud.frame then
+		return
+	end
+	if data.shop then
+		UI.OpenTuning()
+		return
+	end
+	if data.record then
+		UI.Toast("🏆 " .. State.T("kart_record", fmtLap(data.record)), COLORS.green)
+		return
+	end
+	if data.results then
+		showKartResults(data.results)
+	end
+	if not data.active then
+		kartHud.data = nil
+		kartHud.frame.Visible = false
+		kartHud.count.Visible = false
+		kartHud.go.Visible = false
+		return
+	end
+	kartHud.data = data
+	kartHud.frame.Visible = true
+	if data.mode == "race" then
+		kartHud.title.Text = "🏁 " .. State.T("kart_lap", math.max(1, data.lap or 1), data.laps or 3)
+		kartHud.pos.Text = State.T("kart_pos", data.position or 1, data.total or 1)
+	else
+		kartHud.title.Text = "🏎️ " .. State.T("kart_practice") .. ((data.lap or 0) > 0 and ("  · " .. State.T("kart_lap_n", data.lap)) or "")
+		kartHud.pos.Text = ""
+	end
+	kartHud.go.Visible = data.canGo == true
+	UI.UpdateKartHud()
+end
+
+-- Tuning-Werkstatt: Motor, Reifen, Lackierung
+local tuningTab = "engine"
+function UI.OpenTuning(tab)
+	UI.CloseAll()
+	if tuningPanel then
+		tuningPanel:Destroy()
+	end
+	tuningTab = tab or tuningTab
+	local K = Config.Kart
+	local kart = State.data.kart or { engine = "E1", tire = "T1", skin = "Red", owned = {} }
+	local owned = kart.owned or {}
+	tuningPanel = panel({ Name = "Tuning", Size = UDim2.new(0, 720, 0, 430), Parent = gui, StrokeColor = COLORS.red })
+	label({ Text = "🔧 " .. State.T("kart_tuning_title"), Size = UDim2.new(0, 220, 0, 40), Position = UDim2.new(0, 16, 0, 12), TextXAlignment = Enum.TextXAlignment.Left, MaxTextSize = 28, Parent = tuningPanel })
+	button({ Parent = tuningPanel, Text = "✖", Size = UDim2.new(0, 40, 0, 40), Position = UDim2.new(1, -10, 0, 10), AnchorPoint = Vector2.new(1, 0), Color = COLORS.red }, function()
+		tuningPanel:Destroy()
+		tuningPanel = nil
+	end)
+	local tabs = {
+		{ id = "engine", key = "kart_tab_engine", color = COLORS.red },
+		{ id = "tire", key = "kart_tab_tire", color = COLORS.blue },
+		{ id = "skin", key = "kart_tab_skin", color = COLORS.pink },
+	}
+	for i, t in ipairs(tabs) do
+		button({
+			Parent = tuningPanel, Text = State.T(t.key), Size = UDim2.new(0, 140, 0, 40),
+			Position = UDim2.new(0, 240 + (i - 1) * 150, 0, 12),
+			Color = (t.id == tuningTab) and t.color or COLORS.grey, MaxTextSize = 18,
+		}, function()
+			UI.OpenTuning(t.id)
+		end)
+	end
+	-- aktuelle Werte
+	local engine = Config.KartPart(K.Engines, kart.engine)
+	local tire = Config.KartPart(K.Tires, kart.tire)
+	label({
+		Text = State.T("kart_current", engine.ps, engine.ccm, math.floor(engine.top * 1.6), math.floor(tire.grip * 100)),
+		Size = UDim2.new(1, -32, 0, 30), Position = UDim2.new(0, 16, 0, 60), TextColor3 = COLORS.muted, MaxTextSize = 18, Parent = tuningPanel,
+	})
+	local row = create("ScrollingFrame", {
+		Size = UDim2.new(1, -32, 0, 250), Position = UDim2.new(0, 16, 0, 96), BackgroundTransparency = 1,
+		ScrollBarThickness = 6, ScrollingDirection = Enum.ScrollingDirection.X, AutomaticCanvasSize = Enum.AutomaticSize.X,
+		CanvasSize = UDim2.new(), Parent = tuningPanel,
+	}, {
+		create("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }),
+		create("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingLeft = UDim.new(0, 4) }),
+	})
+	label({
+		Text = State.T("kart_tuning_note"), Size = UDim2.new(1, -32, 0, 30), Position = UDim2.new(0, 16, 1, -44),
+		TextColor3 = COLORS.muted, TextWrapped = true, MaxTextSize = 16, Parent = tuningPanel,
+	})
+	local function act(action, id)
+		task.spawn(function()
+			local ok = Remotes.Get("KartShop"):InvokeServer(action, id)
+			if ok and action ~= "robux" then
+				-- neuen Stand abwarten, dann neu zeichnen
+				task.wait(0.4)
+				if tuningPanel then
+					UI.OpenTuning(tuningTab)
+				end
+			end
+		end)
+	end
+	local list, field
+	if tuningTab == "engine" then
+		list, field = K.Engines, "engine"
+	elseif tuningTab == "tire" then
+		list, field = K.Tires, "tire"
+	else
+		list, field = K.Skins, "skin"
+	end
+	for i, item in ipairs(list) do
+		local isOwned = owned[item.id] == true or (item.cost or 0) == 0
+		local equipped = kart[field] == item.id
+		local color = equipped and COLORS.green or COLORS.purple
+		local card = create("Frame", {
+			Size = UDim2.new(0, 158, 0, 230), BackgroundColor3 = COLORS.bg, LayoutOrder = i, Parent = row,
+		}, { corner(16), stroke(color, equipped and 4 or 2) })
+		local icon, title, desc
+		if field == "engine" then
+			icon = string.rep("🔥", i)
+			title = item.ccm .. " ccm"
+			desc = State.T("kart_engine_desc", item.ps, math.floor(item.top * 1.6))
+		elseif field == "tire" then
+			icon = item.icon or "⚫"
+			title = State.T("kart_tire_" .. item.id)
+			desc = State.T("kart_grip", math.floor(item.grip * 100))
+		else
+			icon = ""
+			title = State.T("kart_skin_" .. item.id)
+			desc = ""
+			local swatch = create("Frame", { Size = UDim2.new(0, 70, 0, 36), Position = UDim2.new(0.5, 0, 0, 10), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = item.color, Parent = card }, { corner(10), stroke(item.rim, 3) })
+			swatch.Name = "Swatch"
+		end
+		label({ Text = icon, Size = UDim2.new(1, 0, 0, 40), Position = UDim2.new(0, 0, 0, 8), MaxTextSize = 30, Parent = card })
+		label({ Text = title, Size = UDim2.new(1, -10, 0, 26), Position = UDim2.new(0, 5, 0, 52), MaxTextSize = 20, Parent = card })
+		label({ Text = desc, Size = UDim2.new(1, -10, 0, 44), Position = UDim2.new(0, 5, 0, 80), TextWrapped = true, TextColor3 = COLORS.muted, MaxTextSize = 15, Parent = card })
+		if equipped then
+			label({ Text = "✅ " .. State.T("kart_equipped"), Size = UDim2.new(1, -20, 0, 44), Position = UDim2.new(0, 10, 1, -10), AnchorPoint = Vector2.new(0, 1), TextColor3 = COLORS.green, MaxTextSize = 18, Parent = card })
+		elseif isOwned then
+			button({ Parent = card, Text = State.T("kart_equip"), Size = UDim2.new(1, -20, 0, 44), Position = UDim2.new(0, 10, 1, -10), AnchorPoint = Vector2.new(0, 1), Color = COLORS.blue, MaxTextSize = 18 }, function()
+				act("equip", item.id)
+			end)
+		else
+			local afford = (State.data.coins or 0) >= item.cost
+			button({ Parent = card, Text = "🪙 " .. State.Num(item.cost), Size = UDim2.new(1, -20, 0, 44), Position = UDim2.new(0, 10, 1, -10), AnchorPoint = Vector2.new(0, 1), Color = afford and COLORS.green or COLORS.grey, MaxTextSize = 18 }, function()
+				act("buy", item.id)
+			end)
+			if item.product then
+				button({ Parent = card, Text = "⚡ " .. item.robux .. " R$", Size = UDim2.new(1, -20, 0, 36), Position = UDim2.new(0, 10, 1, -60), AnchorPoint = Vector2.new(0, 1), Color = COLORS.orange, MaxTextSize = 16 }, function()
+					act("robux", item.id)
+				end)
+			end
+		end
+	end
+end
+
 local function buildHotbar()
 	hotbar.frame = create("Frame", {
 		Name = "Hotbar",
@@ -2082,6 +2338,10 @@ end
 
 ---------------------------------------------------------------------------
 function UI.CloseAll()
+	if tuningPanel then
+		tuningPanel:Destroy()
+		tuningPanel = nil
+	end
 	if wellPanel then
 		wellPanel:Destroy()
 		wellPanel = nil
@@ -2150,6 +2410,7 @@ function UI.Init(controllers)
 	buildRideHud()
 	buildHotbar()
 	buildBowling()
+	buildKartHud()
 
 	toastHolder = create("Frame", {
 		Name = "Toasts",

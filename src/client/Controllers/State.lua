@@ -37,6 +37,7 @@ State.data = {
 	mascots = {},
 	activeMascot = "",
 	savingEnabled = true,
+	kart = { engine = "E1", tire = "T1", skin = "Red", owned = {} },
 }
 
 -- Item trotz zu niedrigem Park-Level per Robux freigeschaltet?
