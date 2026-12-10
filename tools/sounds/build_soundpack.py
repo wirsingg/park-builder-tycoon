@@ -659,6 +659,62 @@ def loop_lift(dur=4.0):
 
 
 # ---------------------------------------------------------------------------
+# Motoren (Weltautos, Karts): exakt periodisch -> nahtlose Schleife ohne Überblendung.
+# Das Spiel ändert PlaybackSpeed nach Tempo (0.8 Leerlauf ... 1.6 Vollgas).
+# ---------------------------------------------------------------------------
+def circular_noise(n, lo, hi, seed):
+    r = np.random.default_rng(seed)
+    spec = np.fft.rfft(r.standard_normal(n))
+    f = np.fft.rfftfreq(n, 1 / SR)
+    spec[(f < lo) | (f > hi)] = 0
+    x = np.fft.irfft(spec, n)
+    return x / (np.max(np.abs(x)) + 1e-9)
+
+
+def engine(f0, res=420, res_bw=1.6, rough=0.25, noise_amt=0.18, cutoff=1400, dur=4.0, seed=1):
+    """f0 = Zündfrequenz (Hz, Vielfaches von 0.25). res = Karosserie-Resonanz, rough = Unruhe."""
+    n = int(round(dur * SR))
+    t = np.arange(n) / SR
+    r = random.Random(seed)
+    out = np.zeros(n)
+    half = f0 / 2  # 4-Takt: halbe Ordnungen
+    for k in range(1, 40):
+        fk = half * k
+        if fk > cutoff * 1.6:
+            break
+        reson = 1.0 / (1.0 + ((np.log2(fk / res)) / (res_bw / 2)) ** 2)
+        base = (1.0 if k % 2 == 0 else rough) * reson / np.sqrt(k)
+        # langsame, periodische Unruhe (Vielfache von 1/dur -> Schleife bleibt exakt)
+        am = 1 + 0.15 * np.sin(2 * np.pi * (r.randint(1, 3) / dur) * t + r.random() * 6.28)
+        ph = 0.3 * np.sin(2 * np.pi * (1 / dur) * t + r.random() * 6.28)
+        out += base * am * np.sin(2 * np.pi * fk * t + ph + r.random() * 6.28)
+    firing = 0.6 + 0.4 * np.sin(2 * np.pi * f0 * t) ** 2
+    out += circular_noise(n, 150, cutoff, seed) * firing * noise_amt * np.max(np.abs(out))
+    out = np.fft.irfft(np.fft.rfft(out) / np.sqrt(1 + (np.fft.rfftfreq(n, 1 / SR) / cutoff) ** 4), n)  # weicher, zirkulärer Tiefpass
+    return norm(out, 0.6)
+
+
+def engine_hatch():
+    return engine(98.0, res=480, rough=0.35, noise_amt=0.15, cutoff=1500, seed=11)   # kleiner 3-Zylinder
+
+
+def engine_sedan():
+    return engine(82.5, res=380, rough=0.15, noise_amt=0.1, cutoff=1100, seed=12)    # ruhiger 4-Zylinder
+
+
+def engine_van():
+    return engine(73.5, res=300, rough=0.45, noise_amt=0.22, cutoff=1000, seed=13)   # Diesel, tiefer und rauer
+
+
+def engine_suv():
+    return engine(65.5, res=330, rough=0.25, noise_amt=0.14, cutoff=1000, seed=14)   # großer V6, satt
+
+
+def loop_kart():
+    return engine(131.0, res=650, rough=0.6, noise_amt=0.2, cutoff=2200, seed=15)    # Kart: kleiner Einzylinder, sportlich
+
+
+# ---------------------------------------------------------------------------
 # Musik (Drehorgel/Spieluhr, prozedural komponiert)
 # ---------------------------------------------------------------------------
 NOTE = {n: i for i, n in enumerate(["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"])}
@@ -879,6 +935,8 @@ def mastering_for(key):
         return -21, 11000, False
     if key.startswith("scream_"):
         return -23, 5000, True
+    if key.startswith("engine_") or key == "loop_kart":
+        return -27, 3000, False  # dezent, ohne Schärfe
     if key in ("loop_crowd", "loop_birds"):
         return -31, 3500, False
     if key.startswith("loop_"):
@@ -970,6 +1028,11 @@ def build(only=None):
         ("loop_birds", loop_birds),
         ("loop_crowd", lambda: babble(10.0)),
         ("loop_fryer", loop_fryer),
+        ("engine_hatch", engine_hatch),
+        ("engine_sedan", engine_sedan),
+        ("engine_van", engine_van),
+        ("engine_suv", engine_suv),
+        ("loop_kart", loop_kart),
     ]
     music = [
         ("music_calm", music_calm),

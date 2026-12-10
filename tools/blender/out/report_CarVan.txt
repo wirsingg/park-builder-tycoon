@@ -1,1 +1,1 @@
-CarVan         tris= 11200 meshparts= 15 fbx=  0.6 MB groups=Static
+CarVan         tris= 11200 meshparts= 25 fbx=  0.6 MB groups=Static,WheelFL,WheelFR,WheelRL,WheelRR

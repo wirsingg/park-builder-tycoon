@@ -65,6 +65,25 @@ local FALLBACK_MATERIAL = {
 
 local prepared = {} -- itemId -> { entries = {...} } oder false
 
+-- Each-Meshes für Figuren-Teile (R15): gebaut für diese Teilgröße, beim Anziehen auf die echte Größe skaliert
+local EACH_NOMINAL = {
+	Head = Vector3.new(1.2, 1.2, 1.2),
+	UpperTorso = Vector3.new(2, 1.6, 1),
+	LowerTorso = Vector3.new(2, 0.4, 1),
+	LeftUpperArm = Vector3.new(1, 1.2, 1),
+	RightUpperArm = Vector3.new(1, 1.2, 1),
+	LeftLowerArm = Vector3.new(1, 1.05, 1),
+	RightLowerArm = Vector3.new(1, 1.05, 1),
+	LeftHand = Vector3.new(1, 0.3, 1),
+	RightHand = Vector3.new(1, 0.3, 1),
+	LeftUpperLeg = Vector3.new(1, 1.2, 1),
+	RightUpperLeg = Vector3.new(1, 1.2, 1),
+	LeftLowerLeg = Vector3.new(1, 1.2, 1),
+	RightLowerLeg = Vector3.new(1, 1.2, 1),
+	LeftFoot = Vector3.new(1, 0.3, 1),
+	RightFoot = Vector3.new(1, 0.3, 1),
+}
+
 local function folder()
 	return ReplicatedStorage:FindFirstChild(FOLDER_NAME)
 end
@@ -189,6 +208,26 @@ local function styleMesh(clone, entry)
 	clone.Massless = true
 	clone.CastShadow = true
 	local kind = entry.kind
+	if kind == "skin" or kind == "tire" or kind == "rim" then
+		-- umfärbbare Teile (Kart-Lack/Reifen): ohne Textur, Name wie vom Spiel erwartet
+		for _, sa in ipairs(clone:GetChildren()) do
+			if sa:IsA("SurfaceAppearance") then
+				sa:Destroy()
+			end
+		end
+		if clone:IsA("MeshPart") then
+			clone.TextureID = ""
+		end
+		local names = { skin = "Paint", tire = "Tire", rim = "Rim" }
+		local attrs = { skin = "KartSkin", tire = "KartTire", rim = "KartRim" }
+		clone.Material = (kind == "rim") and Enum.Material.Metal or ((kind == "tire") and Enum.Material.Fabric or Enum.Material.SmoothPlastic)
+		clone.Name = names[kind]
+		clone:SetAttribute(attrs[kind], true)
+		if entry.color then
+			clone.Color = entry.color
+		end
+		return
+	end
 	if kind == "neon" then
 		for _, sa in ipairs(clone:GetChildren()) do
 			if sa:IsA("SurfaceAppearance") then
@@ -273,8 +312,15 @@ function MeshLibrary.Dress(model, itemId)
 					child:Destroy()
 				end
 			end
-			clone.Size = entry.size
-			clone.CFrame = proxy.CFrame * offset * entry.rel
+			local nominal = EACH_NOMINAL[proxy.Name]
+			if nominal then
+				local k = proxy.Size / nominal
+				clone.Size = entry.size * k
+				clone.CFrame = proxy.CFrame * offset * (CFrame.new(entry.rel.Position * k) * entry.rel.Rotation)
+			else
+				clone.Size = entry.size
+				clone.CFrame = proxy.CFrame * offset * entry.rel
+			end
 			styleMesh(clone, entry)
 			clone.Anchored = false
 			clone.Massless = true
@@ -287,6 +333,14 @@ function MeshLibrary.Dress(model, itemId)
 			clone.Parent = proxy
 		end
 		proxy:SetAttribute("MeshProxy", true)
+		if proxy.Name == "Head" then
+			-- Figur mit Mesh-Kopf: Gesicht ist im Mesh
+			for _, dec in ipairs(proxy:GetChildren()) do
+				if dec:IsA("Decal") then
+					dec:Destroy()
+				end
+			end
+		end
 	end
 
 	local normal = {}

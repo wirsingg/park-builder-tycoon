@@ -113,9 +113,14 @@ def clean_key(key):
 
 # In dieser Runde neu gebaute Modelle: alte IDs aus älteren Projekt-Ordnern NICHT übernehmen,
 # damit die neue Fassung hochgeladen wird (Mülleimer mit Deckel, verbindbare Beete/Brücken, neue Rutsche).
-REBUILT = {"Bin", "FlowerBed", "BridgeWood", "BridgeStone", "WaterSlide"}
+# Name -> Runde. Steht in AssetIds.lua noch 0, wird neu hochgeladen, auch wenn ein alter Upload bekannt ist.
+REBUILT = {
+    "Bin": 5, "FlowerBed": 5, "BridgeWood": 5, "BridgeStone": 5, "WaterSlide": 5,
+    # Runde 6: Hecke verbindbar, Autos mit drehenden Rädern, Motorgeräusche im Paket Loops2
+    "Hedge": 6, "CarHatch": 6, "CarSedan": 6, "CarVan": 6, "CarSUV": 6, "Loops2": 6,
+}
 # IDs der alten Fassungen: stehen sie noch irgendwo (z. B. in uploaded_assets.json), wird neu hochgeladen
-OUTDATED_IDS = {94111390154523, 106777757202096, 83190656325886, 72303511012511}
+OUTDATED_IDS = {94111390154523, 106777757202096, 83190656325886, 72303511012511, 77290733055277}
 
 
 def import_old_ids(state):
@@ -243,10 +248,16 @@ def main():
     # Schon in AssetIds.lua eingetragene IDs gelten als hochgeladen (kein doppelter Upload)
     with open(ASSET_LUA, encoding="utf-8") as f:
         lua = f.read()
-    for name, num in re.findall(r"\n\t(\w+) = (\d+),", lua):
-        if int(num) > 0:
+    repo_ids = {name: int(num) for name, num in re.findall(r"\n\t(\w+) = (\d+),", lua)}
+    state.setdefault("rev", {})
+    for name, rev in REBUILT.items():
+        if repo_ids.get(name, 0) == 0 and state["rev"].get(name, 0) < rev:
+            for kind in ("models", "sounds"):
+                state[kind].pop(name, None)
+    for name, num in repo_ids.items():
+        if num > 0:
             kind = "sounds" if name in SOUND_SHEETS else "models"
-            state[kind].setdefault(name, int(num))
+            state[kind].setdefault(name, num)
     for name in list(state["models"]):
         if int(state["models"][name]) in OUTDATED_IDS:
             del state["models"][name]
@@ -291,6 +302,7 @@ def main():
                 break
             continue
         state[kind][name] = asset_id
+        state.setdefault("rev", {})[name] = REBUILT.get(name, 0)
         uploaded_now += 1
         print(" ok ->", asset_id)
         with open(STATE_FILE, "w", encoding="utf-8") as f:

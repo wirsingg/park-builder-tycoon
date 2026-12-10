@@ -37,7 +37,7 @@ AssetIds.Models = {
 	TreePalm = 133539248645240,
 	TreeCherry = 123152280454259,
 	TreeGiant = 130375990696140,
-	Hedge = 77290733055277,
+	Hedge = 0, -- Runde 6 neu (verbindbar)
 	FlowerBed = 0, -- Runde 5 neu (verbindbare Ränder)
 	Bench = 113412717134034,
 	Bin = 0, -- Runde 5 neu (Deckel geht auf)
@@ -78,6 +78,11 @@ AssetIds.Models = {
 	ChainTower = 0,
 	SwingShip = 0,
 	JumpTower = 0,
+
+	-- Runde 6
+	Janitor = 0,
+	ItemBalloon = 0,
+	KartTrack = 0,
 
 	-- Parkwelt (Zaun, Autos, Straße, Berge, Platz)
 	MetalFence = 0,

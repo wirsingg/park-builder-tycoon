@@ -1,0 +1,1 @@
+Janitor        tris=  7532 meshparts= 40 fbx=  0.9 MB groups=EachBroomStick,EachHead,EachLeftFoot,EachLeftHand,EachLeftLowerArm,EachLeftLowerLeg,EachLeftUpperArm,EachLeftUpperLeg,EachLowerTorso,EachRightFoot,EachRightHand,EachRightLowerArm,EachRightLowerLeg,EachRightUpperArm,EachRightUpperLeg,EachUpperTorso

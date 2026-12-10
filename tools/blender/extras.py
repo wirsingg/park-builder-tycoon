@@ -858,12 +858,15 @@ def build_MascotCloudy(mb):
 # Hand-Items: Griff (Handle) bei y = 0
 # ---------------------------------------------------------------------------
 def build_ItemBalloon(mb):
-    g = "Static"
-    mb.cyl(0.3, 0.25, T(0, 0, 0), m("rubber", "f3f1ea"), g, seg=8)
-    mb.tube([V(0, 0.1, 0), V(0.15, 1.6, 0.05), V(-0.1, 3.0, 0), V(0, 3.5, 0)], 0.03, m("paint", "f3f1ea"), g, seg=4, caps=False)
-    mb.sphere(1.8, T(0, 4.6, 0) @ _scale_y(1.2), m("paint", "d8343a"), g, seg=18, rings=12)
-    mb.cyl(0.22, 0.25, T(0, 3.5, 0), m("paint", "d8343a"), g, seg=8, d2=0.08)
-    mb.sphere(0.4, T(-0.45, 5.2, -0.6), m("paint", "ff8a8a"), g, seg=8, rings=6)
+    """Griff (Static, y 0) + Ballon als Gruppe "Balloon" (Kugel d 1.8, Mitte y 4.6).
+    Die Schnur ist im Spiel ein RopeConstraint, der Ballon schwebt per Auftrieb und pendelt."""
+    mb.all_smooth = True
+    mb.cyl(0.3, 0.25, T(0, 0, 0), m("rubber", "f3f1ea"), "Static", seg=12)
+    mb.torus(0.16, 0.04, T(0, 0.16, 0), m("rubber", "f3f1ea"), "Static", seg=12, segr=5)
+    g = "Balloon"
+    mb.sphere(1.8, T(0, 4.6, 0) @ _scale_y(1.15), m("paint", "d8343a"), g, seg=24, rings=16)
+    mb.cyl(0.26, 0.22, T(0, 3.5, 0), m("paint", "b52a30"), g, seg=10, d2=0.08)
+    mb.sphere(0.45, T(-0.42, 5.25, -0.6) @ _scale_y(1.3), m("paint", "ff9a9a"), g, seg=10, rings=6)
 
 
 def build_ItemCottonCandy(mb):
@@ -873,6 +876,7 @@ def build_ItemCottonCandy(mb):
         mb.blob(d, T(px, py, pz), m("fabric", "f7b6d2" if i % 2 == 0 else "c8a6f0"), g, subdiv=2, noise=0.15, seed=960 + i)
 
 EXTRAS = {
+    "ItemBalloon": (build_ItemBalloon, {"yaw": 30, "pitch": 10}),
     "GiantSlide": (build_GiantSlide, {"yaw": 35, "pitch": 22}),
     "JanitorHut": (build_JanitorHut, {"yaw": 30, "pitch": 20}),
     "Cafe": (build_Cafe, {"yaw": 30, "pitch": 18}),

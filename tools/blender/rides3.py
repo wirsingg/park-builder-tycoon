@@ -327,3 +327,111 @@ RIDES3 = {
     "SwingShip": (build_SwingShip, {"yaw": 60, "pitch": 16}),
     "JumpTower": (build_JumpTower, {"yaw": 200, "pitch": 14}),
 }
+
+
+# ---------------------------------------------------------------------------
+# Hausmeister (R15-Figur): je Körperteil eine Each-Gruppe, gebaut um die Teilmitte in Nenngröße
+# (MeshLibrary.EACH_NOMINAL skaliert auf die echte Größe). Blick -Z.
+# ---------------------------------------------------------------------------
+JAN_SKIN = "e8b48c"
+JAN_SHIRT = "4f7fbf"
+JAN_VEST = "ff8a1f"
+JAN_PANTS = "2f4a7a"
+JAN_BOOT = "5a3a22"
+JAN_CAP = "3f9a4a"
+REFLECT = "e9eef2"
+
+R15_REST = {  # Mitte jedes Teils in Ruhepose (nur für die Vorschau)
+    "Head": (0, 5.35, 0), "UpperTorso": (0, 3.9, 0), "LowerTorso": (0, 2.9, 0),
+    "LeftUpperArm": (-1.5, 4.1, 0), "LeftLowerArm": (-1.5, 3.0, 0), "LeftHand": (-1.5, 2.3, 0),
+    "RightUpperArm": (1.5, 4.1, 0), "RightLowerArm": (1.5, 3.0, 0), "RightHand": (1.5, 2.3, 0),
+    "LeftUpperLeg": (-0.5, 2.1, 0), "LeftLowerLeg": (-0.5, 0.9, 0), "LeftFoot": (-0.5, 0.15, 0),
+    "RightUpperLeg": (0.5, 2.1, 0), "RightLowerLeg": (0.5, 0.9, 0), "RightFoot": (0.5, 0.15, 0),
+    "BroomStick": (-1.5, 1.7, -0.3),
+}
+
+
+def build_Janitor(mb):
+    mb.all_smooth = True
+    skin = m("paint", JAN_SKIN)
+    # Kopf (Nenngröße 1.2): runder Kopf, Schnurrbart, Knollennase, Mütze mit Schirm
+    g = "EachHead"
+    mb.sphere(1.15, T(0, -0.02, 0) @ _sy(1.05), skin, g, seg=24, rings=16)
+    for sx in (-1, 1):
+        mb.sphere(0.28, T(sx * 0.57, 0.0, 0.05) @ _sy(1.2), skin, g, seg=10, rings=6)
+        mb.sphere(0.2, T(sx * 0.22, 0.08, -0.5), m("paint", "ffffff"), g, seg=10, rings=6)
+        mb.sphere(0.11, T(sx * 0.22, 0.08, -0.59), m("paint", "2a1d14"), g, seg=8, rings=5)
+        mb.box((0.22, 0.05, 0.05), T(sx * 0.22, 0.27, -0.53) @ RZ(sx * 0.15), m("paint", "8a8f96"), g, bevel=0.02)
+        mb.sphere(0.24, T(sx * 0.16, -0.25, -0.53) @ _sy(0.6) @ RZ(sx * 0.4), m("paint", "9aa0a8"), g, seg=10, rings=6)
+        mb.sphere(0.16, T(sx * 0.33, -0.12, -0.45) @ _sy(0.6), m("paint", "f19a8c"), g, seg=8, rings=5)
+    mb.sphere(0.26, T(0, -0.08, -0.6), m("paint", "e39a78"), g, seg=12, rings=8)
+    mb.torus(0.12, 0.03, T(0, -0.4, -0.52) @ RX(math.pi / 2), m("paint", "7a3a2a"), g, seg=10, segr=4, arc=math.pi)
+    cap = m("fabric", JAN_CAP)
+    mb.lathe([(0.0, 0.62), (0.32, 0.6), (0.52, 0.5), (0.6, 0.32), (0.61, 0.25), (0.0, 0.25)], T(0, 0, 0), cap, g, seg=24)
+    mb.cyl(1.0, 0.06, T(0, 0.27, -0.42) @ _sz(0.8), cap, g, seg=20, bevel=0.02)
+    mb.sphere(0.12, T(0, 0.63, 0), cap, g, seg=8, rings=5)
+    mb.box((0.35, 0.2, 0.04), T(0, 0.45, -0.58) @ RX(-0.3), m("paint", "ffffff"), g, bevel=0.02)
+
+    # Oberkörper (2 x 1.6 x 1): Hemd, Warnweste mit Reflektorstreifen, Namensschild
+    g = "EachUpperTorso"
+    mb.box((1.9, 1.55, 0.95), T(0, 0, 0), m("fabric", JAN_SHIRT), g, bevel=0.3, segments=3)
+    mb.box((1.98, 1.35, 1.03), T(0, -0.08, 0), m("fabric", JAN_VEST), g, bevel=0.3, segments=3)
+    for y in (-0.35, 0.05):
+        mb.box((2.0, 0.13, 1.05), T(0, y, 0), m("paint", REFLECT), g, bevel=0.05)
+    mb.box((0.5, 0.16, 0.06), T(0.45, 0.4, -0.53), m("paint", "ffffff"), g, bevel=0.02)
+    mb.box((0.45, 0.35, 0.08), T(-0.5, -0.55, -0.53), m("fabric", "e0761a"), g, bevel=0.04)
+    mb.box((0.6, 0.18, 0.4), T(0, 0.72, -0.25), m("fabric", JAN_SHIRT), g, bevel=0.08)
+    # Unterkörper: Gürtel mit Schnalle und Werkzeugtasche
+    g = "EachLowerTorso"
+    mb.box((1.95, 0.42, 0.98), T(0, 0, 0), m("fabric", JAN_PANTS), g, bevel=0.15)
+    mb.box((2.0, 0.16, 1.02), T(0, 0.08, 0), m("paint", "3a2a1e"), g, bevel=0.04)
+    mb.box((0.25, 0.18, 0.05), T(0, 0.08, -0.53), m("metal", "d4a93c"), g, bevel=0.02)
+    mb.box((0.45, 0.45, 0.3), T(0.85, -0.12, -0.15), m("paint", "6b4a2e"), g, bevel=0.08)
+    mb.cyl(0.08, 0.5, T(0.75, 0.2, -0.15), m("metal", "c9ccd2"), g, seg=8)
+    # Arme: Oberarm Hemd (hochgekrempelt), Unterarm Haut, Hand Arbeitshandschuh
+    for side in ("Left", "Right"):
+        mb.box((0.95, 1.15, 0.95), T(0, 0.02, 0), m("fabric", JAN_SHIRT), "Each%sUpperArm" % side, bevel=0.35, segments=3)
+        mb.torus(0.44, 0.1, T(0, -0.48, 0), m("fabric", JAN_SHIRT), "Each%sUpperArm" % side, seg=16, segr=6)
+        mb.cyl(0.78, 1.05, T(0, 0, 0), skin, "Each%sLowerArm" % side, seg=16, bevel=0.2, d2=0.86)
+        mb.box((0.9, 0.42, 0.9), T(0, -0.02, 0), m("fabric", "f5c63c"), "Each%sHand" % side, bevel=0.18, segments=3)
+        mb.cyl(0.92, 0.12, T(0, 0.2, 0), m("fabric", "e0a92a"), "Each%sHand" % side, seg=16)
+        # Beine: Arbeitshose mit Kniepolster, Stiefel
+        mb.box((0.95, 1.2, 0.95), T(0, 0, 0), m("fabric", JAN_PANTS), "Each%sUpperLeg" % side, bevel=0.3, segments=3)
+        mb.box((0.92, 1.2, 0.92), T(0, 0, 0), m("fabric", JAN_PANTS), "Each%sLowerLeg" % side, bevel=0.3, segments=3)
+        mb.box((0.6, 0.5, 0.12), T(0, 0.3, -0.48), m("rubber", "2b2e34"), "Each%sLowerLeg" % side, bevel=0.08)
+        mb.box((0.95, 0.4, 1.25), T(0, 0.02, -0.12), m("rubber", JAN_BOOT), "Each%sFoot" % side, bevel=0.15, segments=3)
+        mb.box((0.97, 0.1, 1.3), T(0, -0.15, -0.12), m("rubber", "2b2e34"), "Each%sFoot" % side, bevel=0.03)
+    # Besen (Mitte = Stiel-Platzhalter in der linken Hand), Kopf unten vorne
+    g = "EachBroomStick"
+    bottom = V(0, -1.6, -0.6)
+    top = V(0, 1.6, 0.6)
+    mb.rod(bottom, top, 0.16, m("wood", "b07a4a"), g, seg=8)
+    mb.sphere(0.22, T(top), m("paint", "d8343a"), g, seg=8, rings=5)
+    head = look_at(bottom, bottom + (top - bottom))
+    mb.box((1.3, 0.35, 0.45), T(bottom) @ RX(-0.36), m("paint", "d8343a"), g, bevel=0.08)
+    for k in range(12):
+        x = -0.55 + k * 0.1
+        mb.box((0.06, 0.45, 0.32), T(bottom) @ RX(-0.36) @ T(x, -0.38, 0), m("fabric", "f5d76b"), g, bevel=0.0)
+
+
+def _sy(s):
+    from mathutils import Matrix
+    return Matrix.Diagonal((1.0, s, 1.0, 1.0))
+
+
+def _sz(s):
+    from mathutils import Matrix
+    return Matrix.Diagonal((1.0, 1.0, s, 1.0))
+
+
+def preview_janitor(objs):
+    rot = RX(math.pi / 2)
+    inv = rot.inverted()
+    for ob in objs:
+        g = ob.name.split("__")[0]
+        if g.startswith("Each") and g[4:] in R15_REST:
+            ob.data.transform(rot @ T(R15_REST[g[4:]]) @ inv)  # Daten verschieben, damit die Kamera alles erfasst
+            ob.data.update()
+
+
+RIDES3["Janitor"] = (build_Janitor, {"yaw": 205, "pitch": 8, "dist": 1.3, "preview": preview_janitor})

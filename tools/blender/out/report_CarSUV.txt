@@ -1,1 +1,1 @@
-CarSUV         tris= 11440 meshparts= 14 fbx=  0.6 MB groups=Static
+CarSUV         tris= 11440 meshparts= 24 fbx=  0.6 MB groups=Static,WheelFL,WheelFR,WheelRL,WheelRR
