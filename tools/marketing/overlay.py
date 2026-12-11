@@ -185,16 +185,19 @@ def process_frames(src, dst):
         im.convert("RGB").save(out, compress_level=1)
 
 
-def thumb(src, dst):
+def thumb(src, dst, centered=False):
     im = Image.open(src).convert("RGBA")
     if im.size != (W, H):
         im = im.resize((W, H), Image.LANCZOS)
     im1 = title("PARK BUILDER", 130, ((255, 255, 255), (200, 230, 255)))
     im2 = title("TYCOON", 270, YELLOW)
-    cx = 560
+    cx = W / 2 if centered else 560
     put(im, im1, cx, 130, rot=-3)
     put(im, im2, cx, 320, rot=-3)
-    for (sx, sy, r) in ((120, 90, 34), (1010, 110, 30), (110, 420, 26), (1000, 430, 34)):
+    stars = ((120, 90, 34), (1010, 110, 30), (110, 420, 26), (1000, 430, 34))
+    if centered:
+        stars = tuple((x + W / 2 - 560, y, r) for (x, y, r) in stars)
+    for (sx, sy, r) in stars:
         star(im, sx, sy, r)
     im.convert("RGB").save(dst, quality=95) if dst.lower().endswith(".jpg") else im.convert("RGB").save(dst)
 
@@ -202,7 +205,7 @@ def thumb(src, dst):
 if __name__ == "__main__":
     if sys.argv[1] == "--thumb":
         FONT_DIR = sys.argv[4]
-        thumb(sys.argv[2], sys.argv[3])
+        thumb(sys.argv[2], sys.argv[3], centered=len(sys.argv) > 5 and sys.argv[5] == "center")
     else:
         FONT_DIR = sys.argv[3]
         process_frames(sys.argv[1], sys.argv[2])
