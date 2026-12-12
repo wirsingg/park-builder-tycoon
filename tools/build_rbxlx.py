@@ -65,6 +65,17 @@ def main():
     with open(target, "w", encoding="utf-8") as f:
         f.write(xml)
     print("Geschrieben:", target)
+    write_plugin(os.path.join(os.path.dirname(os.path.abspath(target)), "ParkModelBaker.rbxmx"))
+
+
+def write_plugin(path):
+    """Studio-Plugin, das die hochgeladenen Modelle in die Spieldatei einbackt (tools/studio)."""
+    with open(os.path.join(ROOT, "tools", "studio", "ParkModelBaker.lua"), encoding="utf-8") as f:
+        src = f.read()
+    xml = '<roblox version="4">' + item("Script", "ParkModelBaker", source=src) + "</roblox>"
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(xml)
+    print("Geschrieben:", path)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,26 @@
+So kommt das Spiel genau wie in Studio ins Live-Spiel auf Roblox
+==================================================================
+
+1. SPIEL-AKTUALISIEREN.bat doppelklicken.
+   - Schritt 1 sucht alte Projekt-Ordner (max. 20 Sekunden).
+   - Schritt 2 lädt nur neue Modelle hoch: "[3/5] MountainA ... wird hochgeladen",
+     darunter zählen die Sekunden hoch, solange Roblox die Datei verarbeitet.
+   - Am Ende steht "ALLES HOCHGELADEN" und "NEUE SPIELDATEI: ...".
+   - Dabei wird auch das Studio-Plugin "Modelle einbacken" installiert.
+
+2. Roblox Studio GANZ schließen, dann ParkBuilderTycoon.rbxlx (aus diesem Ordner) per Doppelklick öffnen.
+
+3. Etwa 1 Minute warten. Im Fenster "Ausgabe" (Ansicht > Ausgabe) erscheint:
+   [Park-Modelle] FERTIG: .. Modelle eingebacken. Jetzt Datei > Veröffentlichen in Roblox.
+   (Oben gibt es auch den Knopf "Park Builder Tycoon > Modelle einbacken", falls nötig.)
+   Damit stecken alle 3D-Modelle IN der Spieldatei. Live muss nichts mehr nachgeladen werden,
+   deshalb sieht es auf den Roblox-Servern genauso aus wie in Studio.
+
+4. Datei > In Roblox veröffentlichen (über dein bestehendes Spiel).
+
+5. Prüfen: Spiel auf roblox.com starten, F9 drücken, oben "Server" wählen.
+   Dort muss stehen: [MeshLibrary] .. detaillierte Modelle bereit (.. eingebacken ...)
+   Steht dort eine gelbe/rote Zeile "Live nicht ladbar", bitte Screenshot an Claude schicken.
+
+Hinweis: Frisch hochgeladene Modelle prüft Roblox kurz (meist wenige Minuten). Solange kann ein
+neues Modell live noch grau erscheinen. Nach der Freigabe passt es automatisch.
