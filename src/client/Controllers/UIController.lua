@@ -610,6 +610,12 @@ local function buildBuildMenu()
 		Visible = false,
 		Parent = gui,
 	})
+	-- Baumenü offen: Figur bleibt stehen (Wischen im Menü läuft nicht mehr los)
+	buildPanel:GetPropertyChangedSignal("Visible"):Connect(function()
+		if Controllers and Controllers.BuildController then
+			Controllers.BuildController.UpdateMenuFreeze(buildPanel.Visible)
+		end
+	end)
 	-- Kopfzeile: Zurück · Pfad · Hilfe · Schließen (feste, getrennte Plätze)
 	menuWidgets.back = button({
 		Parent = buildPanel, Size = UDim2.new(0, 130, 0, 42), Position = UDim2.new(0, 10, 0, 10), Color = COLORS.blue, MaxTextSize = 20,
@@ -768,10 +774,10 @@ end
 function UI.ShowBuildHud(itemId, demolish)
 	buildHud.frame.Visible = true
 	hud.column.Visible = false
-	-- Drehen/Platzieren sitzen direkt am Objekt; unten bleibt nur "Fertig"
-	buildHud.rotate.Visible = false
-	buildHud.place.Visible = false
+	-- Drehen/Platzieren sitzen am Objekt; am Handy zusätzlich groß unten (immer an derselben Stelle)
 	local touch = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
+	buildHud.rotate.Visible = touch and not demolish
+	buildHud.place.Visible = touch and not demolish
 	if demolish then
 		buildHud.title.Text = "🗑 " .. State.T("demolish")
 		buildHud.hint.Text = State.T("demolish_hint", math.floor(Config.SELL_REFUND * 100))

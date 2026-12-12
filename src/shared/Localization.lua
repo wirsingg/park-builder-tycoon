@@ -30,12 +30,12 @@ local STRINGS = {
 	done = { de = "Fertig", en = "Done" },
 	demolish = { de = "Abreißen", en = "Demolish" },
 	build_hint_pc = {
-		de = "Klicken = platzieren · R = drehen · Q = beenden",
-		en = "Click = place · R = rotate · Q = exit",
+		de = "Klicken = platzieren · R = drehen · WASD = Karte schieben · Mausrad = Zoom · Q = beenden",
+		en = "Click = place · R = rotate · WASD = move map · wheel = zoom · Q = exit",
 	},
 	build_hint_touch = {
-		de = "Tippen oder Objekt ziehen · ⟲ ⟳ drehen · ✔ platzieren",
-		en = "Tap or drag the object · ⟲ ⟳ rotate · ✔ place",
+		de = "Wischen = Karte schieben · 2 Finger = Zoom · Tippen/Ziehen = Objekt setzen · ✔ platzieren",
+		en = "Swipe = move map · 2 fingers = zoom · tap/drag = move object · ✔ place",
 	},
 	demolish_hint = {
 		de = "Tippe ein Bauteil an, um es abzureißen ({1} % zurück)",
