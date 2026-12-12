@@ -322,72 +322,157 @@ def build_StreetLamp(mb):
 MOUNTAINS = {"MountainA": (260, 3), "MountainB": (220, 7), "MountainC": (190, 11)}
 
 
+def _value_noise(seed):
+    """Glattes 2D-Wertrauschen (fBm) für natürliche Bergformen."""
+    rnd = random.Random(seed * 7919)
+    perm = list(range(256))
+    rnd.shuffle(perm)
+    vals = [rnd.uniform(-1, 1) for _ in range(256)]
+
+    def lat(ix, iz):
+        return vals[perm[(perm[ix & 255] + iz) & 255]]
+
+    def noise(x, z):
+        ix, iz = math.floor(x), math.floor(z)
+        fx, fz = x - ix, z - iz
+        ux, uz = fx * fx * (3 - 2 * fx), fz * fz * (3 - 2 * fz)
+        a = lat(ix, iz) + (lat(ix + 1, iz) - lat(ix, iz)) * ux
+        b = lat(ix, iz + 1) + (lat(ix + 1, iz + 1) - lat(ix, iz + 1)) * ux
+        return a + (b - a) * uz
+
+    def fbm(x, z, octaves=5):
+        amp, freq, tot, norm = 1.0, 1.0, 0.0, 0.0
+        for _ in range(octaves):
+            tot += amp * noise(x * freq, z * freq)
+            norm += amp
+            amp *= 0.5
+            freq *= 2.03
+        return tot / norm
+
+    def ridged(x, z, octaves=4):
+        amp, freq, tot, norm = 1.0, 1.0, 0.0, 0.0
+        for _ in range(octaves):
+            n = 1 - abs(noise(x * freq, z * freq))
+            tot += amp * n * n
+            norm += amp
+            amp *= 0.5
+            freq *= 2.1
+        return tot / norm
+    return fbm, ridged
+
+
 def build_mountain(mb, height, seed):
+    """Realistischer Berg: Grate und Rinnen aus Rauschen, Material nach Höhe UND Hangneigung
+    (flach + tief = Wiese, steil = Fels, hoch = Schnee mit ausgefranster Grenze), Nadelwald-Gürtel,
+    Felsbrocken am Fuß. Fußkreis ~440 wie bisher, damit die Platzierung in der Welt gleich bleibt."""
     rnd = random.Random(seed)
+    fbm, ridged = _value_noise(seed)
     R = 220.0
-    rings, segs = 20, 48
-    phase = [rnd.uniform(0, 6.28) for _ in range(6)]
-    peaks = [(rnd.uniform(-60, 60), rnd.uniform(-60, 60), rnd.uniform(0.55, 0.8)) for _ in range(2)]
+    rings, segs = 40, 112
+    peaks = [(rnd.uniform(-60, 60), rnd.uniform(-60, 60), rnd.uniform(0.5, 0.78)) for _ in range(2)]
 
     def h_at(x, z):
         r = math.hypot(x, z) / R
-        base = max(0.0, 1 - r) ** 1.35
-        # Nebengipfel
+        if r >= 1:
+            return 0.0
+        base = max(0.0, 1 - r) ** 2.1
         for (px, pz, k) in peaks:
             d = math.hypot(x - px * 1.6, z - pz * 1.6) / (R * 0.55)
-            base = max(base, k * max(0.0, 1 - d) ** 1.6)
-        a = math.atan2(z, x)
-        ridge = 0.08 * math.sin(a * 5 + phase[0]) + 0.05 * math.sin(a * 9 + phase[1]) + 0.04 * math.sin(a * 13 + phase[2])
-        ridge *= min(1.0, r * 3) * (1 - r)
-        return height * max(0.0, base + ridge)
+            base = max(base, k * max(0.0, 1 - d) ** 2.2)
+        # Grate/Rinnen (ridged) oben stärker, sanfte Hügel (fbm) unten; Rand läuft flach aus
+        u, v = x / 70.0, z / 70.0
+        rid = (ridged(u, v) - 0.45) * 0.42 * min(1.0, r * 2.2) * (1 - r) ** 0.5
+        hill = fbm(u * 1.7 + 11, v * 1.7 + 5) * 0.06 * (1 - r)
+        edge = min(1.0, (1 - r) / 0.12)
+        return height * max(0.0, (base + rid * base ** 0.35 + hill) * edge)
 
-    bm_g, bm_r, bm_s = bmesh.new(), bmesh.new(), bmesh.new()
-    verts = {}
     pts = {}
     for i in range(rings + 1):
-        rr = R * i / rings
+        rr = R * (i / rings) ** 0.92
         for j in range(segs):
             a = 2 * math.pi * j / segs
-            wob = 1 + 0.08 * math.sin(a * 3 + phase[3]) if i == rings else 1
+            wob = 1 + 0.07 * fbm(math.cos(a) * 2 + 3, math.sin(a) * 2 + 7) if i == rings else 1
             x, z = math.cos(a) * rr * wob, math.sin(a) * rr * wob
             y = h_at(x, z) if i < rings else -2.0
             pts[(i, j)] = (x, y, z)
-    snow_line = height * 0.72
-    rock_line = height * 0.25
+    snow_line = height * 0.62
+    bm_g, bm_d, bm_r, bm_s = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
     for i in range(rings):
         for j in range(segs):
             j2 = (j + 1) % segs
             quad = [pts[(i, j)], pts[(i + 1, j)], pts[(i + 1, j2)], pts[(i, j2)]]
             if i == 0:
                 quad = [pts[(0, 0)], pts[(1, j)], pts[(1, j2)]]
-            avg = sum(p[1] for p in quad) / len(quad)
-            target = bm_s if avg > snow_line + rnd.uniform(-8, 8) else (bm_r if avg > rock_line + rnd.uniform(-10, 10) else bm_g)
-            vs = [target.verts.new(p) for p in quad]
-            try:
-                target.faces.new(vs)
-            except ValueError:
-                pass
-    for bm_, mat in ((bm_g, m("grass", "6fae55")), (bm_r, m("rock", "8a8178")), (bm_s, m("sand", "f4f7fb"))):
+            for tri in ((quad[0], quad[1], quad[2]),) + (((quad[0], quad[2], quad[3]),) if len(quad) == 4 else ()):
+                ax, ay, az = tri[1][0] - tri[0][0], tri[1][1] - tri[0][1], tri[1][2] - tri[0][2]
+                bx, by_, bz = tri[2][0] - tri[0][0], tri[2][1] - tri[0][1], tri[2][2] - tri[0][2]
+                nx, ny, nz = ay * bz - az * by_, az * bx - ax * bz, ax * by_ - ay * bx
+                ln = math.sqrt(nx * nx + ny * ny + nz * nz) or 1
+                up = abs(ny) / ln  # 1 = flach, 0 = senkrecht
+                cy = sum(p[1] for p in tri) / 3
+                cx, cz = sum(p[0] for p in tri) / 3, sum(p[2] for p in tri) / 3
+                jitter = fbm(cx / 25 + 40, cz / 25 + 9) * height * 0.09
+                if cy > snow_line + jitter and up > 0.35:
+                    target = bm_s
+                elif cy > snow_line + jitter + height * 0.1:
+                    target = bm_s if up > 0.2 else bm_r
+                elif up < 0.42 or cy > height * 0.5 + jitter:
+                    target = bm_r
+                elif cy > height * 0.24 + jitter or up < 0.6:
+                    target = bm_d  # Bergwiese / Geröll-Übergang
+                else:
+                    target = bm_g
+                vs = [target.verts.new(p) for p in tri]
+                try:
+                    target.faces.new(vs)
+                except ValueError:
+                    pass
+    for bm_, mat in ((bm_g, m("grass", "6fae55")), (bm_d, m("grass", "8f9a5a")), (bm_r, m("rock", "857c72")), (bm_s, m("sand", "f4f7fb"))):
+        if not bm_.faces:
+            bm_.free()
+            continue
         bmesh.ops.remove_doubles(bm_, verts=bm_.verts, dist=0.01)
-        bmesh.ops.recalc_face_normals(bm_, faces=bm_.faces)
-        # Normale nach oben
         for f in bm_.faces:
             f.normal_update()
             if f.normal.y < 0:
                 f.normal_flip()
         mb.add(bm_, T(0, 0, 0), mat)
-    # Tannen am unteren Hang
-    for k in range(46):
+    # Nadelwald-Gürtel: in Gruppen (Waldstücke), nur auf nicht zu steilem, tiefem Hang
+    def slope_ok(x, z):
+        e = 3.0
+        dx = h_at(x + e, z) - h_at(x - e, z)
+        dz = h_at(x, z + e) - h_at(x, z - e)
+        return math.hypot(dx, dz) / (2 * e) < 0.75
+
+    placed = 0
+    for c in range(34):
         a = rnd.uniform(0, 6.28)
-        r = rnd.uniform(0.55, 0.95) * R
+        r = rnd.uniform(0.5, 0.9) * R
+        cx, cz = math.cos(a) * r, math.sin(a) * r
+        for k in range(rnd.randint(5, 9)):
+            x = cx + rnd.gauss(0, 12)
+            z = cz + rnd.gauss(0, 12)
+            if math.hypot(x, z) > R * 0.95:
+                continue
+            y = h_at(x, z)
+            if y > height * 0.4 or not slope_ok(x, z):
+                continue
+            s = rnd.uniform(8, 16)
+            lean = RX(rnd.uniform(-0.04, 0.04)) @ RZ(rnd.uniform(-0.04, 0.04))
+            mb.cyl(s * 0.1, s * 0.35, T(x, y + s * 0.12, z), m("bark", "5e3b22"), seg=5, bevel=0)
+            shade = rnd.choice(("2c6b34", "275f30", "33753a", "1f5229"))
+            for t, (w, hh, oy) in enumerate(((0.8, 0.62, 0.42), (0.62, 0.5, 0.72), (0.42, 0.4, 0.98))):
+                mb.cyl(s * w, s * hh, T(x, y + s * oy, z) @ lean @ RY(rnd.uniform(0, 3)), m("leaves", shade), seg=7, bevel=0, d2=0.0)
+            placed += 1
+    # Felsbrocken am Fuß und im Geröll
+    for k in range(26):
+        a = rnd.uniform(0, 6.28)
+        r = rnd.uniform(0.45, 0.97) * R
         x, z = math.cos(a) * r, math.sin(a) * r
         y = h_at(x, z)
-        if y > height * 0.3:
-            continue
-        s = rnd.uniform(9, 15)
-        mb.cyl(s * 0.12, s * 0.3, T(x, y + s * 0.15, z), m("bark", "6e4528"), seg=5, bevel=0)
-        mb.cyl(s * 0.75, s, T(x, y + s * 0.75, z), m("leaves", "2c6b34"), seg=7, bevel=0, d2=0.0)
-    mb.all_smooth = True
+        d = rnd.uniform(4, 11)
+        mb.blob(d, T(x, y + d * 0.15, z) @ RY(rnd.uniform(0, 6)), m("rock", "7d756c"), subdiv=1, noise=0.3, seed=seed * 100 + k, squash=0.6)
+    mb.all_smooth = False
 
 
 def mountain_builder(mid):
