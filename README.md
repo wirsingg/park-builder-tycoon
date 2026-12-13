@@ -97,15 +97,7 @@ Das erzeugt `ParkBuilderTycoon.rbxlx`. Diese Datei per Doppelklick in Roblox Stu
 
 ## Robux-Produkte einrichten (vor der Veröffentlichung)
 
-1. Spiel veröffentlichen (*File → Publish to Roblox*).
-2. Im **Creator Dashboard** → dein Spiel → *Monetization*:
-   - **Developer Products** anlegen: `Inferno Drop` (399), `10 Special Coins` (49), `30 Special Coins` (129), `80 Special Coins` (299), `500 Coins` (99), `2.500 Coins` (449), `8.000 Coins` (1299), `20.000 Coins` (2899), `50.000 Coins` (6499), `2× Boost 30 Min.` (59), `Freischalten klein` (49), `Freischalten groß` (149), `Maskottchen Bruno` (99), `Maskottchen Cloudy` (149), `Himmels-Kettenkarussell` (449), `Große Kartbahn` (499), `Kart-Motor 200 ccm` (149)
-   - **Passes** anlegen: `Offline-Tresor` (149), `Doppelte Coins` (299), `Schnellbau` (199), `VIP` (249)
-3. Die IDs in `src/shared/Config.lua` bei `Config.Products` und `Config.GamePasses` eintragen.
-
-Die Robux-Preise der Pakete stehen zusätzlich in `Config.SpecialCoinPacks`, `Config.CoinPacks`, `Config.BOOST_PRODUCT`, `Config.UnlockProducts` und `Config.GamePassInfo` (nur für die Anzeige – der echte Preis kommt aus dem Dashboard, also beide gleich halten). Was Sofort-Fertigstellen in 💎 kostet, steht in `Config.InstantFinishTiers`.
-
----
+Developer Products im Creator Dashboard mit den Namen aus `Config.ProductNames` anlegen (Liste mit Preisen: `Robux-Produkte-einrichten.md` im Projektordner). Der Server findet ihre IDs beim Start automatisch über den Namen (`MarketplaceService:GetDeveloperProductsAsync`). Nur die 4 Gamepasses (`Config.GamePasses`) brauchen eingetragene IDs. In Studio sind alle Käufe ohne ID kostenlos.
 
 ## 3D-Modelle und Sounds hochladen (detaillierte Optik + Geräusche)
 
