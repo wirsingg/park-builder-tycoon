@@ -72,7 +72,7 @@ local function resolveProducts()
 	resolved = true
 end
 
-local function productKeyById(productId)local function productKeyById(productId)
+local function productKeyById(productId)
 	for key, id in pairs(Config.Products) do
 		if id ~= 0 and id == productId then
 			return key
