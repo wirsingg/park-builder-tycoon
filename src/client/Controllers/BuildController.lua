@@ -46,8 +46,9 @@ local hoverModel = nil
 local hoverHighlight = nil
 local busy = false
 
+-- 1x1-Teile (Wege, Wasser, Hecken, Beete, Zäune, Laternen ...) kann man als Linie ziehen
 local function itemIsBrush(def)
-	return def.size[1] == 1 and def.size[2] == 1 and (def.category == "path" or def.category == "water")
+	return def ~= nil and def.size[1] == 1 and def.size[2] == 1 and not def.special
 end
 
 local function isTouch()
@@ -212,6 +213,104 @@ local function place()
 			BuildController.Exit()
 		end
 	end)
+end
+
+---------------------------------------------------------------------------
+-- Linien ziehen (Wege, Hecken ...): jedes Feld kommt in eine Warteschlange und wird der Reihe nach
+-- gebaut, damit beim schnellen Ziehen kein Feld verloren geht.
+---------------------------------------------------------------------------
+local queue = {}
+local queued = {} -- [key] = true, solange das Feld unterwegs ist
+local working = false
+local drawing = false
+local lastCell = nil
+local lastToastAt = 0
+
+local function toastOnce(text)
+	if os.clock() - lastToastAt > 1.5 then
+		lastToastAt = os.clock()
+		Controllers.UI.Toast(text, Controllers.UI.Colors.red)
+	end
+end
+
+local function runQueue()
+	if working then
+		return
+	end
+	working = true
+	task.spawn(function()
+		while #queue > 0 do
+			local job = table.remove(queue, 1)
+			local ok, messageKey = Remotes.Get("Place"):InvokeServer(job.itemId, job.x, job.z, job.r)
+			queued[GridUtil.Key(job.x, job.z)] = nil
+			if not ok and messageKey then
+				toastOnce(State.T(messageKey, Catalog.Get(job.itemId).rep))
+			end
+		end
+		working = false
+	end)
+end
+
+local function paintCell(x, z)
+	local plot = myPlot()
+	if mode ~= "place" or not plot or not currentItem then
+		return
+	end
+	local key = GridUtil.Key(x, z)
+	if queued[key] then
+		return
+	end
+	local def = Catalog.Get(currentItem)
+	local shape = PlotShapes.ForPlot(plot:GetAttribute("Tier"), plot:GetAttribute("BuildTier"))
+	local occupied, ids = occupancy(plot)
+	local allow = function(uid)
+		return Catalog.CanStackOn(currentItem, ids[uid] or "")
+	end
+	if not GridUtil.IsFree(occupied, x, z, 1, 1, nil, allow, shape) then
+		return
+	end
+	if not State.LevelOk(currentItem, def) then
+		return
+	end
+	local cost = Controllers.UI.ItemCost(currentItem, def)
+	if State.data.coins < cost * (#queue + 1) then
+		toastOnce(State.T("msg_not_enough_coins"))
+		return
+	end
+	queued[key] = true
+	table.insert(queue, { itemId = currentItem, x = x, z = z, r = rotation })
+	runQueue()
+end
+
+-- vom letzten Feld bis zum aktuellen Feld lückenlos auffüllen (Schritt für Schritt, ohne Diagonalen)
+local function paintTo(x, z)
+	if not lastCell then
+		paintCell(x, z)
+		lastCell = { x, z }
+		return
+	end
+	local cx, cz = lastCell[1], lastCell[2]
+	local steps = 0
+	while (cx ~= x or cz ~= z) and steps < 200 do
+		steps = steps + 1
+		if math.abs(x - cx) >= math.abs(z - cz) then
+			cx = cx + ((x > cx) and 1 or -1)
+		else
+			cz = cz + ((z > cz) and 1 or -1)
+		end
+		paintCell(cx, cz)
+	end
+	lastCell = { x, z }
+end
+
+local function startDrawing()
+	drawing = true
+	lastCell = nil
+end
+
+local function stopDrawing()
+	drawing = false
+	lastCell = nil
 end
 
 ---------------------------------------------------------------------------
@@ -460,6 +559,7 @@ end
 
 function BuildController.Exit()
 	stopBuildCamera()
+	stopDrawing()
 	mode = nil
 	currentItem = nil
 	dragging = false
@@ -516,11 +616,8 @@ function BuildController.Init(controllers)
 		end
 		if mode == "place" then
 			updateGhost()
-			if dragging and anchorX then
-				local def = Catalog.Get(currentItem)
-				if (def.category == "path" or itemIsBrush(def)) and GridUtil.Key(anchorX, anchorZ) ~= lastPlacedKey then
-					place()
-				end
+			if drawing and anchorX then
+				paintTo(anchorX, anchorZ)
 			end
 		elseif mode == "demolish" and not isTouch() then
 			setHover(itemAt(UserInputService:GetMouseLocation()))
@@ -534,9 +631,16 @@ function BuildController.Init(controllers)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then
 			local mousePos = UserInputService:GetMouseLocation()
 			if mode == "place" then
-				dragging = true
-				lastPlacedKey = nil
-				place()
+				if itemIsBrush(Catalog.Get(currentItem)) then
+					-- Maus gedrückt halten und ziehen = Linie bauen
+					updateGhost()
+					startDrawing()
+					if anchorX then
+						paintTo(anchorX, anchorZ)
+					end
+				else
+					place()
+				end
 			elseif mode == "demolish" then
 				demolish(itemAt(mousePos))
 			else
@@ -558,7 +662,7 @@ function BuildController.Init(controllers)
 
 	UserInputService.InputEnded:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then
-			dragging = false
+			stopDrawing()
 		end
 	end)
 
@@ -573,9 +677,9 @@ function BuildController.Init(controllers)
 		if mode == "place" then
 			pointerPos = screen
 			updateGhost()
-			local def = Catalog.Get(currentItem)
-			if def.size[1] == 1 and def.size[2] == 1 then
-				place()
+			-- 1x1-Teile: jeder Tipp setzt sofort ein Teil
+			if itemIsBrush(Catalog.Get(currentItem)) and anchorX then
+				paintCell(anchorX, anchorZ)
 			end
 		elseif mode == "demolish" then
 			demolish(itemAt(screen))
@@ -589,21 +693,70 @@ function BuildController.Init(controllers)
 		end
 	end)
 
-	-- Touch: Finger auf das Bau-Objekt legen und ziehen; sonst mit einem Finger die Karte verschieben
-	local dragInput = nil
+	-- Touch:
+	-- - 1 Finger auf dem Objekt: Objekt ziehen (1x1-Teile: Linie bauen)
+	-- - 1 Finger kurz halten (0,3 s) und dann ziehen: bei 1x1-Teilen Linie bauen
+	-- - 1 Finger wischen: Karte verschieben
+	-- - 2 Finger: zoomen (auseinander/zusammen) und Blickwinkel drehen (Finger drehen)
+	local dragInput = nil -- Objekt ziehen / Linie bauen
+	local hold = nil -- { input, start, pos }
+	local touches = {}
+	local function touchCount()
+		local n = 0
+		for _ in pairs(touches) do
+			n = n + 1
+		end
+		return n
+	end
+	local function cancelOneFinger()
+		if dragInput then
+			dragInput = nil
+			stopDrawing()
+		end
+		hold = nil
+		buildCam.panInput = nil
+	end
 	UserInputService.InputBegan:Connect(function(input, processed)
-		if processed or not buildCam.active or input.UserInputType ~= Enum.UserInputType.Touch then
+		if input.UserInputType ~= Enum.UserInputType.Touch then
+			return
+		end
+		if processed or not buildCam.active then
+			return
+		end
+		touches[input] = true
+		if touchCount() >= 2 then
+			-- zweiter Finger: Kamera-Geste, nichts bauen
+			cancelOneFinger()
 			return
 		end
 		local inset = GuiService:GetGuiInset()
 		local screen = Vector2.new(input.Position.X, input.Position.Y) + inset
+		local brush = mode == "place" and itemIsBrush(Catalog.Get(currentItem))
 		if mode == "place" and ghost and screenRay(screen, { ghost }) then
 			dragInput = input
 			pointerPos = screen
-		elseif not buildCam.panInput then
+			if brush then
+				updateGhost()
+				startDrawing()
+			end
+		else
 			buildCam.panInput = input
 			buildCam.panLast = Vector2.new(input.Position.X, input.Position.Y)
 			buildCam.panMoved = 0
+			if brush then
+				hold = { input = input, start = os.clock(), pos = screen }
+			end
+		end
+	end)
+	-- Gedrückt halten erkennen
+	RunService.Heartbeat:Connect(function()
+		if hold and buildCam.panMoved and buildCam.panMoved <= 12 and os.clock() - hold.start >= 0.3 and mode == "place" then
+			dragInput = hold.input
+			pointerPos = hold.pos
+			hold = nil
+			buildCam.panInput = nil
+			updateGhost()
+			startDrawing()
 		end
 	end)
 	UserInputService.InputChanged:Connect(function(input, processed)
@@ -616,6 +769,7 @@ function BuildController.Init(controllers)
 			buildCam.panLast = pos
 			buildCam.panMoved = (buildCam.panMoved or 0) + delta.Magnitude
 			if buildCam.panMoved > 12 then
+				hold = nil
 				-- Objekt bleibt in der Bildmitte, die Karte gleitet darunter
 				pointerPos = nil
 				panBy(delta)
@@ -625,13 +779,19 @@ function BuildController.Init(controllers)
 		end
 	end)
 	UserInputService.InputEnded:Connect(function(input)
+		touches[input] = nil
 		if input == dragInput then
 			dragInput = nil
-		elseif input == buildCam.panInput then
+			stopDrawing()
+		end
+		if input == buildCam.panInput then
 			buildCam.panInput = nil
 		end
+		if hold and hold.input == input then
+			hold = nil
+		end
 	end)
-	-- zwei Finger: zoomen
+	-- zwei Finger auseinander/zusammen: zoomen
 	local pinchStartDist = nil
 	UserInputService.TouchPinch:Connect(function(_, scale, _, state, processed)
 		if not buildCam.active or processed then
@@ -640,11 +800,27 @@ function BuildController.Init(controllers)
 		if state == Enum.UserInputState.Begin then
 			pinchStartDist = buildCam.dist
 			buildCam.pinching = true
+			cancelOneFinger()
 		elseif state == Enum.UserInputState.Change and pinchStartDist then
 			buildCam.dist = math.clamp(pinchStartDist / math.max(scale, 0.05), MIN_DIST, MAX_DIST)
 		else
 			pinchStartDist = nil
 			buildCam.pinching = false
+		end
+	end)
+	-- zwei Finger drehen: Blickwinkel drehen (nur die Kamera, nicht das Objekt)
+	local rotateStartYaw = nil
+	UserInputService.TouchRotate:Connect(function(_, rotation, _, state, processed)
+		if not buildCam.active or processed then
+			return
+		end
+		if state == Enum.UserInputState.Begin then
+			rotateStartYaw = buildCam.yaw
+			cancelOneFinger()
+		elseif state == Enum.UserInputState.Change and rotateStartYaw then
+			buildCam.yaw = rotateStartYaw + math.rad(rotation)
+		else
+			rotateStartYaw = nil
 		end
 	end)
 	-- Springen im Bau-Modus aus
