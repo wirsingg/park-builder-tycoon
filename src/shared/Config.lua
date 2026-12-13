@@ -125,6 +125,31 @@ Config.Products = {
 	MascotBruno = 0, -- Developer Product, 99 Robux: Maskottchen Bruno sofort freischalten
 	MascotCloudy = 0, -- Developer Product, 149 Robux: Maskottchen Cloudy sofort freischalten
 }
+-- Namen der Developer Products im Creator Dashboard. Heißt ein Produkt dort genau so
+-- (Groß/Klein, Leerzeichen, Punkte und Bindestriche egal), findet der Server die ID beim Start
+-- automatisch – oben muss dann nichts eingetragen werden.
+Config.ProductNames = {
+	InfernoDrop = "Inferno Drop",
+	ChainTower = "Himmels-Kettenkarussell",
+	KartTrack = "Große Kartbahn",
+	KartEngineMax = "Kart-Motor 200 ccm",
+	SpecialCoins10 = "10 Special Coins",
+	SpecialCoins30 = "30 Special Coins",
+	SpecialCoins80 = "80 Special Coins",
+	Coins500 = "500 Park-Coins",
+	Coins2500 = "2.500 Park-Coins",
+	Coins8000 = "8.000 Park-Coins",
+	Coins20000 = "20.000 Park-Coins",
+	Coins50000 = "50.000 Park-Coins",
+	Boost2x = "2x Boost 30 Min",
+	UnlockSmall = "Freischalten klein",
+	UnlockBig = "Freischalten groß",
+	PlotLarge = "Grundstück Groß",
+	PlotHuge = "Grundstück Riesig",
+	MascotBruno = "Maskottchen Bruno",
+	MascotCloudy = "Maskottchen Cloudy",
+}
+
 Config.GamePasses = {
 	OfflineVault = 0, -- Gamepass, z. B. 149 Robux: Offline-Einkommen bis 24 Std. statt 8 Std.
 	DoubleCoins = 0, -- Gamepass, z. B. 299 Robux: für immer doppelte Park-Coins-Einnahmen

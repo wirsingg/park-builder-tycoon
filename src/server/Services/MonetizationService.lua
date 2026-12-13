@@ -25,7 +25,54 @@ local Services
 local passCache = {} -- [player] = { [passKey] = true/false }
 local pendingUnlock = {} -- [player] = itemId, das gerade per Robux freigeschaltet wird
 
-local function productKeyById(productId)
+-- Developer-Product-IDs automatisch über den Namen im Creator Dashboard finden (Config.ProductNames)
+local resolved = false
+local function normName(name)
+	return (string.lower(tostring(name)):gsub("[%s%.%-_]", ""))
+end
+
+local function resolveProducts()
+	local byName = {}
+	local ok, err = pcall(function()
+		local pages = MarketplaceService:GetDeveloperProductsAsync()
+		while true do
+			for _, info in ipairs(pages:GetCurrentPage()) do
+				local id = info.ProductId or info.DeveloperProductId
+				if info.Name and id then
+					byName[normName(info.Name)] = id
+				end
+			end
+			if pages.IsFinished then
+				break
+			end
+			pages:AdvanceToNextPageAsync()
+		end
+	end)
+	if not ok then
+		warn("[Monetization] Produktliste nicht abrufbar:", err)
+	end
+	local found, missing = 0, {}
+	for key, name in pairs(Config.ProductNames or {}) do
+		if (Config.Products[key] or 0) == 0 then
+			local id = byName[normName(name)]
+			if id then
+				Config.Products[key] = id
+				found = found + 1
+			else
+				table.insert(missing, name)
+			end
+		end
+	end
+	if found > 0 then
+		print(("[Monetization] %d Developer Products über den Namen gefunden"):format(found))
+	end
+	if #missing > 0 and not RunService:IsStudio() then
+		warn("[Monetization] Noch nicht angelegt (Creator Dashboard > Monetization > Developer Products): " .. table.concat(missing, ", "))
+	end
+	resolved = true
+end
+
+local function productKeyById(productId)local function productKeyById(productId)
 	for key, id in pairs(Config.Products) do
 		if id ~= 0 and id == productId then
 			return key
@@ -179,6 +226,14 @@ end
 
 local function prompt(player, key)
 	local id = Config.Products[key]
+	if (id == nil or id == 0) and not resolved then
+		-- Produktliste wird gerade noch geladen
+		local started = os.clock()
+		while not resolved and os.clock() - started < 6 do
+			task.wait(0.2)
+		end
+		id = Config.Products[key]
+	end
 	if id == nil or id == 0 then
 		if RunService:IsStudio() then
 			local ok = grant(player, key)
@@ -305,6 +360,7 @@ function MonetizationService.Init(services)
 end
 
 function MonetizationService.Start()
+	task.spawn(resolveProducts)
 	MarketplaceService.ProcessReceipt = function(receipt)
 		local player = Players:GetPlayerByUserId(receipt.PlayerId)
 		if not player then
