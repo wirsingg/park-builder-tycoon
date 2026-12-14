@@ -83,13 +83,17 @@ def upload(path, asset_type, name, key, creator, content_type):
     body, ctype = multipart({"request": json.dumps(req_json)}, "fileContent", path, content_type)
     op = request("POST", API + "/assets", key, body, ctype)
     op_path = op.get("path") or ("operations/" + op.get("operationId", ""))
-    for _ in range(90):
-        if op.get("done"):
-            break
+    started = time.time()
+    while not op.get("done"):
+        waited = int(time.time() - started)
+        # Statuszeile, die sich alle 2 Sekunden aktualisiert (damit man sieht, dass es weitergeht)
+        print("\r      Roblox verarbeitet die Datei ... %3d s   " % waited, end="", flush=True)
+        if waited > 240:
+            print()
+            raise RuntimeError("Roblox hat nach 4 Minuten nicht geantwortet (Zeitüberschreitung). Später nochmal starten.")
         time.sleep(2)
         op = request("GET", API + "/" + op_path, key)
-    if not op.get("done"):
-        raise RuntimeError("Zeitüberschreitung beim Verarbeiten")
+    print("\r      Roblox verarbeitet die Datei ... fertig nach %d s   " % int(time.time() - started))
     if "error" in op:
         raise RuntimeError(json.dumps(op["error"]))
     asset_id = op.get("response", {}).get("assetId")
@@ -120,6 +124,8 @@ REBUILT = {
     "Hedge": 6, "CarHatch": 6, "CarSedan": 6, "CarVan": 6, "CarSUV": 6, "Loops2": 6,
     # Runde 7: Kartbahn 25 % größer, alles mitgewachsen (alte 64x48-Fassung darf nicht wiederverwendet werden)
     "KartTrack": 7,
+    # Runde 7: realistischere Berge (Grate, Bergwiese, Fels, Schnee, Nadelwald)
+    "MountainA": 7, "MountainB": 7, "MountainC": 7,
 }
 # IDs der alten Fassungen: stehen sie noch irgendwo (z. B. in uploaded_assets.json), wird neu hochgeladen
 OUTDATED_IDS = {94111390154523, 106777757202096, 83190656325886, 72303511012511, 77290733055277}
@@ -137,10 +143,14 @@ def import_old_ids(state):
         roots.add(os.path.join(home, sub))
     found = 0
     seen = set()
+    t0 = time.time()
     for root in roots:
         if not os.path.isdir(root):
             continue
         for dirpath, dirnames, filenames in os.walk(root):
+            if time.time() - t0 > 20:
+                print("  (Suche nach 20 s beendet)")
+                return found
             depth = dirpath[len(root):].count(os.sep)
             if depth > 4:
                 dirnames[:] = []
@@ -177,6 +187,22 @@ def import_old_ids(state):
                     except Exception:  # noqa: BLE001
                         pass
     return found
+
+
+def install_plugin():
+    """Kopiert das Studio-Plugin 'Modelle einbacken' in den Plugin-Ordner von Roblox Studio (Windows)."""
+    src = os.path.join(ROOT, "ParkModelBaker.rbxmx")
+    base = os.environ.get("LOCALAPPDATA")
+    if not (base and os.path.exists(src)):
+        return
+    dest_dir = os.path.join(base, "Roblox", "Plugins")
+    try:
+        os.makedirs(dest_dir, exist_ok=True)
+        import shutil
+        shutil.copyfile(src, os.path.join(dest_dir, "ParkModelBaker.rbxmx"))
+        print("Studio-Plugin 'Modelle einbacken' installiert (Studio bitte neu starten).")
+    except Exception as e:  # noqa: BLE001
+        print("Plugin konnte nicht installiert werden:", e)
 
 
 def introspect_user(key):
@@ -264,6 +290,7 @@ def main():
         if int(state["models"][name]) in OUTDATED_IDS:
             del state["models"][name]
     # IDs aus älteren Projekt-Ordnern übernehmen (z. B. Desktop\ParkBuilderTycoon-Projekt\...)
+    print("Schritt 1: Suche ältere Projekt-Ordner mit schon hochgeladenen Modellen ...", flush=True)
     imported = import_old_ids(state)
     if imported:
         print("Aus einem älteren Projekt-Ordner übernommen: %d bereits hochgeladene IDs." % imported)
@@ -284,6 +311,13 @@ def main():
     errors = 0
     uploaded_now = 0
     first_error = None
+    todo = [j for j in jobs if args.force or j[1] not in state[j[0]]]
+    print()
+    print("Schritt 2: Hochladen. %d von %d Dateien sind schon hochgeladen, %d fehlen noch." % (len(jobs) - len(todo), len(jobs), len(todo)))
+    print("          Pro Datei meist 10-60 Sekunden. Die Sekunden zählen hoch, solange Roblox arbeitet.")
+    print()
+    t_all = time.time()
+    n_done = 0
     for kind, name, path, asset_type, ctype in jobs:
         if not os.path.exists(path):
             print("  fehlt:", path)
@@ -292,11 +326,12 @@ def main():
         if not args.force and name in state[kind]:
             print("  %-14s schon hochgeladen (%d)" % (name, state[kind][name]))
             continue
-        print("  %-14s lade hoch ..." % name, end="", flush=True)
+        n_done += 1
+        print("  [%d/%d] %-14s %.1f MB wird hochgeladen ... (bisher %d s)" % (n_done, len(todo), name, os.path.getsize(path) / 1e6, int(time.time() - t_all)), flush=True)
         try:
             asset_id = upload(path, asset_type, "Park " + name, args.key, creator, ctype)
         except Exception as e:  # noqa: BLE001
-            print(" FEHLER:", e)
+            print("      FEHLER:", e)
             errors += 1
             first_error = first_error or str(e)
             if errors >= 2 and uploaded_now == 0:
@@ -306,7 +341,7 @@ def main():
         state[kind][name] = asset_id
         state.setdefault("rev", {})[name] = REBUILT.get(name, 0)
         uploaded_now += 1
-        print(" ok ->", asset_id)
+        print("      ok -> ID %d" % asset_id)
         with open(STATE_FILE, "w", encoding="utf-8") as f:
             json.dump(state, f, indent=2)
         write_lua(state["models"], state["sounds"])
@@ -317,9 +352,16 @@ def main():
         import subprocess
         out = os.path.join(ROOT, "ParkBuilderTycoon.rbxlx")
         subprocess.run([sys.executable, os.path.join(ROOT, "tools", "build_rbxlx.py"), out], check=False)
+        install_plugin()
         print()
         print("NEUE SPIELDATEI: " + out)
-        print("Diese Datei jetzt in Roblox Studio öffnen (Doppelklick) und auf Play drücken.")
+        print()
+        print("SO KOMMT ES INS LIVE-SPIEL (wichtig, sonst sieht es live anders aus als in Studio):")
+        print("  1. Roblox Studio ganz schließen und diese Datei per Doppelklick öffnen.")
+        print("  2. Ca. 1 Minute warten. Unten im Ausgabe-Fenster erscheint:")
+        print("     '[Park-Modelle] FERTIG: ... Modelle eingebacken'  (Ansicht > Ausgabe, falls nicht sichtbar)")
+        print("  3. Datei > In Roblox veröffentlichen (über dein bestehendes Spiel).")
+        print("  4. Im Live-Spiel F9 drücken > 'Server': dort steht '[MeshLibrary] ... Modelle bereit'.")
 
     ok = len(state["models"]) > 0 and errors == 0
     print("=" * 60)

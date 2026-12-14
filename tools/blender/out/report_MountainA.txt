@@ -1,0 +1,3 @@
+MountainA      tris= 18110 meshparts= 10 fbx=  1.6 MB groups=Static
+MountainB      tris= 17490 meshparts= 10 fbx=  1.5 MB groups=Static
+MountainC      tris= 19660 meshparts= 10 fbx=  1.6 MB groups=Static

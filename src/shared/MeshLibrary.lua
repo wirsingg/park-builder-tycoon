@@ -399,23 +399,38 @@ end
 function MeshLibrary.LoadAll(maxWait)
 	assert(RunService:IsServer(), "MeshLibrary.LoadAll nur auf dem Server")
 	local target = ensureFolder()
+	-- 1) In die Spieldatei eingebackene Modelle (Studio-Plugin "Modelle einbacken"): sofort da, live sicher
+	local baked = 0
 	local serverFolder = game:GetService("ServerStorage"):FindFirstChild(FOLDER_NAME)
 	if serverFolder then
 		for _, child in ipairs(serverFolder:GetChildren()) do
-			if not target:FindFirstChild(child.Name) then
+			local want = AssetIds.Models[child.Name]
+			local stamp = child:GetAttribute("AssetId")
+			-- veraltete Kopie (ID inzwischen geändert) nicht nehmen, dann lieber frisch laden
+			if not target:FindFirstChild(child.Name) and (stamp == nil or stamp == want) then
 				child.Parent = target
+				baked = baked + 1
 			end
 		end
 	end
+	-- 2) Rest per InsertService nachladen (live nur für freigegebene Modelle des Spielbesitzers)
 	local pending = 0
+	local failed = {}
 	local InsertService = game:GetService("InsertService")
 	for itemId, assetId in pairs(AssetIds.Models) do
 		if type(assetId) == "number" and assetId > 0 and not target:FindFirstChild(itemId) then
 			pending = pending + 1
 			task.spawn(function()
-				local ok, result = pcall(function()
-					return InsertService:LoadAsset(assetId)
-				end)
+				local ok, result
+				for attempt = 1, 3 do
+					ok, result = pcall(function()
+						return InsertService:LoadAsset(assetId)
+					end)
+					if ok and result then
+						break
+					end
+					task.wait(attempt)
+				end
 				if ok and result then
 					-- LoadAsset liefert ein Modell, in dem das eigentliche Modell steckt
 					-- (nur wenn es das einzige Kind ist; sonst das ganze Paket nehmen)
@@ -430,6 +445,7 @@ function MeshLibrary.LoadAll(maxWait)
 						result:Destroy()
 					end
 				else
+					table.insert(failed, itemId)
 					warn(("[MeshLibrary] Modell %s (Asset %d) konnte nicht geladen werden: %s"):format(itemId, assetId, tostring(result)))
 				end
 				pending = pending - 1
@@ -437,7 +453,7 @@ function MeshLibrary.LoadAll(maxWait)
 		end
 	end
 	local started = os.clock()
-	while pending > 0 and os.clock() - started < (maxWait or 20) do
+	while pending > 0 and os.clock() - started < (maxWait or 60) do
 		task.wait(0.1)
 	end
 	local count = #target:GetChildren()
@@ -447,8 +463,15 @@ function MeshLibrary.LoadAll(maxWait)
 			withId = withId + 1
 		end
 	end
+	if pending > 0 then
+		warn(("[MeshLibrary] %d Modelle nach %d s noch nicht geladen: Platzhalter-Optik für diese Teile."):format(pending, maxWait or 60))
+	end
+	if #failed > 0 then
+		warn("[MeshLibrary] Live nicht ladbar: " .. table.concat(failed, ", ")
+			.. " -> Spieldatei in Studio öffnen, Plugin 'Modelle einbacken' laufen lassen, dann veröffentlichen.")
+	end
 	if count > 0 then
-		print(("[MeshLibrary] %d detaillierte Modelle bereit (%d IDs eingetragen)"):format(count, withId))
+		print(("[MeshLibrary] %d detaillierte Modelle bereit (%d eingebacken, %d IDs eingetragen)"):format(count, baked, withId))
 	elseif withId == 0 then
 		warn("[MeshLibrary] Keine Modell-IDs eingetragen: Platzhalter-Optik. SPIEL-AKTUALISIEREN.bat ausführen und die NEUE .rbxlx veröffentlichen.")
 	else
