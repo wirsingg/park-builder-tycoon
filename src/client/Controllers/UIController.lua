@@ -774,9 +774,9 @@ end
 function UI.ShowBuildHud(itemId, demolish)
 	buildHud.frame.Visible = true
 	hud.column.Visible = false
-	-- Drehen/Platzieren sitzen am Objekt; am Handy zusätzlich groß unten (immer an derselben Stelle)
+	-- Drehen/Platzieren/Fertig sitzen unten in der Bau-Leiste (immer an derselben Stelle)
 	local touch = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
-	buildHud.rotate.Visible = touch and not demolish
+	buildHud.rotate.Visible = not demolish
 	buildHud.place.Visible = touch and not demolish
 	if demolish then
 		buildHud.title.Text = "🗑 " .. State.T("demolish")
@@ -2298,6 +2298,10 @@ local ghostControls
 
 function UI.AttachGhostControls(adornee, height)
 	UI.DetachGhostControls()
+	-- Runde Knöpfe am Objekt entfernt (Wunsch): Drehen/Platzieren/Fertig sitzen unten in der Bau-Leiste
+	if true then
+		return
+	end
 	ghostControls = create("BillboardGui", {
 		Name = "GhostControls",
 		Size = UDim2.new(0, 280, 0, 70),
